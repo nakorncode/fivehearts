@@ -506,7 +506,6 @@ fn first_line(error: &anyhow::Error) -> String {
         .to_string()
 }
 
-/// Formats seconds as `m:ss`. Minutes are not wrapped at 60.
 /// The setting after the one numbered `current` in the window.
 fn next_repeat(current: i32) -> Repeat {
     match current {
@@ -516,6 +515,7 @@ fn next_repeat(current: i32) -> Repeat {
     }
 }
 
+/// Formats seconds as `m:ss`. Minutes are not wrapped at 60.
 fn format_time(seconds: f64) -> String {
     let total = seconds.max(0.0) as u64;
     format!("{}:{:02}", total / 60, total % 60)
