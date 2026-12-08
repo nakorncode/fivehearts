@@ -26,9 +26,9 @@ Withdrawn: dragging rows.
 
 ## Acceptance
 
-- [ ] `cargo test`, clippy and format checks pass, with tests for each sort, the header cycle, Thai order and moving
-- [ ] Header clicks sort the table and Move up and Move down change the saved order
-- [ ] README says what the app can do now
+- [x] `cargo test`, clippy and format checks pass, with tests for each sort, the header cycle, Thai order and moving
+- [x] Header clicks sort the table and Move up and Move down change the saved order
+- [x] README says what the app can do now
 
 ## Out of scope
 
