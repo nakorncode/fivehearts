@@ -1,0 +1,322 @@
+//! The window: search box, result table, now-playing bar. The playback engine runs on a small
+//! tokio runtime; the Slint event loop stays on the main thread.
+
+#![cfg_attr(not(debug_assertions), windows_subsystem = "windows")]
+
+use std::path::PathBuf;
+use std::sync::atomic::{AtomicU64, Ordering};
+use std::sync::{Arc, Mutex};
+
+use anyhow::{Context, Result, bail, ensure};
+use fivehearts::catalog::Catalog;
+use fivehearts::model::Track;
+use fivehearts::playback::{self, Command, Handle, State};
+use fivehearts::tools::find_tools;
+use slint::{ModelRc, VecModel};
+
+slint::include_modules!();
+
+/// Command-line options.
+#[derive(Debug, PartialEq)]
+struct Options {
+    /// Fills the search box and searches at start.
+    search: Option<String>,
+    /// Plays the first result of the start-up search when it arrives.
+    play_first: bool,
+    /// Volume from 0 to 100.
+    volume: f64,
+}
+
+fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Options> {
+    let mut options = Options {
+        search: None,
+        play_first: false,
+        volume: 100.0,
+    };
+    while let Some(arg) = args.next() {
+        match arg.as_str() {
+            "--search" => {
+                options.search = Some(args.next().context("--search needs a query")?);
+            }
+            "--play-first" => options.play_first = true,
+            "--volume" => {
+                let value: f64 = args
+                    .next()
+                    .context("--volume needs a value")?
+                    .parse()
+                    .context("--volume must be a number from 0 to 100")?;
+                ensure!(
+                    (0.0..=100.0).contains(&value),
+                    "--volume must be from 0 to 100"
+                );
+                options.volume = value;
+            }
+            other => bail!("unknown argument {other}"),
+        }
+    }
+    Ok(options)
+}
+
+fn main() -> Result<()> {
+    let options = parse_args(std::env::args().skip(1))?;
+    let runtime = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .build()?;
+    let ui = App::new()?;
+    ui.set_volume(options.volume as f32);
+
+    let engine = start_engine(&ui, &runtime);
+    send(&engine, Command::Volume(options.volume));
+
+    let search = Search {
+        catalog: open_catalog().map_err(|error| first_line(&error)),
+        runtime: runtime.handle().clone(),
+        latest: Arc::default(),
+        results: Arc::default(),
+        engine: engine.clone(),
+    };
+    if let Err(error) = &search.catalog {
+        ui.set_search_status(error.as_str().into());
+    }
+
+    let weak = ui.as_weak();
+    let on_search = search.clone();
+    ui.on_search(move |query| {
+        if let Some(ui) = weak.upgrade() {
+            on_search.start(&ui, query.as_str(), false);
+        }
+    });
+    let results = Arc::clone(&search.results);
+    let e = engine.clone();
+    ui.on_play_row(move |row| {
+        let tracks = results.lock().expect("results lock").clone();
+        send(
+            &e,
+            Command::Play {
+                tracks,
+                start: usize::try_from(row).unwrap_or(0),
+            },
+        );
+    });
+    let e = engine.clone();
+    ui.on_toggle_pause(move || send(&e, Command::TogglePause));
+    let e = engine.clone();
+    ui.on_previous(move || send(&e, Command::Previous));
+    let e = engine.clone();
+    ui.on_next(move || send(&e, Command::Next));
+    let e = engine.clone();
+    ui.on_seek(move |position| send(&e, Command::Seek(f64::from(position))));
+    let e = engine.clone();
+    ui.on_volume_changed(move |volume| send(&e, Command::Volume(f64::from(volume))));
+
+    if let Some(query) = &options.search {
+        ui.set_query(query.as_str().into());
+        search.start(&ui, query, options.play_first);
+    }
+
+    ui.run()?;
+    Ok(())
+}
+
+/// Starts the engine. A failure is shown in the status line and the window still opens.
+fn start_engine(ui: &App, runtime: &tokio::runtime::Runtime) -> Option<Handle> {
+    let weak = ui.as_weak();
+    let on_state = move |state: State| {
+        let weak = weak.clone();
+        let _ = weak.upgrade_in_event_loop(move |ui| apply_state(&ui, &state));
+    };
+    match find_tools().and_then(|tools| runtime.block_on(playback::start(tools, on_state))) {
+        Ok(handle) => Some(handle),
+        Err(error) => {
+            ui.set_player_status(first_line(&error).into());
+            None
+        }
+    }
+}
+
+/// Shows the engine state. Runs on the main thread.
+fn apply_state(ui: &App, state: &State) {
+    let (title, artist, id) = match &state.current {
+        Some(track) => (
+            track.title.as_str(),
+            track.artists.as_str(),
+            track.video_id.as_str(),
+        ),
+        None => ("", "", ""),
+    };
+    ui.set_now_title(title.into());
+    ui.set_now_artist(artist.into());
+    ui.set_playing_id(id.into());
+    ui.set_is_playing(state.playing);
+    ui.set_elapsed(format_time(state.position_s).into());
+    ui.set_total(format_time(state.duration_s).into());
+    ui.set_duration_s(state.duration_s as f32);
+    if !ui.get_seeking() {
+        ui.set_seek_value(state.position_s as f32);
+    }
+    let status = match &state.error {
+        Some(error) => error.clone(),
+        None if state.loading => "Loading...".to_string(),
+        None => String::new(),
+    };
+    ui.set_player_status(status.into());
+}
+
+/// Search state shared by the callbacks. Searches run on the runtime.
+#[derive(Clone)]
+struct Search {
+    catalog: Result<Catalog, String>,
+    runtime: tokio::runtime::Handle,
+    /// Number of the newest search. Answers to older searches are dropped.
+    latest: Arc<AtomicU64>,
+    /// Tracks in the list, so that a double click can queue them.
+    results: Arc<Mutex<Vec<Track>>>,
+    engine: Option<Handle>,
+}
+
+impl Search {
+    /// Starts a search and fills the list with its answer when it is still the newest one.
+    /// Must be called on the main thread.
+    fn start(&self, ui: &App, query: &str, play_first: bool) {
+        let query = query.trim().to_string();
+        if query.is_empty() {
+            return;
+        }
+        let catalog = match &self.catalog {
+            Ok(catalog) => catalog.clone(),
+            Err(error) => {
+                ui.set_search_status(error.as_str().into());
+                return;
+            }
+        };
+        let id = self.latest.fetch_add(1, Ordering::SeqCst) + 1;
+        ui.set_search_status("Searching...".into());
+
+        let weak = ui.as_weak();
+        let latest = Arc::clone(&self.latest);
+        let results = Arc::clone(&self.results);
+        let engine = self.engine.clone();
+        self.runtime.spawn(async move {
+            let found = catalog
+                .search(&query)
+                .await
+                .map_err(|error| first_line(&error));
+            let _ = weak.upgrade_in_event_loop(move |ui| {
+                if latest.load(Ordering::SeqCst) != id {
+                    return;
+                }
+                match found {
+                    Ok(tracks) => {
+                        let rows: Vec<Row> = tracks.iter().map(to_row).collect();
+                        ui.set_rows(ModelRc::new(VecModel::from(rows)));
+                        ui.set_search_status(if tracks.is_empty() {
+                            "No results".into()
+                        } else {
+                            "".into()
+                        });
+                        if play_first && !tracks.is_empty() {
+                            send(
+                                &engine,
+                                Command::Play {
+                                    tracks: tracks.clone(),
+                                    start: 0,
+                                },
+                            );
+                        }
+                        *results.lock().expect("results lock") = tracks;
+                    }
+                    Err(error) => ui.set_search_status(error.into()),
+                }
+            });
+        });
+    }
+}
+
+fn to_row(track: &Track) -> Row {
+    Row {
+        id: track.video_id.as_str().into(),
+        title: track.title.as_str().into(),
+        artist: track.artists.as_str().into(),
+        album: track.album.as_deref().unwrap_or_default().into(),
+        time: track
+            .duration_s
+            .map(|s| format_time(f64::from(s)))
+            .unwrap_or_default()
+            .into(),
+    }
+}
+
+fn send(engine: &Option<Handle>, command: Command) {
+    if let Some(handle) = engine {
+        handle.send(command);
+    }
+}
+
+/// Data folder: `$FIVEHEARTS_DATA`, otherwise `%APPDATA%\fivehearts`.
+fn data_dir() -> Result<PathBuf> {
+    if let Some(dir) = std::env::var_os("FIVEHEARTS_DATA").filter(|dir| !dir.is_empty()) {
+        return Ok(PathBuf::from(dir));
+    }
+    let appdata = std::env::var_os("APPDATA").context("APPDATA is not set")?;
+    Ok(PathBuf::from(appdata).join("fivehearts"))
+}
+
+fn open_catalog() -> Result<Catalog> {
+    Catalog::new(&data_dir()?.join("rustypipe"))
+}
+
+/// The first line of an error, for the status line.
+fn first_line(error: &anyhow::Error) -> String {
+    format!("{error:#}")
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .to_string()
+}
+
+/// Formats seconds as `m:ss`. Minutes are not wrapped at 60.
+fn format_time(seconds: f64) -> String {
+    let total = seconds.max(0.0) as u64;
+    format!("{}:{:02}", total / 60, total % 60)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn format_time_pads_seconds() {
+        assert_eq!(format_time(0.0), "0:00");
+        assert_eq!(format_time(5.0), "0:05");
+        assert_eq!(format_time(65.0), "1:05");
+        assert_eq!(format_time(3600.0), "60:00");
+    }
+
+    #[test]
+    fn format_time_drops_fractions_and_negatives() {
+        assert_eq!(format_time(65.9), "1:05");
+        assert_eq!(format_time(-1.0), "0:00");
+    }
+
+    #[test]
+    fn parse_args_reads_all_options() {
+        let args = ["--search", "yoasobi", "--play-first", "--volume", "0"]
+            .map(String::from)
+            .into_iter();
+        assert_eq!(
+            parse_args(args).unwrap(),
+            Options {
+                search: Some("yoasobi".into()),
+                play_first: true,
+                volume: 0.0,
+            }
+        );
+    }
+
+    #[test]
+    fn parse_args_rejects_unknown_and_out_of_range() {
+        assert!(parse_args(["--nope"].map(String::from).into_iter()).is_err());
+        assert!(parse_args(["--volume", "101"].map(String::from).into_iter()).is_err());
+    }
+}

@@ -1,0 +1,215 @@
+import { Button, LineEdit, ListView, Slider } from "std-widgets.slint";
+
+export struct Row {
+    id: string,
+    title: string,
+    artist: string,
+    album: string,
+    time: string,
+}
+
+/// One line of the track table. Long text is cut with an ellipsis.
+component Cells inherits Rectangle {
+    in property <string> title;
+    in property <string> artist;
+    in property <string> album;
+    in property <string> time;
+    in property <bool> strong: false;
+    // Fixed shares, so that columns line up from row to row.
+    property <length> share: max(0px, self.width - 56px - 16px - 3 * 8px) / 7;
+
+    HorizontalLayout {
+        width: 100%;
+        height: 100%;
+        padding-left: 8px;
+        padding-right: 8px;
+        spacing: 8px;
+
+        Text {
+            text: root.title;
+            width: root.share * 3;
+            overflow: elide;
+            vertical-alignment: center;
+            font-weight: root.strong ? 700 : 400;
+        }
+        Text {
+            text: root.artist;
+            width: root.share * 2;
+            overflow: elide;
+            vertical-alignment: center;
+            font-weight: root.strong ? 700 : 400;
+        }
+        Text {
+            text: root.album;
+            width: root.share * 2;
+            overflow: elide;
+            vertical-alignment: center;
+            font-weight: root.strong ? 700 : 400;
+        }
+        Text {
+            text: root.time;
+            width: 56px;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            font-weight: root.strong ? 700 : 400;
+        }
+    }
+}
+
+export component App inherits Window {
+    title: "fivehearts";
+    preferred-width: 900px;
+    preferred-height: 620px;
+    min-width: 760px;
+    min-height: 480px;
+
+    in-out property <string> query;
+    in property <string> search-status;
+    in property <string> player-status;
+    in property <[Row]> rows;
+    in property <string> playing-id;
+    in property <string> now-title;
+    in property <string> now-artist;
+    in property <bool> is-playing;
+    in property <string> elapsed: "0:00";
+    in property <string> total: "0:00";
+    in property <float> duration-s;
+    // Two-way with the slider. Rust moves it only while `seeking` is false.
+    in-out property <float> seek-value;
+    in-out property <bool> seeking: false;
+    in-out property <float> volume: 100;
+
+    callback search(string);
+    callback play-row(int);
+    callback toggle-pause();
+    callback previous();
+    callback next();
+    callback seek(float);
+    callback volume-changed(float);
+
+    VerticalLayout {
+        padding: 12px;
+        spacing: 8px;
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            LineEdit {
+                horizontal-stretch: 1;
+                placeholder-text: "Search for a song";
+                text <=> root.query;
+                accepted(text) => { root.search(text); }
+            }
+            Button {
+                text: "Search";
+                clicked => { root.search(root.query); }
+            }
+        }
+
+        Cells {
+            height: 28px;
+            title: "Title";
+            artist: "Artist";
+            album: "Album";
+            time: "Time";
+            strong: true;
+        }
+
+        ListView {
+            vertical-stretch: 1;
+
+            for row[i] in root.rows: Rectangle {
+                height: 28px;
+                background: row.id == root.playing-id ? #2d4a73 : transparent;
+
+                Cells {
+                    width: 100%;
+                    height: 100%;
+                    title: row.title;
+                    artist: row.artist;
+                    album: row.album;
+                    time: row.time;
+                }
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    double-clicked => { root.play-row(i); }
+                }
+            }
+        }
+
+        Text {
+            text: root.player-status != "" ? root.player-status : root.search-status;
+            min-width: 0px;
+            overflow: elide;
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            VerticalLayout {
+                horizontal-stretch: 1;
+                min-width: 0px;
+
+                Text {
+                    text: root.now-title;
+                    font-weight: 700;
+                    min-width: 0px;
+                    overflow: elide;
+                }
+                Text {
+                    text: root.now-artist;
+                    min-width: 0px;
+                    overflow: elide;
+                }
+            }
+            Button {
+                text: "Prev";
+                clicked => { root.previous(); }
+            }
+            Button {
+                text: root.is-playing ? "Pause" : "Play";
+                clicked => { root.toggle-pause(); }
+            }
+            Button {
+                text: "Next";
+                clicked => { root.next(); }
+            }
+        }
+
+        HorizontalLayout {
+            spacing: 8px;
+
+            Text {
+                text: root.elapsed;
+                vertical-alignment: center;
+            }
+            Slider {
+                horizontal-stretch: 1;
+                minimum: 0;
+                maximum: max(root.duration-s, 1.0);
+                value <=> root.seek-value;
+                changed(v) => { root.seeking = true; }
+                released(v) => {
+                    root.seeking = false;
+                    root.seek(v);
+                }
+            }
+            Text {
+                text: root.total;
+                vertical-alignment: center;
+            }
+            Text {
+                text: "Volume";
+                vertical-alignment: center;
+            }
+            Slider {
+                width: 120px;
+                minimum: 0;
+                maximum: 100;
+                value <=> root.volume;
+                changed(v) => { root.volume-changed(v); }
+            }
+        }
+    }
+}

@@ -1,0 +1,106 @@
+#Requires -Version 7
+# Starts the app, measures the private memory of the app and its child processes (mpv, yt-dlp),
+# saves a screenshot of the app window, then stops those processes.
+# -PlayFirst plays audio; the app runs at volume 0.
+param(
+    [string]$Search,
+    [switch]$PlayFirst,
+    [int]$Seconds = 40,
+    [string]$Out = 'target/screenshot.png'
+)
+
+$ErrorActionPreference = 'Stop'
+$repo = Split-Path -Parent $PSScriptRoot
+$exe = Join-Path $repo 'target/release/fivehearts.exe'
+if (-not (Test-Path $exe)) { throw "Missing $exe. Run cargo build --release first." }
+$png = if ([IO.Path]::IsPathRooted($Out)) { $Out } else { Join-Path $repo $Out }
+New-Item -ItemType Directory -Force -Path (Split-Path -Parent $png) | Out-Null
+
+Add-Type -AssemblyName System.Drawing
+
+# Only the Win32 calls go through Add-Type; bitmap work uses System.Drawing from PowerShell.
+Add-Type -TypeDefinition @'
+using System;
+using System.Runtime.InteropServices;
+
+public static class Win32Window
+{
+    [StructLayout(LayoutKind.Sequential)]
+    public struct RECT { public int Left, Top, Right, Bottom; }
+
+    [DllImport("user32.dll")]
+    public static extern bool PrintWindow(IntPtr hwnd, IntPtr hdc, uint flags);
+
+    [DllImport("user32.dll")]
+    public static extern bool GetWindowRect(IntPtr hwnd, out RECT rect);
+
+    [DllImport("user32.dll")]
+    public static extern bool SetProcessDPIAware();
+}
+'@
+# Without this, the window rectangle is scaled down and the capture is cut off.
+[void][Win32Window]::SetProcessDPIAware()
+
+function Save-WindowShot {
+    param([IntPtr]$Hwnd, [string]$Path)
+    $rect = New-Object Win32Window+RECT
+    if (-not [Win32Window]::GetWindowRect($Hwnd, [ref]$rect)) { throw "GetWindowRect failed" }
+    $w = $rect.Right - $rect.Left
+    $h = $rect.Bottom - $rect.Top
+    if ($w -le 0 -or $h -le 0) { throw "Window has no size: ${w}x${h}" }
+    $bmp = [System.Drawing.Bitmap]::new($w, $h, [System.Drawing.Imaging.PixelFormat]::Format32bppArgb)
+    try {
+        $g = [System.Drawing.Graphics]::FromImage($bmp)
+        try {
+            $hdc = $g.GetHdc()
+            try { $ok = [Win32Window]::PrintWindow($Hwnd, $hdc, 2) }
+            finally { $g.ReleaseHdc($hdc) }
+        }
+        finally { $g.Dispose() }
+        $bmp.Save($Path, [System.Drawing.Imaging.ImageFormat]::Png)
+        return $ok
+    }
+    finally { $bmp.Dispose() }
+}
+
+function Get-TreeIds([int]$RootId) {
+    $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate
+    $tree = @($all | Where-Object ProcessId -EQ $RootId)
+    for ($i = 0; $i -lt $tree.Count; $i++) {
+        $parent = $tree[$i]
+        # A child older than its parent is an orphan whose parent id was reused.
+        $tree += @($all | Where-Object {
+                $_.ParentProcessId -eq $parent.ProcessId -and $_.CreationDate -ge $parent.CreationDate
+            })
+    }
+    @($tree | ForEach-Object { [int]$_.ProcessId })
+}
+
+$arguments = @('--volume', '0')
+if ($Search) { $arguments += '--search', "`"$Search`"" }
+if ($PlayFirst) { $arguments += '--play-first' }
+
+$env:FIVEHEARTS_DATA = Join-Path $repo 'target/measure-data'
+$proc = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
+$ids = @($proc.Id)
+try {
+    Start-Sleep -Seconds $Seconds
+    $proc.Refresh()
+    $ids = @(Get-TreeIds $proc.Id) + $ids | Select-Object -Unique
+
+    $rows = @(Get-CimInstance -ClassName Win32_PerfRawData_PerfProc_Process -Property IDProcess, Name, WorkingSetPrivate |
+        Where-Object { $ids -contains [int]$_.IDProcess })
+    foreach ($row in $rows) {
+        "{0}: {1} MB" -f $row.Name, [math]::Round($row.WorkingSetPrivate / 1MB, 1)
+    }
+    "total: {0} MB in {1} processes" -f [math]::Round((($rows | Measure-Object WorkingSetPrivate -Sum).Sum) / 1MB, 1), $rows.Count
+
+    if (-not $proc.MainWindowHandle) { throw "The app has no window handle" }
+    $printed = Save-WindowShot -Hwnd ([IntPtr]$proc.MainWindowHandle) -Path $png
+    "screenshot: $png (PrintWindow: $printed)"
+}
+finally {
+    foreach ($id in (@(Get-TreeIds $proc.Id) + $ids | Select-Object -Unique)) {
+        Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
+    }
+}

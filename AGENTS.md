@@ -34,3 +34,8 @@ English.
   review, and git history keeps them.
 - Check a change with the command this file names for the repository; loom runs no script of its own.
 <!-- loom:end -->
+
+## Checks
+
+- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass.
+- `cargo run --release --example smoke` and `pwsh scripts/measure.ps1` need the network and the helper programs in `.tools`.
