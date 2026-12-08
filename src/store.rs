@@ -186,6 +186,21 @@ impl Library {
         self.tracks.len() - before
     }
 
+    /// Moves a saved track next to another one, in front of it or behind it.
+    pub fn move_next_to(&mut self, video_id: &str, other: &str, behind: bool) -> bool {
+        let place = |tracks: &[Track], id: &str| tracks.iter().position(|t| t.video_id == id);
+        let Some(from) = place(&self.tracks, video_id) else {
+            return false;
+        };
+        if video_id == other || place(&self.tracks, other).is_none() {
+            return false;
+        }
+        let track = self.tracks.remove(from);
+        let to = place(&self.tracks, other).map_or(from, |at| at + usize::from(behind));
+        self.tracks.insert(to, track);
+        true
+    }
+
     pub fn remove(&mut self, video_id: &str) -> bool {
         let before = self.tracks.len();
         self.tracks.retain(|t| t.video_id != video_id);
@@ -373,6 +388,20 @@ mod tests {
         library.set_hearts("a", "Calm", 0);
         assert!(library.remove_category("Calm"));
         assert!(!library.remove_category(OVERALL));
+    }
+
+    #[test]
+    fn a_track_moves_in_front_of_or_behind_another() {
+        let mut library = Library::default();
+        library.add(&[track("a"), track("b"), track("c"), track("d")]);
+        let order = |l: &Library| -> String { l.tracks.iter().map(|t| &*t.video_id).collect() };
+        assert!(library.move_next_to("c", "a", false));
+        assert_eq!(order(&library), "cabd");
+        assert!(library.move_next_to("c", "b", true));
+        assert_eq!(order(&library), "abcd");
+        assert!(!library.move_next_to("a", "a", true));
+        assert!(!library.move_next_to("a", "x", true));
+        assert_eq!(order(&library), "abcd");
     }
 
     #[test]

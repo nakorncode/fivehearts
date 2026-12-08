@@ -1,48 +1,40 @@
 # fivehearts
 
-A personal YouTube Music player built around 1-5 heart ratings in several categories.
+A personal YouTube Music player built around 1-5 heart ratings in several categories. A native Rust
+desktop app with no web view, because the YouTube Music PWA uses too much memory and there is no
+official desktop player.
 
-Status: planning. Only spike scripts so far. See [docs/research/](docs/research/).
+Status: early. It runs from the source tree on Windows; there is no installer.
 
-## Goals
+## What it does
 
-- Rate a track from 1 to 5 hearts. 1 means "liked a little", not "disliked". No rating means unrated.
-- Keep separate ratings per category (for example `overall`, `slow`, `upbeat`). `overall` is the default. One track can be rated in many categories.
-- Browse tracks in a table: filter by category and heart level; sort by hearts, title, artist, custom order and popularity.
-- Shuffle and repeat.
-- Fall back to YouTube Music autoplay when the queue ends.
-- No ads during playback.
-- Much lower memory use than the YouTube Music PWA.
+- Searches YouTube Music and plays without ads, signed out.
+- Keeps a local library, filled from search or from a public or unlisted playlist link.
+- Rates songs from 1 to 5 hearts. 1 means "liked a little", not "disliked"; no hearts means not rated.
+- Keeps separate hearts per category. `overall` is built in, and you can add your own.
+- Filters the library by hearts, sorts by hearts, title, artist or your own order, and plays the result.
+- Shuffles, repeats, and continues with YouTube Music radio when the queue ends.
 
-## Proposed architecture (not yet confirmed)
+Not there yet: popularity sorting, media keys, installation. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
-A native Rust desktop app with no web view. The reason for the app is that the YouTube Music PWA uses too much memory, and there is no official desktop player.
+## Run
 
-- **UI**: [Slint](docs/decisions/20261208-1201-slint-ui.md).
-- **Playback**: [mpv as a separate process, with the next stream prefetched](docs/decisions/20261208-1226-playback-engine.md).
-- **Catalog**: [rustypipe for search and radio, yt-dlp for streams](docs/decisions/20261208-1251-resolver-split.md).
-- **Account**: none. Run signed out, so there are no cookies and no account to ban. Ratings are local.
+Put `yt-dlp.exe`, `deno.exe` and `mpv.exe` (or `mpvmpv.exe`) in `.tools` at the root of the repository (or name another
+folder in `FIVEHEARTS_TOOLS`), then:
 
-A [spike](docs/research/20261208-1131-signed-out-playback.md) showed that signed-out radio and playback work: mpv used about 40 to 70 MB while playing, against about 394 MB for a clean Edge app window. UI memory is not measured yet.
+```powershell
+cargo run --release
+```
 
-Risks: YouTube changes can break stream resolution until yt-dlp is updated, and this use is expected to break YouTube's Terms of Service.
+Your library and hearts are in `%APPDATA%\fivehearts\library.json`; the previous version is kept beside
+it as `library.bak`.
 
-Rejected: a browser extension or a WebView2 wrapper around music.youtube.com. Both keep the heavy web page in memory.
+## How it is built
 
-## Draft data model
+- Interface: [Slint](docs/decisions/20261208-1201-slint-ui.md).
+- Playback: [mpv as a separate process, with the next stream prefetched](docs/decisions/20261208-1226-playback-engine.md).
+- Catalog: [rustypipe for search and radio, yt-dlp for streams](docs/decisions/20261208-1251-resolver-split.md).
+- Account: none, so there are no cookies and no account to ban.
 
-| Entity | Fields |
-| --- | --- |
-| Track | `videoId`, title, artists, album, duration |
-| Category | id, name, order (`overall` is built in) |
-| Rating | `videoId`, category id, level 1-5, updated at |
-| Custom order | list id, `videoId`, position |
-| View snapshot | `videoId`, view count, taken at |
-
-Ratings stay on the local machine and must be exportable as JSON, so a change of host loses nothing.
-
-## Open questions
-
-- Is it enough to import public or unlisted playlists, given that the app runs signed out?
-- Should the audio and video versions of one song share a rating?
-- Is sync between devices needed?
+Risks: changes at YouTube can break playback until yt-dlp is updated, and this use is expected to break
+YouTube's Terms of Service.

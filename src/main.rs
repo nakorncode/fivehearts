@@ -12,7 +12,7 @@ use fivehearts::catalog::Catalog;
 use fivehearts::model::Track;
 use fivehearts::playback::{self, Command, Handle, Repeat, State};
 use fivehearts::store::{self, Library, OVERALL};
-use fivehearts::table::{self, Level};
+use fivehearts::table::{self, Column, Level, Sort};
 use fivehearts::tools::find_tools;
 use slint::{Model as _, ModelRc, VecModel};
 
@@ -336,6 +336,7 @@ struct Model {
     category: String,
     /// Which songs of that category the library shows.
     level: Level,
+    sort: Sort,
     library: Library,
     path: PathBuf,
     /// Why the library is not being saved, or the outcome of the last action.
@@ -374,15 +375,34 @@ impl Model {
 
     /// The tracks the table should list.
     fn listed(&self) -> Vec<Track> {
-        match self.view {
-            View::Results => self.results.clone(),
-            View::Library => table::arrange(&self.library, &self.category, self.level),
+        let (tracks, level) = match self.view {
+            View::Results => (&self.results, Level::All),
+            View::Library => (&self.library.tracks, self.level),
+        };
+        table::arrange(&self.library, tracks, &self.category, level, self.sort)
+    }
+
+    /// Moves the shown track at `row` one place up (-1) or down (1) in the saved order.
+    /// Returns its new row.
+    fn move_row(&mut self, row: usize, step: i32) -> Option<usize> {
+        if self.view != View::Library || self.sort.column.is_some() {
+            return None;
         }
+        let other = row.checked_add_signed(step as isize)?;
+        let track = self.shown.get(row)?.video_id.clone();
+        let neighbour = self.shown.get(other)?.video_id.clone();
+        self.change(|library| {
+            library.move_next_to(&track, &neighbour, step > 0);
+            String::new()
+        });
+        self.shown = self.listed();
+        self.shown.iter().position(|t| t.video_id == track)
     }
 
     /// True when another category would list other songs.
     fn listing_follows_hearts(&self) -> bool {
-        self.view == View::Library && self.level != Level::All
+        let filtered = self.view == View::Library && self.level != Level::All;
+        filtered || self.sort.column == Some(Column::Hearts)
     }
 
     /// Rates a song, saving it to the library first when it is not there.
@@ -466,6 +486,18 @@ fn refresh(ui: &App, model: &Shared) {
     });
     ui.set_rows(ModelRc::new(VecModel::from(rows)));
     ui.set_selected(-1);
+    let sort = model.sort;
+    let header = |column: Column, name: &str, plain: &str, reversed: &str| -> slint::SharedString {
+        match sort.column {
+            Some(c) if c == column && sort.reversed => format!("{name} {reversed}").into(),
+            Some(c) if c == column => format!("{name} {plain}").into(),
+            _ => name.into(),
+        }
+    };
+    ui.set_title_header(header(Column::Title, "Title", "(A-Z)", "(Z-A)"));
+    ui.set_artist_header(header(Column::Artist, "Artist", "(A-Z)", "(Z-A)"));
+    ui.set_hearts_header(header(Column::Hearts, "Hearts", "5-1", "1-5"));
+    ui.set_custom_order(sort.column.is_none());
     ui.set_notice(model.notice.as_str().into());
 }
 
@@ -558,6 +590,32 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
         refresh(&ui, &m);
     });
     show_categories(ui, model);
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_sort(move |column| {
+        let Some(ui) = weak.upgrade() else { return };
+        let column = match column {
+            0 => Column::Title,
+            1 => Column::Artist,
+            _ => Column::Hearts,
+        };
+        {
+            let mut model = lock(&m);
+            model.sort = model.sort.click(column);
+        }
+        refresh(&ui, &m);
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_move_selected(move |step| {
+        let Some(ui) = weak.upgrade() else { return };
+        let Ok(row) = usize::try_from(ui.get_selected()) else {
+            return;
+        };
+        let moved = lock(&m).move_row(row, step);
+        if let Some(moved) = moved {
+            refresh(&ui, &m);
+            ui.set_selected(moved as i32);
+        }
+    });
     let (weak, m) = (ui.as_weak(), Arc::clone(model));
     ui.on_choose_level(move |choice| {
         let Some(ui) = weak.upgrade() else { return };

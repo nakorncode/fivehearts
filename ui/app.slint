@@ -46,7 +46,10 @@ component Cells inherits Rectangle {
     in property <string> time;
     in property <bool> strong: false;
     in property <int> hearts;
+    in property <string> hearts-header: "Hearts";
     callback rate(int);
+    // Headers only: 0 title, 1 artist, 2 hearts.
+    callback sort(int);
     // Text widths do not count, so the stretch factors alone line the columns up.
     min-width: 0px;
     preferred-width: 0px;
@@ -60,6 +63,7 @@ component Cells inherits Rectangle {
 
         Text {
             text: root.title;
+            if root.strong: TouchArea { mouse-cursor: pointer; clicked => { root.sort(0); } }
             horizontal-stretch: 3;
             min-width: 0px;
             preferred-width: 0px;
@@ -69,6 +73,7 @@ component Cells inherits Rectangle {
         }
         Text {
             text: root.artist;
+            if root.strong: TouchArea { mouse-cursor: pointer; clicked => { root.sort(1); } }
             horizontal-stretch: 2;
             min-width: 0px;
             preferred-width: 0px;
@@ -86,7 +91,8 @@ component Cells inherits Rectangle {
             font-weight: root.strong ? 700 : 400;
         }
         if root.strong: Text {
-            text: "Hearts";
+            text: root.hearts-header;
+            TouchArea { mouse-cursor: pointer; clicked => { root.sort(2); } }
             width: 5 * 18px;
             vertical-alignment: center;
             font-weight: 700;
@@ -125,6 +131,11 @@ export component App inherits Window {
     in-out property <string> new-category;
     // Position in the level chooser; it filters the library only.
     in-out property <int> level-index;
+    in property <string> title-header: "Title";
+    in property <string> artist-header: "Artist";
+    in property <string> hearts-header: "Hearts";
+    // True while the library shows its saved order, which can then be changed.
+    in property <bool> custom-order;
     in property <string> search-status;
     in property <string> player-status;
     in property <[Row]> rows;
@@ -156,6 +167,8 @@ export component App inherits Window {
     callback remove-category();
     callback choose-level(int);
     callback play-all();
+    callback sort(int);
+    callback move-selected(int);
     callback rate-row(int, int);
     callback rate-playing(int);
     callback toggle-pause();
@@ -229,6 +242,16 @@ export component App inherits Window {
                 current-index <=> root.level-index;
                 selected => { root.choose-level(self.current-index); }
             }
+            if root.view == 1 && root.custom-order: Button {
+                text: "Move up";
+                enabled: root.selected > 0;
+                clicked => { root.move-selected(-1); }
+            }
+            if root.view == 1 && root.custom-order: Button {
+                text: "Move down";
+                enabled: root.selected >= 0 && root.selected < root.rows.length - 1;
+                clicked => { root.move-selected(1); }
+            }
             if root.view == 1: Button {
                 text: "Remove";
                 enabled: root.selected >= 0;
@@ -279,8 +302,10 @@ export component App inherits Window {
 
         Cells {
             height: 28px;
-            title: "Title";
-            artist: "Artist";
+            title: root.title-header;
+            artist: root.artist-header;
+            hearts-header: root.hearts-header;
+            sort(column) => { root.sort(column); }
             album: "Album";
             time: "Time";
             strong: true;

@@ -47,8 +47,8 @@ pub fn tools_in(dir: &Path) -> Option<Tools> {
     })
 }
 
-/// Searches `$FIVEHEARTS_TOOLS`, `<exe dir>/tools`, `.tools` in each ancestor of the exe dir,
-/// then `.tools` in each ancestor of the current dir.
+/// Searches `$FIVEHEARTS_TOOLS`, `<exe dir>/tools`, then `.tools` beside the `target` folder of a
+/// development build.
 pub fn find_tools() -> Result<Tools> {
     let mut candidates: Vec<PathBuf> = Vec::new();
     if let Some(dir) = std::env::var_os("FIVEHEARTS_TOOLS").filter(|v| !v.is_empty()) {
