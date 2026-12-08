@@ -4,7 +4,7 @@ Optional notes on what may come next. Status follows each row's Work and is writ
 
 The product: a userscript for YouTube Music, later a browser extension, that adds 1-5 heart ratings in several categories, sorting and filtering, and keeps YouTube's own features. The native player of R1 to R11 is history and is no longer developed. The phase order is a proposal.
 
-Highest id used: R23
+Highest id used: R26
 
 ## 1. Remove the main risks
 
@@ -40,21 +40,18 @@ Highest id used: R23
 | R19 | Show the hearts on each track in YouTube Music's own lists: playlist, queue and search results, saved locally | 20261208-1518-userscript-list-hearts | done |
 | R20 | Heart categories: `overall` plus named ones, one track rated in several | 20261208-1532-userscript-categories | done |
 | R21 | Sort and filter a list on the page by hearts, title, artist or custom order | 20261208-1534-userscript-sort-filter | done |
-| R22 | Play the sorted or filtered list through YouTube Music's own queue | none | not started |
+| R22 | Play the sorted or filtered list through YouTube Music's own queue (waits for the owner's choice: clear or append the queue) | none | not started |
+| R15 | Export and import the ratings kept in localStorage as one JSON file | none | not started |
 | R23 | Package as a Chrome and Edge extension once the userscript works | 20261208-1544-userscript-extension-package | done |
-
-## 5. Popularity and daily use
-
-| ID | Item | Work | Status |
-|---|---|---|---|
-| R12 | Sort by worldwide popularity of all time | none | not started |
-| R13 | Sort by worldwide popularity this month | none | not started |
-| R15 | Export and import ratings as a backup | none | not started |
+| R25 | Close the userscript debts from R19 to R21: a double-click on a heart, the panel over the queue, keyboard focus, two tabs overwriting each other, and rows re-rendered out of order | none | not started |
+| R26 | Check the hearts on album, artist and home pages, which were not tried | none | not started |
 
 ## Later
 
 | ID | Item | Work | Status |
 |---|---|---|---|
+| R12 | Sort by worldwide popularity of all time | deferred | deferred |
+| R13 | Sort by worldwide popularity this month | deferred | deferred |
 | R17 | Sync ratings between devices | deferred | deferred |
 
 ## Not doing
@@ -63,6 +60,7 @@ Highest id used: R23
 |---|---|---|---|
 | R14 | Media keys and the Windows now-playing panel | dropped | dropped |
 | R16 | Install the native app and keep the stream resolver up to date | dropped | dropped |
+| R24 | Block ads in the player | dropped | dropped |
 
 ## Notes
 
@@ -84,15 +82,19 @@ A filter on one category acts like a playlist ordered by how much each track is 
 
 ### R12
 
-Uses the video view count. See [research](research/20261208-1138-popularity-data.md).
+Waiting for a source on the YouTube Music page. The native research used the yt-dlp view count, which the userscript does not use. See [research](research/20261208-1138-popularity-data.md).
 
 ### R13
 
-No source was found. The app would store view counts over time and compare them, so it works only 30 days after collection starts.
+No source was found. The app would store view counts over time and compare them, so it works only 30 days after collection starts. Waits like R12.
 
 ### R14
 
 Native player only. Dropped with the change of direction. Revisit only if the native player returns.
+
+### R15
+
+Ratings are kept only in the browser's localStorage, so clearing the site's data loses them. The stored shape already fits an export (R18 D2).
 
 ### R16
 
@@ -100,7 +102,7 @@ Native player only. Dropped with the change of direction. The browser installs t
 
 ### R18
 
-Proposal for the new direction, taken up again after being dropped. It follows the research in [extension or native](research/20261208-1502-extension-or-native.md). The owner chose this direction on 2026-12-08.
+Done. The owner chose this direction on 2026-12-08, following the research in [extension or native](research/20261208-1502-extension-or-native.md).
 
 ### R19
 
@@ -109,3 +111,7 @@ Keep YouTube's own features as they are: Home, Explore, Mix for you and autoplay
 ### R22
 
 Set aside: branch `loom/20261208-1543-userscript-queue-playback`. Blocked: the player's `loadPlaylist` did not switch songs, and the row menu route needs the owner to decide whether to clear the current queue (its songs are lost) or append the sorted list to its end.
+
+### R24
+
+Dropped by the owner on 2026-12-08: the goal of no ads is removed. The policy research is in [playback approaches](research/20261208-1137-playback-approaches.md).
