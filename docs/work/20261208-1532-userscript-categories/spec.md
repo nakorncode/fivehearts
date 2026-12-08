@@ -30,10 +30,10 @@ Withdrawn: a separate panel for categories, because it would need more page stru
 
 ## Acceptance
 
-- [ ] `node --test userscript/test/fivehearts.test.js` passes, covering `addCategory` (trims, rejects empty, 31 characters, `overall`, a name in use without regard to case, accepts a new name and appends it), `categoryNames` (overall first, no duplicates), that a rating in one category leaves another unchanged, and `load` refusing a list with a non-string entry
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] In the browser, on a watch page with the queue open: a new category made through the prompt appears in the chooser; 3 hearts set in it leave the `overall` value unchanged; switching back to `overall` shows its own value
-- [ ] After a page reload, the category list and the chosen category are kept, and the rows on the playlist show the chosen category's hearts
+- [x] `node --test userscript/test/fivehearts.test.js` passes, covering `addCategory` (trims, rejects empty, 31 characters, `overall`, a name in use without regard to case, accepts a new name and appends it), `categoryNames` (overall first, no duplicates), that a rating in one category leaves another unchanged, and `load` refusing a list with a non-string entry
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] In the browser, on a watch page with the queue open: a new category made through the prompt appears in the chooser; 3 hearts set in it leave the `overall` value unchanged; switching back to `overall` shows its own value
+- [x] After a page reload, the category list and the chosen category are kept, and the rows on the playlist show the chosen category's hearts
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
