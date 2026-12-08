@@ -26,10 +26,10 @@ Withdrawn: SQLite.
 
 ## Acceptance
 
-- [ ] `cargo test`, clippy and format checks pass, with tests for saving, loading, a broken file, adding twice and reading a playlist link
-- [ ] Search results can be added to the library, and the library survives a restart
-- [ ] A public playlist link imports its tracks
-- [ ] A track can be removed from the library
+- [x] `cargo test`, clippy and format checks pass, with tests for saving, loading, a broken file, adding twice and reading a playlist link
+- [x] Search results can be added to the library, and the library survives a restart
+- [x] A public playlist link imports its tracks
+- [x] A track can be removed from the library
 
 ## Out of scope
 
