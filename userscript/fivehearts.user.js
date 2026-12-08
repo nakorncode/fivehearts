@@ -781,14 +781,17 @@
       button.textContent = "Queueing…";
       let added = 0;
       let failed = 0;
-      for (const row of rows) {
-        if (await queueRow(row)) {
-          added += 1;
-        } else {
-          failed += 1;
+      try {
+        for (const row of rows) {
+          if (await queueRow(row)) {
+            added += 1;
+          } else {
+            failed += 1;
+          }
         }
+      } finally {
+        queueBusy = false;
       }
-      queueBusy = false;
       button.textContent = "Queued " + added + ", failed " + failed;
     }
 
