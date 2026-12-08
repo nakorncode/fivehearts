@@ -322,6 +322,10 @@ impl Core {
     fn starve(&mut self, out: &mut Vec<Action>) {
         // Repeating the queue never gets here with tracks in it.
         self.starved = true;
+        // A request that failed in the background is tried again now.
+        if self.radio.is_none() {
+            self.asked_at = 0;
+        }
         self.ask_radio(out);
     }
 
@@ -958,6 +962,14 @@ mod tests {
         );
         assert!(radio(&mut core, ticket, &["b"]).is_empty());
         assert_eq!(core.tracks.len(), 1);
+    }
+
+    #[test]
+    fn next_asks_again_when_the_radio_failed_during_the_song() {
+        let (mut core, ticket) = at_the_end();
+        assert!(radio(&mut core, ticket, &[]).is_empty());
+        let again = set(&mut core, Command::Next);
+        assert!(matches!(again[..], [Action::Radio { .. }]));
     }
 
     #[test]
