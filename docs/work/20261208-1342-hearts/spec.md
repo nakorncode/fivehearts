@@ -27,7 +27,7 @@ Withdrawn: a dislike button.
 
 - [ ] `cargo test`, clippy and format checks pass, with tests for setting, changing, clearing and keeping hearts after a restart
 - [ ] The table and the player bar show hearts
-- [ ] A person clicks hearts and sees them change and stay after a restart
+- [ ] A person clicks hearts and sees them change and stay after a restart (posted clicks changed the saved file; a person has not tried)
 
 ## Out of scope
 

@@ -13,6 +13,11 @@ use crate::model::Track;
 /// Version of the file format.
 const VERSION: u32 = 1;
 
+/// The category every song can be rated in.
+pub const OVERALL: &str = "overall";
+/// The most hearts a song can have.
+pub const MAX_HEARTS: u8 = 5;
+
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Library {
     version: u32,
@@ -94,6 +99,25 @@ impl Library {
             }
         }
         replace(path, &bytes)
+    }
+
+    /// Hearts of a song in a category; 0 means not rated.
+    pub fn hearts(&self, video_id: &str, category: &str) -> u8 {
+        let rated = self.ratings.get(video_id).and_then(|c| c.get(category));
+        rated.map_or(0, |&hearts| hearts.min(MAX_HEARTS))
+    }
+
+    /// Rates a song from 1 to 5 hearts; 0 takes the rating away.
+    pub fn set_hearts(&mut self, video_id: &str, category: &str, hearts: u8) {
+        if hearts > 0 {
+            let of_song = self.ratings.entry(video_id.to_string()).or_default();
+            of_song.insert(category.to_string(), hearts.min(MAX_HEARTS));
+        } else if let Some(of_song) = self.ratings.get_mut(video_id) {
+            of_song.remove(category);
+            if of_song.is_empty() {
+                self.ratings.remove(video_id);
+            }
+        }
     }
 
     pub fn contains(&self, video_id: &str) -> bool {
@@ -245,6 +269,20 @@ mod tests {
         assert_eq!(library.add(&[track("a"), track("a"), track("b")]), 2);
         assert_eq!(library.add(&[track("b"), track("c")]), 1);
         assert_eq!(library.tracks.len(), 3);
+    }
+
+    #[test]
+    fn hearts_are_set_changed_capped_and_cleared() {
+        let mut library = Library::default();
+        assert_eq!(library.hearts("a", OVERALL), 0);
+        library.set_hearts("a", OVERALL, 5);
+        library.set_hearts("a", OVERALL, 2);
+        assert_eq!(library.hearts("a", OVERALL), 2);
+        library.set_hearts("a", OVERALL, 9);
+        assert_eq!(library.hearts("a", OVERALL), 5);
+        library.set_hearts("a", OVERALL, 0);
+        library.set_hearts("b", OVERALL, 0);
+        assert!(library.ratings.is_empty());
     }
 
     #[test]

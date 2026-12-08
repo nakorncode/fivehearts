@@ -1,6 +1,6 @@
 ---
 id: 01
-status: claimed
+status: done
 blocked_by: []
 owns: [src, ui, examples]
 ---
@@ -13,7 +13,7 @@ The spec's acceptance items hold.
 
 ## Acceptance
 
-- [ ] Checks pass and a screenshot shows the hearts
+- [x] Checks pass and a screenshot shows the hearts
 
 ## Notes
 

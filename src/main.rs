@@ -11,9 +11,9 @@ use anyhow::{Context, Result, bail, ensure};
 use fivehearts::catalog::Catalog;
 use fivehearts::model::Track;
 use fivehearts::playback::{self, Command, Handle, Repeat, State};
-use fivehearts::store::{self, Library};
+use fivehearts::store::{self, Library, OVERALL};
 use fivehearts::tools::find_tools;
-use slint::{ModelRc, VecModel};
+use slint::{Model as _, ModelRc, VecModel};
 
 slint::include_modules!();
 
@@ -71,11 +71,11 @@ fn main() -> Result<()> {
     let ui = App::new()?;
     ui.set_volume(options.volume as f32);
 
+    let model: Shared = Arc::new(Mutex::new(Model::open(data_dir()?)));
     let catalog = open_catalog().map_err(|error| first_line(&error));
-    let engine = start_engine(&ui, &runtime, catalog.as_ref().ok().cloned());
+    let engine = start_engine(&ui, &runtime, catalog.as_ref().ok().cloned(), &model);
     send(&engine, Command::Volume(options.volume));
 
-    let model: Shared = Arc::new(Mutex::new(Model::open(data_dir()?)));
     let search = Search {
         catalog,
         runtime: runtime.handle().clone(),
@@ -102,7 +102,7 @@ fn main() -> Result<()> {
     let m = Arc::clone(&model);
     let e = engine.clone();
     ui.on_play_row(move |row| {
-        let tracks = lock(&m).visible().to_vec();
+        let tracks = lock(&m).shown.clone();
         send(
             &e,
             Command::Play {
@@ -149,11 +149,18 @@ fn start_engine(
     ui: &App,
     runtime: &tokio::runtime::Runtime,
     catalog: Option<Catalog>,
+    model: &Shared,
 ) -> Option<Handle> {
     let weak = ui.as_weak();
+    let model = Arc::clone(model);
     let on_state = move |state: State| {
         let weak = weak.clone();
-        let _ = weak.upgrade_in_event_loop(move |ui| apply_state(&ui, &state));
+        let model = Arc::clone(&model);
+        let _ = weak.upgrade_in_event_loop(move |ui| {
+            apply_state(&ui, &state);
+            lock(&model).playing = state.current.clone();
+            show_playing_hearts(&ui, &model);
+        });
     };
     match find_tools().and_then(|tools| runtime.block_on(playback::start(tools, catalog, on_state)))
     {
@@ -320,6 +327,10 @@ enum View {
 struct Model {
     view: View,
     results: Vec<Track>,
+    /// The rows on screen, in their order.
+    shown: Vec<Track>,
+    /// The song the engine is on.
+    playing: Option<Track>,
     library: Library,
     path: PathBuf,
     /// Why the library is not being saved, or the outcome of the last action.
@@ -355,12 +366,32 @@ impl Model {
         model
     }
 
-    /// The tracks in the table.
-    fn visible(&self) -> &[Track] {
+    /// The tracks the table should list.
+    fn listed(&self) -> &[Track] {
         match self.view {
             View::Results => &self.results,
             View::Library => &self.library.tracks,
         }
+    }
+
+    /// Rates a song, saving it to the library first when it is not there.
+    fn rate(&mut self, track: &Track, hearts: i32) {
+        let hearts = u8::try_from(hearts).unwrap_or(0);
+        self.change(|library| {
+            if hearts > 0 {
+                library.add(std::slice::from_ref(track));
+            }
+            library.set_hearts(&track.video_id, OVERALL, hearts);
+            match hearts {
+                0 => format!("Cleared the hearts of {}", track.title),
+                n => format!("{}: {n} of 5 hearts", track.title),
+            }
+        });
+    }
+
+    fn row(&self, track: &Track) -> Row {
+        let hearts = self.library.hearts(&track.video_id, OVERALL);
+        to_row(track, hearts)
     }
 
     /// Changes the library and writes it. Refused while this instance may not write.
@@ -382,8 +413,9 @@ fn lock(model: &Shared) -> std::sync::MutexGuard<'_, Model> {
 
 /// Redraws the table from the model.
 fn refresh(ui: &App, model: &Shared) {
-    let model = lock(model);
-    let rows: Vec<Row> = model.visible().iter().map(to_row).collect();
+    let mut model = lock(model);
+    model.shown = model.listed().to_vec();
+    let rows: Vec<Row> = model.shown.iter().map(|t| model.row(t)).collect();
     ui.set_view(match model.view {
         View::Results => 0,
         View::Library => 1,
@@ -400,6 +432,31 @@ fn refresh_if_shown(ui: &App, model: &Shared, changed: View) {
     } else {
         show_notice(ui, model);
     }
+}
+
+fn show_playing_hearts(ui: &App, model: &Shared) {
+    let model = lock(model);
+    let hearts = model
+        .playing
+        .as_ref()
+        .map_or(0, |t| model.library.hearts(&t.video_id, OVERALL));
+    ui.set_now_hearts(hearts.into());
+}
+
+/// Rates a song and redraws its hearts in place, so that the table does not jump.
+fn rate(ui: &App, model: &Shared, track: &Track, hearts: i32) {
+    {
+        let mut model = lock(model);
+        model.rate(track, hearts);
+        let rows = ui.get_rows();
+        for (index, shown) in model.shown.iter().enumerate() {
+            if shown.video_id == track.video_id && index < rows.row_count() {
+                rows.set_row_data(index, model.row(shown));
+            }
+        }
+    }
+    show_playing_hearts(ui, model);
+    show_notice(ui, model);
 }
 
 fn show_notice(ui: &App, model: &Shared) {
@@ -426,12 +483,29 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
         refresh(&ui, &m);
     });
     let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_rate_row(move |row, hearts| {
+        let Some(ui) = weak.upgrade() else { return };
+        let row = usize::try_from(row).ok();
+        let track = row.and_then(|r| lock(&m).shown.get(r).cloned());
+        if let Some(track) = track {
+            rate(&ui, &m, &track, hearts);
+        }
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_rate_playing(move |hearts| {
+        let Some(ui) = weak.upgrade() else { return };
+        let track = lock(&m).playing.clone();
+        if let Some(track) = track {
+            rate(&ui, &m, &track, hearts);
+        }
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
     ui.on_add_selected(move || {
         let Some(ui) = weak.upgrade() else { return };
         let row = usize::try_from(ui.get_selected()).ok();
         {
             let mut model = lock(&m);
-            if let Some(track) = row.and_then(|r| model.visible().get(r).cloned()) {
+            if let Some(track) = row.and_then(|r| model.shown.get(r).cloned()) {
                 model.change(|library| added_text(library.add(&[track])));
             }
         }
@@ -442,7 +516,7 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
         let Some(ui) = weak.upgrade() else { return };
         {
             let mut model = lock(&m);
-            let tracks = model.visible().to_vec();
+            let tracks = model.shown.clone();
             model.change(|library| added_text(library.add(&tracks)));
         }
         show_notice(&ui, &m);
@@ -453,7 +527,7 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
         let row = usize::try_from(ui.get_selected()).ok();
         {
             let mut model = lock(&m);
-            if let Some(track) = row.and_then(|r| model.visible().get(r).cloned()) {
+            if let Some(track) = row.and_then(|r| model.shown.get(r).cloned()) {
                 model.change(|library| {
                     library.remove(&track.video_id);
                     format!("Removed {}", track.title)
@@ -470,8 +544,9 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
     });
 }
 
-fn to_row(track: &Track) -> Row {
+fn to_row(track: &Track, hearts: u8) -> Row {
     Row {
+        hearts: hearts.into(),
         id: track.video_id.as_str().into(),
         title: track.title.as_str().into(),
         artist: track.artists.as_str().into(),
@@ -548,6 +623,33 @@ mod tests {
         drop((first, second));
         // The library survives a restart.
         assert_eq!(Model::open(dir.clone()).library.categories, ["a"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn rating_saves_the_song_and_the_hearts_survive_a_restart() {
+        let dir = std::env::temp_dir().join(format!("fivehearts-main-rate-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let track = Track {
+            video_id: "a".into(),
+            title: "A".into(),
+            artists: String::new(),
+            album: None,
+            duration_s: None,
+            views: None,
+        };
+        let mut model = Model::open(dir.clone());
+        model.rate(&track, 4);
+        model.rate(&track, 2);
+        assert_eq!(model.row(&track).hearts, 2);
+        drop(model);
+        let mut model = Model::open(dir.clone());
+        assert_eq!(model.library.hearts("a", OVERALL), 2);
+        assert_eq!(model.library.tracks.len(), 1);
+        model.rate(&track, 0);
+        assert_eq!(model.row(&track).hearts, 0);
+        assert_eq!(model.library.tracks.len(), 1);
+        drop(model);
         std::fs::remove_dir_all(dir).unwrap();
     }
 

@@ -6,6 +6,8 @@ param(
     [string]$Search,
     [switch]$PlayFirst,
     [switch]$Library,
+    # Clicks before the screenshot, as 'x,y' points of an earlier screenshot, joined by ';'.
+    [string]$Click,
     [int]$Seconds = 40,
     [string]$Out = 'target/screenshot.png'
 )
@@ -37,10 +39,37 @@ public static class Win32Window
 
     [DllImport("user32.dll")]
     public static extern bool SetProcessDPIAware();
+
+    [StructLayout(LayoutKind.Sequential)]
+    public struct POINT { public int X, Y; }
+
+    [DllImport("user32.dll")]
+    public static extern bool ClientToScreen(IntPtr hwnd, ref POINT point);
+
+    [DllImport("user32.dll")]
+    public static extern bool PostMessage(IntPtr hwnd, uint message, IntPtr wparam, IntPtr lparam);
 }
 '@
 # Without this, the window rectangle is scaled down and the capture is cut off.
 [void][Win32Window]::SetProcessDPIAware()
+
+# Posts a left click to the app window only; the user's mouse pointer does not move.
+function Send-Click {
+    param([IntPtr]$Hwnd, [int]$X, [int]$Y)
+    $rect = New-Object Win32Window+RECT
+    [void][Win32Window]::GetWindowRect($Hwnd, [ref]$rect)
+    $origin = New-Object Win32Window+POINT
+    [void][Win32Window]::ClientToScreen($Hwnd, [ref]$origin)
+    $clientX = $X - ($origin.X - $rect.Left)
+    $clientY = $Y - ($origin.Y - $rect.Top)
+    $at = [IntPtr](($clientY -shl 16) -bor ($clientX -band 0xFFFF))
+    foreach ($message in 0x200, 0x201, 0x202) {
+        $button = if ($message -eq 0x201) { 1 } else { 0 }
+        [void][Win32Window]::PostMessage($Hwnd, $message, [IntPtr]$button, $at)
+        Start-Sleep -Milliseconds 100
+    }
+    Start-Sleep -Milliseconds 700
+}
 
 function Save-WindowShot {
     param([IntPtr]$Hwnd, [string]$Path)
@@ -98,6 +127,10 @@ try {
     "total: {0} MB in {1} processes" -f [math]::Round((($rows | Measure-Object WorkingSetPrivate -Sum).Sum) / 1MB, 1), $rows.Count
 
     if (-not $proc.MainWindowHandle) { throw "The app has no window handle" }
+    foreach ($point in @($Click -split ';' | Where-Object { $_ })) {
+        $x, $y = $point -split ','
+        Send-Click -Hwnd ([IntPtr]$proc.MainWindowHandle) -X $x -Y $y
+    }
     $printed = Save-WindowShot -Hwnd ([IntPtr]$proc.MainWindowHandle) -Path $png
     "screenshot: $png (PrintWindow: $printed)"
 }

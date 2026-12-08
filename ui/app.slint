@@ -6,6 +6,36 @@ export struct Row {
     artist: string,
     album: string,
     time: string,
+    hearts: int,
+}
+
+/// Five hearts. A click asks for that many; a click on the current level asks for none.
+component Hearts inherits Rectangle {
+    in property <int> level;
+    callback rate(int);
+    width: 5 * 18px;
+    min-height: 18px;
+
+    for n in 5: TouchArea {
+        x: n * 18px;
+        width: 18px;
+        height: root.height;
+        mouse-cursor: pointer;
+        clicked => { root.rate(n + 1 == root.level ? 0 : n + 1); }
+
+        Path {
+            x: 2px;
+            y: (parent.height - self.height) / 2;
+            width: 14px;
+            height: 14px;
+            viewbox-width: 24;
+            viewbox-height: 24;
+            commands: "M 12 21 C 6 16.5 2 13 2 8.5 C 2 5.4 4.4 3 7.5 3 C 9.4 3 11 4 12 5.5 C 13 4 14.6 3 16.5 3 C 19.6 3 22 5.4 22 8.5 C 22 13 18 16.5 12 21 Z";
+            fill: n < root.level ? #e8506e : transparent;
+            stroke: n < root.level ? #e8506e : #808080;
+            stroke-width: 1px;
+        }
+    }
 }
 
 /// One line of the track table. Long text is cut with an ellipsis.
@@ -15,6 +45,8 @@ component Cells inherits Rectangle {
     in property <string> album;
     in property <string> time;
     in property <bool> strong: false;
+    in property <int> hearts;
+    callback rate(int);
     // Text widths do not count, so the stretch factors alone line the columns up.
     min-width: 0px;
     preferred-width: 0px;
@@ -53,6 +85,16 @@ component Cells inherits Rectangle {
             vertical-alignment: center;
             font-weight: root.strong ? 700 : 400;
         }
+        if root.strong: Text {
+            text: "Hearts";
+            width: 5 * 18px;
+            vertical-alignment: center;
+            font-weight: 700;
+        }
+        if !root.strong: Hearts {
+            level: root.hearts;
+            rate(n) => { root.rate(n); }
+        }
         Text {
             text: root.time;
             width: 56px;
@@ -82,6 +124,7 @@ export component App inherits Window {
     in property <string> playing-id;
     in property <string> now-title;
     in property <string> now-artist;
+    in property <int> now-hearts;
     in property <bool> is-playing;
     in property <bool> shuffle;
     // 0 is off, 1 repeats the queue, 2 repeats the song.
@@ -101,6 +144,8 @@ export component App inherits Window {
     callback add-all();
     callback remove-selected();
     callback play-row(int);
+    callback rate-row(int, int);
+    callback rate-playing(int);
     callback toggle-pause();
     callback previous();
     callback next();
@@ -191,6 +236,12 @@ export component App inherits Window {
                 height: 28px;
                 background: row.id == root.playing-id ? #2d4a73 : i == root.selected ? #80808040 : transparent;
 
+                TouchArea {
+                    width: 100%;
+                    height: 100%;
+                    clicked => { root.selected = i; }
+                    double-clicked => { root.play-row(i); }
+                }
                 Cells {
                     width: 100%;
                     height: 100%;
@@ -198,12 +249,8 @@ export component App inherits Window {
                     artist: row.artist;
                     album: row.album;
                     time: row.time;
-                }
-                TouchArea {
-                    width: 100%;
-                    height: 100%;
-                    clicked => { root.selected = i; }
-                    double-clicked => { root.play-row(i); }
+                    hearts: row.hearts;
+                    rate(n) => { root.rate-row(i, n); }
                 }
             }
         }
@@ -232,6 +279,10 @@ export component App inherits Window {
                     min-width: 0px;
                     overflow: elide;
                 }
+            }
+            if root.playing-id != "": Hearts {
+                level: root.now-hearts;
+                rate(n) => { root.rate-playing(n); }
             }
             Button {
                 text: "Shuffle";
