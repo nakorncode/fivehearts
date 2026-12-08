@@ -1,6 +1,6 @@
 ---
 id: 20261208-1207-gapless-queue
-status: active
+status: done
 created: 2026-12-08T12:07:00+07:00
 kind: chore
 ---
@@ -23,10 +23,10 @@ Withdrawn: linking libmpv into the app.
 
 ## Acceptance
 
-- [ ] A script plays at least 5 track changes with prefetch, each followed by advancing playback
-- [ ] The median wait at a track change with prefetch is under 500 ms
-- [ ] The same figure without prefetch is reported
-- [ ] A research record and a decision record hold the result
+- [x] A script plays at least 5 track changes with prefetch, each followed by advancing playback
+- [x] The median wait at a track change with prefetch is under 500 ms
+- [x] The same figure without prefetch is reported
+- [x] A research record and a decision record hold the result
 
 ## Out of scope
 
