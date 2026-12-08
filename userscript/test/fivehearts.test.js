@@ -97,6 +97,16 @@ test("load of version 2 gives ok false", () => {
   assert.equal(ok, false);
 });
 
+test("load refuses a value without a numeric version or that is not an object", () => {
+  for (const text of ['{"ratings":{}}', '{"version":"1"}', "null", "[]", "5"]) {
+    const storage = fakeStorage(text);
+    const { ok } = load(storage);
+    assert.equal(ok, false, text);
+    assert.equal(save(storage, EMPTY, ok), false);
+    assert.equal(storage.data.get(KEY), text);
+  }
+});
+
 test("currentSongId prefers the player's id, then the watch URL, else null", () => {
   assert.equal(currentSongId("player1", "https://music.youtube.com/"), "player1");
   assert.equal(
