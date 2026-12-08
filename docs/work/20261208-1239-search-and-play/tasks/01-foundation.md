@@ -1,6 +1,6 @@
 ---
 id: 01
-status: claimed
+status: done
 blocked_by: []
 owns: [Cargo.toml, Cargo.lock, src/lib.rs, src/model.rs, src/tools.rs, src/resolver.rs, src/catalog.rs]
 ---
@@ -13,8 +13,8 @@ A library crate `fivehearts` that can find the helper programs, search songs and
 
 ## Acceptance
 
-- [ ] `cargo test` and `cargo clippy --all-targets -- -D warnings` pass
-- [ ] The tests below exist
+- [x] `cargo test` and `cargo clippy --all-targets -- -D warnings` pass
+- [x] The tests below exist
 
 ## Notes
 
@@ -37,3 +37,6 @@ Cargo.toml: package `fivehearts`, edition 2024, no licence field, an empty `[wor
 `src/catalog.rs`: `#[derive(Clone)] pub struct Catalog` holding a `rustypipe::client::RustyPipe`; `pub fn new(storage_dir: &Path) -> anyhow::Result<Self>` (create the dir; `RustyPipe::builder().storage_dir(..).unauthenticated().build()`); `pub async fn search(&self, query: &str) -> anyhow::Result<Vec<Track>>` using `music_search_tracks`, items in `.items.items`. Map `rustypipe::model::TrackItem` (`id, name, duration, artists, album, view_count`) to `Track`; read the real field types in `~/.cargo/registry/src/*/rustypipe-0.11.4/src/model/mod.rs`. `spikes/resolver/src/main.rs` shows working calls. No network test.
 
 Checks to run: `cargo test`, `cargo clippy --all-targets -- -D warnings`, `cargo fmt`.
+
+- Ran `cargo fmt`, then `cargo test`: 11 passed, 0 failed (log in `target/01-test.log`).
+- Ran `cargo clippy --all-targets -- -D warnings`: clean, exit 0 (log in `target/01-clippy.log`).
