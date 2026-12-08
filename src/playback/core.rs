@@ -349,11 +349,18 @@ impl Core {
                 self.error = Some("autoplay found no more songs".into());
             }
         } else if std::mem::take(&mut self.starved) {
-            if let Some(next) = self.next_index() {
-                self.load(next, out);
-            }
+            self.go_on(out);
         } else {
             self.requeue(out);
+        }
+    }
+
+    /// Starts the track a starved queue was waiting to play, keeping a pause asked meanwhile.
+    fn go_on(&mut self, out: &mut Vec<Action>) {
+        if let Some(next) = self.next_index() {
+            let paused = self.paused;
+            self.load(next, out);
+            self.paused = paused;
         }
     }
 
@@ -393,7 +400,11 @@ impl Core {
                 }
             }
             Command::TogglePause => {
-                if self.waiting.is_some() {
+                // Pausing a song that still plays takes back the wish to move on.
+                if self.active {
+                    self.starved = false;
+                }
+                if self.waiting.is_some() || (self.starved && self.radio.is_some()) {
                     self.paused = !self.paused;
                 } else if self.active {
                     out.push(Action::SetPause(!self.paused));
@@ -402,11 +413,17 @@ impl Core {
                     self.load(self.index, out);
                 }
             }
-            Command::Next => self.skip(out),
+            Command::Next => {
+                if !self.active && self.waiting.is_none() {
+                    self.paused = false;
+                }
+                self.skip(out);
+            }
             Command::Previous => {
                 if self.tracks.is_empty() {
                     return;
                 }
+                self.starved = false;
                 match self.previous_index() {
                     Some(i) if self.position <= RESTART_AFTER_S => self.load(i, out),
                     _ if self.active => out.push(Action::Seek(0.0)),
@@ -729,11 +746,12 @@ mod tests {
 
     #[test]
     fn the_end_of_the_list_stops_and_play_starts_the_last_track_again() {
-        let mut core = playing(1);
+        let (mut core, ticket) = at_the_end();
         assert!(core.handle(Event::EndFile { error: false }).is_empty());
         assert!(!core.state().playing);
+        radio(&mut core, ticket, &[]);
         let actions = core.handle(Event::Command(Command::TogglePause));
-        assert_eq!(resolves(&actions)[0].1, "t0");
+        assert_eq!(resolves(&actions)[0].1, "a");
     }
 
     #[test]
@@ -970,6 +988,28 @@ mod tests {
         assert!(radio(&mut core, ticket, &[]).is_empty());
         let again = set(&mut core, Command::Next);
         assert!(matches!(again[..], [Action::Radio { .. }]));
+    }
+
+    #[test]
+    fn pause_while_waiting_for_radio_holds_the_next_song() {
+        let (mut core, ticket) = at_the_end();
+        core.handle(Event::EndFile { error: false });
+        assert!(set(&mut core, Command::TogglePause).is_empty());
+        let actions = radio(&mut core, ticket, &["b"]);
+        assert_eq!(current(&core), "b");
+        assert!(ok(&mut core, resolves(&actions)[0].0).contains(&Action::SetPause(true)));
+    }
+
+    #[test]
+    fn pause_or_previous_takes_back_next_while_the_song_plays() {
+        for command in [Command::TogglePause, Command::Previous] {
+            let (mut core, ticket) = at_the_end();
+            core.handle(Event::Position(10.0));
+            set(&mut core, Command::Next);
+            set(&mut core, command);
+            radio(&mut core, ticket, &["b"]);
+            assert_eq!(current(&core), "a");
+        }
     }
 
     #[test]
