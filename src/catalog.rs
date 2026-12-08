@@ -1,13 +1,13 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
-
-/// Most tracks taken from one playlist.
-const PLAYLIST_LIMIT: usize = 5000;
 use rustypipe::client::RustyPipe;
 use rustypipe::model::TrackItem;
 
 use crate::model::Track;
+
+/// Most tracks taken from one playlist.
+const PLAYLIST_LIMIT: usize = 5000;
 
 /// Song search backed by RustyPipe (unauthenticated YouTube Music client).
 #[derive(Clone)]
@@ -39,7 +39,9 @@ impl Catalog {
         let query = self.rp.query();
         let mut playlist = query.music_playlist(&id).await?;
         playlist.tracks.extend_limit(&query, PLAYLIST_LIMIT).await?;
-        let tracks = playlist.tracks.items.into_iter().map(to_track).collect();
+        // The paginator stops after the page that reaches the limit, so it can overshoot.
+        let items = playlist.tracks.items.into_iter().take(PLAYLIST_LIMIT);
+        let tracks = items.map(to_track).collect();
         Ok((playlist.name, tracks))
     }
 }
