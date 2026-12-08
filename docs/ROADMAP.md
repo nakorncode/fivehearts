@@ -27,7 +27,7 @@ Highest id used: R18
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R8 | Give a track 1-5 hearts in `overall`, and raise, lower or clear it at any time | 20261208-1342-hearts | in progress |
+| R8 | Give a track 1-5 hearts in `overall`, and raise, lower or clear it at any time | 20261208-1342-hearts | done |
 | R9 | Create heart categories and rate one track in several of them | none | not started |
 | R10 | Table of tracks: filter by category and heart level, then play the result | none | not started |
 | R11 | Sort the table by hearts, title, artist or a custom order | none | not started |

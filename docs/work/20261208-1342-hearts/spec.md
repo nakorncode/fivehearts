@@ -1,6 +1,6 @@
 ---
 id: 20261208-1342-hearts
-status: active
+status: done
 created: 2026-12-08T13:42:00+07:00
 kind: feature
 ---
