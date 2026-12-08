@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [userscript/fivehearts.user.js, extension/fivehearts.js]
 ---
@@ -13,16 +13,16 @@ On a playlist or search page, a "Queue shown" button in the More group plays the
 
 ## Acceptance
 
-- [ ] A "Queue shown" button sits in the More group of the bottom panel (R25), with `stopPropagation` on its click
-- [ ] The button reads the shown rows in page order: rows with `style.display` not `none`, with a song id, and not the song that plays
-- [ ] With a song playing, the rows are clicked in reverse order, each with its "Action menu" and then the item whose text is exactly "Play next"
-- [ ] With nothing playing (player state -1, 0, 5 or none), the button starts nothing: it shows "Play a song first" and clicks no row
-- [ ] The loop never clicks Like or Dislike; it records each label it clicks in a list kept on the page for the check
-- [ ] A row whose menu or item is not found is counted as failed and skipped; the loop goes on
-- [ ] The button label shows the count added and the count failed when the loop ends
-- [ ] `node --test userscript/test/fivehearts.test.js` passes (36 tests)
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] `node extension/build.js` runs after the last edit, and `node --test extension/test/extension.test.js` passes (4 tests)
+- [x] A "Queue shown" button sits in the More group of the bottom panel (R25), with `stopPropagation` on its click
+- [x] The button reads the shown rows in page order: rows with `style.display` not `none`, with a song id, and not the song that plays
+- [x] With a song playing, the rows are clicked in reverse order, each with its "Action menu" and then the item whose text is exactly "Play next"
+- [x] With nothing playing (player state -1, 0, 5 or none), the button starts nothing: it shows "Play a song first" and clicks no row
+- [x] The loop never clicks Like or Dislike; it records each label it clicks in a list kept on the page for the check
+- [x] A row whose menu or item is not found is counted as failed and skipped; the loop goes on
+- [x] The button label shows the count added and the count failed when the loop ends
+- [x] `node --test userscript/test/fivehearts.test.js` passes (36 tests)
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] `node extension/build.js` runs after the last edit, and `node --test extension/test/extension.test.js` passes (4 tests)
 
 ## Notes
 

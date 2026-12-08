@@ -494,6 +494,7 @@
       control.appendChild(more);
       appendViewSelects(more);
       appendTransfer(more);
+      appendQueueButton(more);
       bar.appendChild(control);
       return { control, created: true };
     }
@@ -676,6 +677,131 @@
       });
       more.appendChild(importButton);
       more.appendChild(fileInput);
+    }
+
+    // The only menu item this code clicks. Like, Dislike and Add to queue are never looked up.
+    const PLAY_NEXT = "Play next";
+    // Player states 1, 2 and 3 mean a song is playing, paused or buffering.
+    const PLAYING_STATES = [1, 2, 3];
+    let queueBusy = false;
+
+    function wait(ms) {
+      return new Promise((resolve) => {
+        setTimeout(resolve, ms);
+      });
+    }
+
+    function normalizedText(el) {
+      return el.textContent.replace(/\s+/g, " ").trim();
+    }
+
+    function playerStateNow() {
+      const player = document.getElementById("movie_player");
+      return player && typeof player.getPlayerState === "function" ? player.getPlayerState() : -1;
+    }
+
+    // The open menu's "Play next" item, taken as the deepest match so that the click lands on the item itself.
+    function openPlayNext() {
+      for (const dropdown of document.querySelectorAll("tp-yt-iron-dropdown")) {
+        if (dropdown.getClientRects().length === 0) {
+          continue;
+        }
+        const matches = Array.from(dropdown.querySelectorAll("*")).filter((el) => normalizedText(el) === PLAY_NEXT);
+        if (matches.length > 0) {
+          return matches[matches.length - 1];
+        }
+      }
+      return null;
+    }
+
+    async function findPlayNext(timeoutMs) {
+      const deadline = Date.now() + timeoutMs;
+      for (;;) {
+        const item = openPlayNext();
+        if (item) {
+          return item;
+        }
+        if (Date.now() >= deadline) {
+          return null;
+        }
+        await wait(50);
+      }
+    }
+
+    function pressEscape() {
+      document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    }
+
+    // Clicks the item only when its label is exactly "Play next"; returns false otherwise.
+    function clickPlayNext(item) {
+      if (normalizedText(item) !== PLAY_NEXT) {
+        return false;
+      }
+      if (!Array.isArray(window.fiveheartsQueueLog)) {
+        window.fiveheartsQueueLog = [];
+      }
+      window.fiveheartsQueueLog.push(PLAY_NEXT);
+      item.click();
+      return true;
+    }
+
+    // Returns true when the row was queued. A missing menu or item counts as a failure.
+    async function queueRow(row) {
+      const menu = row.querySelector('button[aria-label="Action menu"]');
+      if (!menu) {
+        return false;
+      }
+      menu.click();
+      const item = await findPlayNext(2000);
+      if (!item || !clickPlayNext(item)) {
+        pressEscape();
+        return false;
+      }
+      await wait(400);
+      return true;
+    }
+
+    // Rows the owner can see, in page order, without the song that plays.
+    function shownRowsToQueue() {
+      const playing = playingVideoId();
+      return songRows().filter((row) => row.style.display !== "none" && songIdOf(row) !== playing);
+    }
+
+    async function queueShown(button) {
+      if (queueBusy) {
+        return;
+      }
+      if (!PLAYING_STATES.includes(playerStateNow())) {
+        button.textContent = "Play a song first";
+        return;
+      }
+      // Reverse order: each "Play next" goes ahead of the one before, so the first shown row plays first.
+      const rows = shownRowsToQueue().reverse();
+      queueBusy = true;
+      button.textContent = "Queueing…";
+      let added = 0;
+      let failed = 0;
+      for (const row of rows) {
+        if (await queueRow(row)) {
+          added += 1;
+        } else {
+          failed += 1;
+        }
+      }
+      queueBusy = false;
+      button.textContent = "Queued " + added + ", failed " + failed;
+    }
+
+    function appendQueueButton(more) {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "fivehearts-queue-shown";
+      button.textContent = "Queue shown";
+      button.addEventListener("click", (event) => {
+        event.stopPropagation();
+        queueShown(button);
+      });
+      more.appendChild(button);
     }
 
     function sync() {
