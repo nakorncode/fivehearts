@@ -22,6 +22,20 @@
   const ROW_CLASS = "fivehearts-row";
   const FILLED = "♥";
   const EMPTY = "♡";
+  const SORT_CHOICES = [
+    ["playlist", "Playlist order"],
+    ["hearts-high", "Hearts, high first"],
+    ["hearts-low", "Hearts, low first"],
+    ["title", "Title A to Z"],
+    ["artist", "Artist A to Z"],
+  ];
+  const FILTER_CHOICES = [
+    ["all", "All songs"],
+    ["unrated", "Not rated"],
+    ["rated", "Rated"],
+    ["three", "3 hearts or more"],
+    ["five", "5 hearts only"],
+  ];
 
   function emptyLibrary() {
     return { version: 1, categories: [], ratings: {} };
@@ -194,7 +208,51 @@
     return { library: Object.assign({}, library, { categories }), error: null };
   }
 
-  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId, songIdFromHrefs, queueSongId, categoryNames, addCategory }; }
+  // Hearts are 0 to 5, and 0 means not rated. An unknown key keeps every row.
+  function matchesFilter(hearts, key) {
+    if (key === "unrated") {
+      return hearts === 0;
+    }
+    if (key === "rated") {
+      return hearts >= 1;
+    }
+    if (key === "three") {
+      return hearts >= 3;
+    }
+    if (key === "five") {
+      return hearts === 5;
+    }
+    return true;
+  }
+
+  function textOf(value) {
+    return String(value ?? "");
+  }
+
+  function byPlaylist(a, b) {
+    return a.index - b.index;
+  }
+
+  function byText(field) {
+    return (a, b) => textOf(a[field]).localeCompare(textOf(b[field]), undefined, { sensitivity: "base" }) || byPlaylist(a, b);
+  }
+
+  // Returns a new array; the argument and its items are not changed. Ties keep the playlist order.
+  function orderSongs(items, key) {
+    let compare = byPlaylist;
+    if (key === "hearts-high") {
+      compare = (a, b) => b.hearts - a.hearts || byPlaylist(a, b);
+    } else if (key === "hearts-low") {
+      compare = (a, b) => a.hearts - b.hearts || byPlaylist(a, b);
+    } else if (key === "title") {
+      compare = byText("title");
+    } else if (key === "artist") {
+      compare = byText("artist");
+    }
+    return items.slice().sort(compare);
+  }
+
+  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId, songIdFromHrefs, queueSongId, categoryNames, addCategory, matchesFilter, orderSongs }; }
 
   // Page code: runs only inside the browser.
   function storageOrNull() {
@@ -246,7 +304,8 @@
         loaded = { library: emptyLibrary(), ok: false };
       }
     }
-    const state = { library: loaded.library, ok: loaded.ok, drawnId: undefined, category: "overall" };
+    // sort and filter are kept in memory only.
+    const state = { library: loaded.library, ok: loaded.ok, drawnId: undefined, category: "overall", sort: "playlist", filter: "all" };
     state.category = readCategory(store, state.library);
 
     function persistCategory() {
@@ -315,6 +374,7 @@
       });
       appendButtons(control, onClick);
       appendChooser(control);
+      appendViewSelects(control);
       bar.appendChild(control);
       return { control, created: true };
     }
@@ -386,6 +446,46 @@
       select.value = state.category;
     }
 
+    function buildSelect(className, label, choices) {
+      const select = document.createElement("select");
+      select.className = className;
+      select.setAttribute("aria-label", label);
+      for (const [value, text] of choices) {
+        const option = document.createElement("option");
+        option.value = value;
+        option.textContent = text;
+        select.appendChild(option);
+      }
+      return select;
+    }
+
+    function appendViewSelects(control) {
+      const sortSelect = buildSelect("fivehearts-sort", "Sort songs", SORT_CHOICES);
+      sortSelect.addEventListener("change", () => {
+        state.sort = sortSelect.value;
+        refreshAll();
+      });
+      control.appendChild(sortSelect);
+      const filterSelect = buildSelect("fivehearts-filter", "Filter songs", FILTER_CHOICES);
+      filterSelect.addEventListener("change", () => {
+        state.filter = filterSelect.value;
+        refreshAll();
+      });
+      control.appendChild(filterSelect);
+    }
+
+    // The options are fixed, so only the selected values are set here.
+    function syncViewSelects(bar) {
+      const sortSelect = bar.querySelector("#" + CONTROL_ID + " select.fivehearts-sort");
+      if (sortSelect) {
+        sortSelect.value = state.sort;
+      }
+      const filterSelect = bar.querySelector("#" + CONTROL_ID + " select.fivehearts-filter");
+      if (filterSelect) {
+        filterSelect.value = state.filter;
+      }
+    }
+
     function sync() {
       const bar = document.querySelector(BAR_TAG);
       if (!bar) {
@@ -393,6 +493,7 @@
       }
       const { control, created } = ensureControl(bar);
       syncChooser(bar);
+      syncViewSelects(bar);
       const songId = readSongId();
       if (!created && songId === state.drawnId) {
         return;
@@ -456,9 +557,78 @@
       }
     }
 
+    function textFrom(row, selector) {
+      const el = row.querySelector(selector);
+      return el ? el.textContent.trim() : "";
+    }
+
+    function titleOf(row) {
+      return textFrom(row, ".title-column yt-formatted-string");
+    }
+
+    function artistOf(row) {
+      return textFrom(row, ".secondary-flex-columns yt-formatted-string, .secondary-flex-columns a");
+    }
+
+    // Only song rows are sorted and filtered; queue items are left alone.
+    function songRows() {
+      return Array.from(document.querySelectorAll(ROW_TAG)).filter((row) => songIdOf(row) !== null);
+    }
+
+    // A row keeps the index it had at first sight, so "playlist" restores the first view's order.
+    const originalIndex = new WeakMap();
+    let nextIndex = 0;
+
+    function applyListView() {
+      const groups = new Map();
+      for (const row of songRows()) {
+        if (!originalIndex.has(row)) {
+          originalIndex.set(row, nextIndex);
+          nextIndex += 1;
+        }
+        const parent = row.parentElement;
+        if (!parent) {
+          continue;
+        }
+        const songId = songIdOf(row);
+        const item = {
+          songId,
+          title: titleOf(row),
+          artist: artistOf(row),
+          hearts: getHearts(state.library, songId, state.category),
+          index: originalIndex.get(row),
+          row,
+        };
+        const shown = matchesFilter(item.hearts, state.filter) ? "" : "none";
+        if (row.style.display !== shown) {
+          row.style.display = shown;
+        }
+        if (!groups.has(parent)) {
+          groups.set(parent, []);
+        }
+        groups.get(parent).push(item);
+      }
+      for (const [parent, items] of groups) {
+        const members = new Set(items.map((item) => item.row));
+        // cursor is the first row of the group that is not yet in its wanted place.
+        let cursor = parent.firstElementChild;
+        for (const item of orderSongs(items, state.sort)) {
+          while (cursor !== null && !members.has(cursor)) {
+            cursor = cursor.nextElementSibling;
+          }
+          if (cursor === item.row) {
+            cursor = cursor.nextElementSibling;
+          } else {
+            parent.insertBefore(item.row, cursor);
+          }
+        }
+      }
+    }
+
     function refreshAll() {
       sync();
       syncListElements();
+      applyListView();
     }
 
     const observer = new MutationObserver(refreshAll);
