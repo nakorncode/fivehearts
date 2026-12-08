@@ -58,11 +58,11 @@ Run with no item named. Recommend and change nothing: no folder, no row and no s
 2. If one is found, read its note first. When it holds a `Set aside:` line, the row waits on its work
    branch even though its work item is open or active: name the row and recommend `loom-autopilot <Rn>`,
    which continues it. Otherwise name the row and the command for its stage: interviewing recommends
-   `loom-interview <id>`; specified or in progress recommends `loom-implement <id>`.
+   `loom-interview <id>`; specified or in progress recommends `loom-implement <id>`, with `loom-autopilot <Rn>` as the unattended alternative.
 3. Otherwise, a row whose note holds a `Set aside:` line waits on its work branch. Name the row and
    recommend `loom-autopilot <Rn>`, which continues it.
 4. Otherwise take the first row whose Work is `none`. Recommend starting it with `loom-roadmap <Rn>`,
-   and say the user runs it.
+   and say the user runs it. Name `loom-autopilot <Rn>` as its alternative.
 5. Otherwise say that nothing is ready, list the rows whose Work is `deferred`, and offer to add a row.
    Ask before writing anything.
 
@@ -81,6 +81,13 @@ Run with no item named. Recommend and change nothing: no folder, no row and no s
 ## After any change
 
 Check the Status of each row you touched, show what changed, and ask whether to commit.
+
+## Autopilot alternative
+
+Whenever this skill recommends a command for a row, also name `loom-autopilot <Rn>` as the way to run
+that row with no questions asked, for an owner who will leave the run unattended. Autopilot refuses a
+row whose Work is `deferred` or `dropped`. Do not name autopilot for such a row; say that the owner
+must first set its Work back to `none`.
 
 ## Next step
 
