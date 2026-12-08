@@ -1,6 +1,6 @@
 ---
 id: 20261208-1610-userscript-debts
-status: open
+status: done
 created: 2026-12-08T16:10:00+07:00
 kind: fix
 ---
