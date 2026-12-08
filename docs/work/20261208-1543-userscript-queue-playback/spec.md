@@ -22,14 +22,14 @@ The first attempt added each row to the end of the queue. The browser check foun
 | D3 | Only rows that are shown are added. Hidden rows are skipped | The owner sorted and filtered the list to choose what plays | assistant |
 | D4 | The script clicks only the row's "Action menu" button and then the menu item "Play next" (or "Add to queue" in D6). It never clicks Like or Dislike. The song that plays is skipped | Like and Dislike change the owner's account. The song that plays is already playing | assistant |
 | D5 | The control is a "Queue shown" button in the More group of the bottom panel (R25 D5). It shows the count added and the count that failed | It is a secondary control, like sort and filter. A failed row is visible | assistant |
-| D6 | When nothing plays, the first shown row starts with "Add to queue", and the rest follow with "Play next" in reverse order. The first row's song then plays first, so the owner's choice "start the first shown song first" is taken | The earlier open question: start the first shown song, or accept the rebuilt queue. This takes the first option, so no shown song is lost | proposed: the owner has not chosen between the two options; this one keeps the order, and the other rebuilds the queue |
+| D6 | When nothing plays, the button starts nothing and shows "Play a song first". The owner starts the first song from the list; the button then places the rest after it | "Add to queue" on an idle player starts playback and navigates the page away from the list, so the rest of the rows can no longer be reached. Keeping the start with the owner avoids that | assistant |
 
 Withdrawn: the player's `loadPlaylist` route (tried twice, it did not switch songs); clearing the queue; appending to the end of the queue (its order could not be kept).
 
 ## Acceptance
 
 - [ ] With a song playing, "Queue shown" places the shown rows right after the current song, in the shown order and before the rest of the queue (browser: the queue items after the current one equal the shown song ids in order)
-- [ ] With nothing playing, the first shown row starts and the others follow in order (browser)
+- [ ] With nothing playing, the button starts nothing and shows "Play a song first" (browser)
 - [ ] Hidden rows and the song that plays are not added; Like and Dislike are never clicked (browser: the labels clicked are logged)
 - [ ] The button label shows the count added and the count failed when the run ends
 - [ ] `node --test userscript/test/fivehearts.test.js` passes (36 tests)
@@ -45,13 +45,13 @@ Withdrawn: the player's `loadPlaylist` route (tried twice, it did not switch son
 
 ## Technical shape
 
-`userscript/fivehearts.user.js` gets one button in the More group and one sequential loop. The loop reads the shown rows in page order, drops the song that plays, and then runs the menu clicks in reverse: for each row, it clicks the row's "Action menu" button, waits up to two seconds for an open menu, clicks the item named "Play next", and waits 400 ms. When nothing plays (D6), the first row is clicked with "Add to queue" first. Any row whose menu or item is not found is counted as failed and skipped. The copy `extension/fivehearts.js` is rebuilt with `node extension/build.js`.
+`userscript/fivehearts.user.js` gets one button in the More group and one sequential loop. The loop reads the shown rows in page order, drops the song that plays, and then runs the menu clicks in reverse: for each row, it clicks the row's "Action menu" button, waits up to two seconds for an open menu, clicks the item named "Play next", and waits 400 ms. When nothing plays (D6), the loop stops at once and shows "Play a song first". Any row whose menu or item is not found is counted as failed and skipped. The copy `extension/fivehearts.js` is rebuilt with `node extension/build.js`.
 
 ## Risks and unverified facts
 
 - The labels "Play next" and "Add to queue" are in English. A page in another language will not match them; the failed count shows this.
-- The three-step order (D1) was checked with a song playing. The full list of several rows, and the idle start followed by the rest (D6), were not checked end to end.
-- When nothing plays but a queue exists, the first "Add to queue" may replace that queue. Not checked whether an idle queue exists in practice.
+- The three-step order (D1) was checked with a song playing. The full list of several rows was not checked end to end.
+- A song must be started by the owner from the list (D6). The button does not start playback.
 - A long playlist takes about 0.5 s per row plus the menu wait. Not measured for 92 rows.
 - The browser check plays songs on the owner's account and changes the queue. The check starts from an empty queue and ends with the queue cleared and playback stopped.
 - The work-in-progress commit `ace933e` (the append route) is not on this branch. It was dropped during the rebase onto master because the route changed; it stays reachable by its hash until garbage collection.

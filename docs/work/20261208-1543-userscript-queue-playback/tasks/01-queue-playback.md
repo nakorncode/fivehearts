@@ -16,7 +16,7 @@ On a playlist or search page, a "Queue shown" button in the More group plays the
 - [ ] A "Queue shown" button sits in the More group of the bottom panel (R25), with `stopPropagation` on its click
 - [ ] The button reads the shown rows in page order: rows with `style.display` not `none`, with a song id, and not the song that plays
 - [ ] With a song playing, the rows are clicked in reverse order, each with its "Action menu" and then the item whose text is exactly "Play next"
-- [ ] With nothing playing, the first shown row is clicked with "Add to queue" first, and the rest follow with "Play next" in reverse order
+- [ ] With nothing playing (player state -1, 0, 5 or none), the button starts nothing: it shows "Play a song first" and clicks no row
 - [ ] The loop never clicks Like or Dislike; it records each label it clicks in a list kept on the page for the check
 - [ ] A row whose menu or item is not found is counted as failed and skipped; the loop goes on
 - [ ] The button label shows the count added and the count failed when the loop ends
