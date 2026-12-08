@@ -1,6 +1,6 @@
 ---
 id: 20261208-1604-userscript-ratings-export
-status: open
+status: done
 created: 2026-12-08T16:04:00+07:00
 kind: feature
 ---
@@ -25,11 +25,11 @@ Withdrawn: replacing the library on import (it deletes ratings the file does not
 
 ## Acceptance
 
-- [ ] `node --test userscript/test/fivehearts.test.js` passes, including new tests for the export text, the import check and the merge (a rating already set is kept; a new category is added; a bad file is refused)
-- [ ] Browser, on the playlist page: "Export ratings" builds a file whose ratings equal the library (checked by capturing the download in the page, not by saving a file); "Import ratings" with a file holding one new rating shows that rating on its row
-- [ ] `node extension/build.js` runs, and `node --test extension/test/extension.test.js` passes
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
+- [x] `node --test userscript/test/fivehearts.test.js` passes, including new tests for the export text, the import check and the merge (a rating already set is kept; a new category is added; a bad file is refused)
+- [x] Browser, on the playlist page: "Export ratings" builds a file whose ratings equal the library (checked by capturing the download in the page, not by saving a file); "Import ratings" with a file holding one new rating shows that rating on its row
+- [x] `node extension/build.js` runs, and `node --test extension/test/extension.test.js` passes
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
 
