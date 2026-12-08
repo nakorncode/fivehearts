@@ -2,9 +2,9 @@
 
 Optional notes on what may come next. Status follows each row's Work and is written by hand.
 
-The product: a native Rust desktop player for YouTube Music with low memory use, no ads, and 1-5 heart ratings in several categories. The phase order is a proposal.
+The product: a userscript for YouTube Music, later a browser extension, that adds 1-5 heart ratings in several categories, sorting and filtering, and keeps YouTube's own features. The native player of R1 to R11 is history and is no longer developed. The phase order is a proposal.
 
-Highest id used: R18
+Highest id used: R23
 
 ## 1. Remove the main risks
 
@@ -32,15 +32,24 @@ Highest id used: R18
 | R10 | Table of tracks: filter by category and heart level, then play the result | 20261208-1401-filter | done |
 | R11 | Sort the table by hearts, title, artist or a custom order | 20261208-1409-sort | done |
 
-## 4. Popularity and daily use
+## 4. Userscript on YouTube Music
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R18 | Userscript that runs on music.youtube.com and shows 1-5 hearts for the current track | none | not started |
+| R19 | Show the hearts on each track in YouTube Music's own lists: playlist, queue and search results, saved locally | none | not started |
+| R20 | Heart categories: `overall` plus named ones, one track rated in several | none | not started |
+| R21 | Sort and filter a list on the page by hearts, title, artist or custom order | none | not started |
+| R22 | Play the sorted or filtered list through YouTube Music's own queue | none | not started |
+| R23 | Package as a Chrome and Edge extension once the userscript works | none | not started |
+
+## 5. Popularity and daily use
 
 | ID | Item | Work | Status |
 |---|---|---|---|
 | R12 | Sort by worldwide popularity of all time | none | not started |
 | R13 | Sort by worldwide popularity this month | none | not started |
-| R14 | Media keys and the Windows now-playing panel | none | not started |
 | R15 | Export and import ratings as a backup | none | not started |
-| R16 | Install the app and keep the stream resolver up to date | none | not started |
 
 ## Later
 
@@ -52,7 +61,8 @@ Highest id used: R18
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R18 | A browser extension, userscript or web view around music.youtube.com | dropped | dropped |
+| R14 | Media keys and the Windows now-playing panel | dropped | dropped |
+| R16 | Install the native app and keep the stream resolver up to date | dropped | dropped |
 
 ## Notes
 
@@ -80,6 +90,18 @@ Uses the video view count. See [research](research/20261208-1138-popularity-data
 
 No source was found. The app would store view counts over time and compare them, so it works only 30 days after collection starts.
 
+### R14
+
+Native player only. Dropped with the change of direction. Revisit only if the native player returns.
+
+### R16
+
+Native player only. Dropped with the change of direction. The browser installs the extension; packaging is R23.
+
 ### R18
 
-The owner wants low memory use, and these keep the web page loaded. Take it up again if native playback stops working.
+Proposal for the new direction, taken up again after being dropped. It follows the research in [extension or native](research/20261208-1502-extension-or-native.md). The owner chose this direction on 2026-12-08.
+
+### R19
+
+Keep YouTube's own features as they are: Home, Explore, Mix for you and autoplay are not replaced.
