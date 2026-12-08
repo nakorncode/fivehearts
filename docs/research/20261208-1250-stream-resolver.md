@@ -14,7 +14,7 @@ Compare the two signed out. The choice of resolver waits on this.
 
 ## Answer
 
-For search and radio, rustypipe works and is light. For streams it does not: without a helper program its addresses serve only the first mebibyte. yt-dlp addresses serve the whole file, so streams stay with yt-dlp.
+For search and radio, rustypipe works and is light. For streams it did not: without a helper program, none of the 20 addresses from its default client choice allowed a full download, and the one probed by range served only the first mebibyte. Its other clients were not tried one by one. The one yt-dlp address probed served the whole file, so streams stay with yt-dlp.
 
 ## Findings
 
@@ -25,6 +25,7 @@ For search and radio, rustypipe works and is light. For streams it does not: wit
 | All 20 rustypipe addresses answered a request for the first 1 KB, and none allowed a full download (403) | verified | two runs: first bytes only, then the full download in `result.txt` |
 | A rustypipe address (iOS client) serves bytes 0 to 1,048,575 and refuses later ranges | verified | `spikes/resolver/ranges.mjs`, one track |
 | A yt-dlp address (TV client) serves every range and the whole file | verified | `spikes/resolver/ranges.mjs`, one track; mpv playback in `spikes/gapless/` |
+| rustypipe cannot serve whole streams with any client without a helper | unverified | the probe used `player()`, which without the helper tries iOS and then TV and stops at the first that answers; call `player_from_clients` with TV only |
 | rustypipe with the `rustypipe-botguard` helper can serve whole streams | unverified | install the helper and rerun the probe |
 | The last rustypipe release is 0.11.4, updated 2025-04-23 | verified | crates.io API |
 | rustypipe is licensed GPL-3.0 | verified | its `Cargo.toml` |
