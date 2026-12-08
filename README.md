@@ -19,8 +19,8 @@ Status: planning. Only spike scripts so far. See [docs/research/](docs/research/
 A native Rust desktop app with no web view. The reason for the app is that the YouTube Music PWA uses too much memory, and there is no official desktop player.
 
 - **UI**: [Slint](docs/decisions/20261208-1201-slint-ui.md).
-- **Playback**: yt-dlp resolves the audio stream and mpv (libmpv) plays it.
-- **Catalog**: search, metadata and radio through InnerTube.
+- **Playback**: [mpv as a separate process, with the next stream prefetched](docs/decisions/20261208-1226-playback-engine.md).
+- **Catalog**: [rustypipe for search and radio, yt-dlp for streams](docs/decisions/20261208-1251-resolver-split.md).
 - **Account**: none. Run signed out, so there are no cookies and no account to ban. Ratings are local.
 
 A [spike](docs/research/20261208-1131-signed-out-playback.md) showed that signed-out radio and playback work: mpv used about 40 to 70 MB while playing, against about 394 MB for a clean Edge app window. UI memory is not measured yet.

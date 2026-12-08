@@ -1,0 +1,35 @@
+---
+id: 20261208-1250-stream-resolver
+created: 2026-12-08T12:50:00+07:00
+work_item: 20261208-1235-stream-resolver
+status: current
+superseded_by: none
+---
+
+# Can rustypipe replace yt-dlp for search, radio and streams?
+
+## Question
+
+Compare the two signed out. The choice of resolver waits on this.
+
+## Answer
+
+For search and radio, rustypipe works and is light. For streams it does not: without a helper program its addresses serve only the first mebibyte. yt-dlp addresses serve the whole file, so streams stay with yt-dlp.
+
+## Findings
+
+| Finding | State | Source |
+|---|---|---|
+| rustypipe search returns 20 results and radio 50 tracks, signed out | verified | `cargo run --release` in `spikes/resolver` |
+| rustypipe returns a stream address in about 0.1 to 0.2 s, and the whole probe peaked near 22 MB | verified | `spikes/resolver/result.txt` |
+| All 20 rustypipe addresses answered a request for the first 1 KB, and none allowed a full download (403) | verified | two runs: first bytes only, then the full download in `result.txt` |
+| A rustypipe address (iOS client) serves bytes 0 to 1,048,575 and refuses later ranges | verified | `spikes/resolver/ranges.mjs`, one track |
+| A yt-dlp address (TV client) serves every range and the whole file | verified | `spikes/resolver/ranges.mjs`, one track; mpv playback in `spikes/gapless/` |
+| rustypipe with the `rustypipe-botguard` helper can serve whole streams | unverified | install the helper and rerun the probe |
+| The last rustypipe release is 0.11.4, updated 2025-04-23 | verified | crates.io API |
+| rustypipe is licensed GPL-3.0 | verified | its `Cargo.toml` |
+
+## Sources
+
+- `spikes/resolver/`
+- https://crates.io/crates/rustypipe

@@ -18,6 +18,7 @@ The app needs search, radio and stream addresses without an account. yt-dlp work
 | D1 | Compare yt-dlp with the rustypipe library, signed out, on the same 20 radio tracks | rustypipe is the Rust client found by the research | docs/research/20261208-1137-playback-approaches.md |
 | D2 | A stream counts as working only when an HTTP request for its first bytes succeeds | An address that is returned but refused is useless | assistant |
 | D3 | Streams move to rustypipe only if at least 19 of 20 work without an extra helper program; search and radio may move on their own | Playing music matters more than memory | assistant |
+| D4 | Search and radio use rustypipe, streams use yt-dlp | Light and fast for search; unsure because rustypipe has had no release since April 2025 and is GPL-3.0. If wrong, search moves back to yt-dlp and is slower | proposed by assistant |
 
 Withdrawn: writing our own client.
 
