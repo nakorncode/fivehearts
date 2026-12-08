@@ -10,7 +10,7 @@ Highest id used: R18
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R1 | Choose the UI toolkit: a 1,000 row table, Thai and Japanese text, memory use | none | not started |
+| R1 | Choose the UI toolkit: a 1,000 row table, Thai and Japanese text, memory use | 20261208-1141-ui-toolkit | in progress |
 | R2 | Play a whole queue with no gap, resolving the next track ahead | none | not started |
 | R3 | Choose yt-dlp or a Rust client for search, radio and streams | none | not started |
 
