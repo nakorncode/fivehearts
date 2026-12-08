@@ -1,0 +1,73 @@
+//! Playback: the queue state machine, the mpv connection and the task that joins them.
+
+mod core;
+mod mpv;
+
+use std::time::{SystemTime, UNIX_EPOCH};
+
+use anyhow::Result;
+use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+
+use self::core::{Action, Core, Event};
+pub use self::core::{Command, State};
+use self::mpv::Mpv;
+use crate::resolver;
+use crate::tools::Tools;
+
+/// Sends commands to the running engine.
+#[derive(Clone)]
+pub struct Handle(UnboundedSender<Event>);
+
+impl Handle {
+    pub fn send(&self, command: Command) {
+        // Fails only while the app is shutting down.
+        let _ = self.0.send(Event::Command(command));
+    }
+}
+
+/// Starts mpv and the engine task. Must be called inside a tokio runtime.
+/// `on_state` is called whenever what the interface shows has changed.
+pub async fn start(tools: Tools, on_state: impl Fn(State) + Send + 'static) -> Result<Handle> {
+    let (sender, mut events) = unbounded_channel();
+    let mut mpv = Mpv::spawn(&tools, sender.clone()).await?;
+    let handle = Handle(sender.clone());
+
+    tokio::spawn(async move {
+        let mut core = Core::default();
+        let mut shown = State::default();
+        while let Some(event) = events.recv().await {
+            for action in core.handle(event) {
+                if let Action::Resolve { ticket, video_id } = action {
+                    resolve(tools.clone(), video_id, ticket, sender.clone());
+                } else if mpv.apply(&action).await.is_err() {
+                    let _ = sender.send(Event::PlayerGone);
+                    break;
+                }
+            }
+            let state = core.state();
+            if state != shown {
+                shown = state.clone();
+                on_state(state);
+            }
+        }
+    });
+
+    Ok(handle)
+}
+
+/// Resolves in the background and answers once the address can be used.
+fn resolve(tools: Tools, video_id: String, ticket: u64, answer: UnboundedSender<Event>) {
+    tokio::spawn(async move {
+        let url = match resolver::resolve(&tools, &video_id).await {
+            Ok(stream) => {
+                let now = SystemTime::now()
+                    .duration_since(UNIX_EPOCH)
+                    .map_or(0, |d| d.as_millis() as u64);
+                tokio::time::sleep(stream.wait_from(now)).await;
+                Ok(stream.url)
+            }
+            Err(error) => Err(error.to_string()),
+        };
+        let _ = answer.send(Event::Resolved { ticket, url });
+    });
+}
