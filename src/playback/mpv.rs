@@ -119,6 +119,10 @@ fn command_for(action: &Action) -> Option<Value> {
         Action::Append(url) => json!(["loadfile", url, "append-play"]),
         Action::DropPlayed => json!(["playlist-remove", 0]),
         Action::PlayNext => json!(["playlist-next"]),
+        Action::DropNext => json!(["playlist-remove", 1]),
+        Action::SetLoop(on) => {
+            json!(["set_property", "loop-file", if *on { "inf" } else { "no" }])
+        }
         Action::Stop => json!(["stop"]),
         Action::SetPause(paused) => json!(["set_property", "pause", paused]),
         Action::Seek(seconds) => json!(["seek", seconds, "absolute"]),

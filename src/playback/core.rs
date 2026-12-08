@@ -20,6 +20,16 @@ pub enum Command {
     Previous,
     Seek(f64),
     Volume(f64),
+    Shuffle(bool),
+    Repeat(Repeat),
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Default)]
+pub enum Repeat {
+    #[default]
+    Off,
+    All,
+    One,
 }
 
 pub enum Event {
@@ -54,6 +64,10 @@ pub enum Action {
     Append(String),
     DropPlayed,
     PlayNext,
+    /// Forget the appended track.
+    DropNext,
+    /// Play the current file again and again.
+    SetLoop(bool),
     Stop,
     SetPause(bool),
     Seek(f64),
@@ -69,6 +83,8 @@ pub struct State {
     pub position_s: f64,
     pub duration_s: f64,
     pub volume: f64,
+    pub shuffle: bool,
+    pub repeat: Repeat,
     pub error: Option<String>,
 }
 
@@ -82,6 +98,14 @@ enum Prefetch {
 pub struct Core {
     tracks: Vec<Track>,
     index: usize,
+    /// Play order over `tracks`.
+    order: Vec<usize>,
+    /// The track being fetched ahead or appended.
+    upcoming: usize,
+    shuffle: bool,
+    repeat: Repeat,
+    /// State of the random number generator; never zero.
+    seed: u64,
     /// Set while the current track waits for its address.
     waiting: Option<u64>,
     prefetch: Prefetch,
@@ -106,6 +130,11 @@ impl Default for Core {
         Self {
             tracks: Vec::new(),
             index: 0,
+            order: Vec::new(),
+            upcoming: 0,
+            shuffle: false,
+            repeat: Repeat::Off,
+            seed: 0x9E37_79B9_7F4A_7C15,
             waiting: None,
             prefetch: Prefetch::None,
             active: false,
@@ -124,6 +153,14 @@ impl Default for Core {
 }
 
 impl Core {
+    /// A core whose shuffle order depends on `seed`.
+    pub fn seeded(seed: u64) -> Self {
+        Self {
+            seed: seed | 1,
+            ..Self::default()
+        }
+    }
+
     pub fn state(&self) -> State {
         State {
             current: self.tracks.get(self.index).cloned(),
@@ -132,6 +169,8 @@ impl Core {
             position_s: self.position.floor(),
             duration_s: self.duration.floor(),
             volume: self.volume,
+            shuffle: self.shuffle,
+            repeat: self.repeat,
             error: self.error.clone(),
         }
     }
@@ -187,12 +226,68 @@ impl Core {
         [self.waiting, next]
     }
 
+    /// Where the current track stands in the play order.
+    fn place(&self) -> Option<usize> {
+        self.order.iter().position(|&i| i == self.index)
+    }
+
     fn next_index(&self) -> Option<usize> {
-        Some(self.index + 1).filter(|&i| i < self.tracks.len())
+        let next = self.order.get(self.place()? + 1).copied();
+        next.or_else(|| self.wrap(self.order.first()))
     }
 
     fn previous_index(&self) -> Option<usize> {
-        self.index.checked_sub(1)
+        let previous = self.place()?.checked_sub(1).map(|at| self.order[at]);
+        previous.or_else(|| self.wrap(self.order.last()))
+    }
+
+    /// The other end of the order, when the whole queue repeats.
+    fn wrap(&self, end: Option<&usize>) -> Option<usize> {
+        end.copied().filter(|_| self.repeat == Repeat::All)
+    }
+
+    /// The track that follows: the one already asked for, or the next in order.
+    fn following(&self) -> Option<usize> {
+        match self.prefetch {
+            Prefetch::None => self.next_index(),
+            _ => Some(self.upcoming),
+        }
+    }
+
+    /// Rebuilds the play order. Shuffled, the current track comes first.
+    fn reorder(&mut self) {
+        self.order = (0..self.tracks.len()).collect();
+        if self.shuffle && self.index < self.order.len() {
+            self.order.swap(0, self.index);
+            for last in (2..self.order.len()).rev() {
+                let pick = 1 + self.random(last);
+                self.order.swap(last, pick);
+            }
+        }
+    }
+
+    /// A number below `bound` (xorshift; good enough to shuffle songs).
+    fn random(&mut self, bound: usize) -> usize {
+        self.seed ^= self.seed << 13;
+        self.seed ^= self.seed >> 7;
+        self.seed ^= self.seed << 17;
+        (self.seed % bound as u64) as usize
+    }
+
+    /// Fetches another track ahead when the order no longer matches the one held.
+    fn requeue(&mut self, out: &mut Vec<Action>) {
+        // Without a playing track there is nothing ahead; loading prefetches later.
+        // A finished track means mpv is already moving to the appended one.
+        if !self.active || self.current_done {
+            return;
+        }
+        if self.prefetch != Prefetch::None && self.next_index() == Some(self.upcoming) {
+            return;
+        }
+        if self.prefetch == Prefetch::Appended {
+            out.push(Action::DropNext);
+        }
+        self.prefetch_next(out);
     }
 
     fn ticket(&mut self) -> u64 {
@@ -205,6 +300,8 @@ impl Core {
             Command::Play { tracks, start } => {
                 if start < tracks.len() {
                     self.tracks = tracks;
+                    self.index = start;
+                    self.reorder();
                     self.failures = 0;
                     self.error = None;
                     self.load(start, out);
@@ -240,6 +337,18 @@ impl Core {
                 self.volume = v.clamp(0.0, 100.0);
                 out.push(Action::SetVolume(self.volume));
             }
+            Command::Shuffle(shuffle) => {
+                if shuffle != self.shuffle {
+                    self.shuffle = shuffle;
+                    self.reorder();
+                    self.requeue(out);
+                }
+            }
+            Command::Repeat(repeat) => {
+                self.repeat = repeat;
+                out.push(Action::SetLoop(repeat == Repeat::One));
+                self.requeue(out);
+            }
         }
     }
 
@@ -269,7 +378,7 @@ impl Core {
     }
 
     fn skip(&mut self, out: &mut Vec<Action>) {
-        let Some(next) = self.next_index() else {
+        let Some(next) = self.following() else {
             return;
         };
         match self.prefetch {
@@ -291,6 +400,7 @@ impl Core {
         self.prefetch = Prefetch::None;
         if let Some(next) = self.next_index() {
             let ticket = self.ticket();
+            self.upcoming = next;
             self.prefetch = Prefetch::Resolving(ticket);
             out.push(Action::Resolve {
                 ticket,
@@ -335,9 +445,7 @@ impl Core {
 
     /// mpv moved on to the prefetched track by itself or after `PlayNext`.
     fn advanced(&mut self, out: &mut Vec<Action>) {
-        if let Some(next) = self.next_index() {
-            self.index = next;
-        }
+        self.index = self.upcoming;
         self.active = true;
         self.current_done = false;
         self.retried = false;
@@ -354,9 +462,7 @@ impl Core {
         if self.prefetch == Prefetch::Appended {
             if self.current_done {
                 // The appended track ended before mpv reported moving to it.
-                if let Some(next) = self.next_index() {
-                    self.index = next;
-                }
+                self.index = self.upcoming;
                 self.current_done = false;
                 self.prefetch = Prefetch::None;
                 self.retried = false;
@@ -627,5 +733,66 @@ mod tests {
         }));
         assert!(ok(&mut core, 1).is_empty());
         assert!(core.state().loading);
+    }
+
+    fn set(core: &mut Core, command: Command) -> Vec<Action> {
+        core.handle(Event::Command(command))
+    }
+
+    #[test]
+    fn shuffle_keeps_the_current_track_first_and_holds_every_track_once() {
+        let mut core = playing(20);
+        set(&mut core, Command::Shuffle(true));
+        assert_eq!(core.order[0], 0);
+        let mut sorted = core.order.clone();
+        sorted.sort_unstable();
+        assert_eq!(sorted, (0..20).collect::<Vec<_>>());
+        assert_ne!(core.order, sorted);
+        set(&mut core, Command::Shuffle(false));
+        assert_eq!(core.order, sorted);
+    }
+
+    #[test]
+    fn a_new_order_replaces_the_appended_track_and_plays_that_one() {
+        let mut core = playing(20);
+        let actions = set(&mut core, Command::Shuffle(true));
+        assert!(actions.contains(&Action::DropNext));
+        let (ticket, id) = resolves(&actions)[0];
+        let expected = format!("t{}", core.order[1]);
+        assert_eq!(id, expected);
+        ok(&mut core, ticket);
+        core.handle(Event::PlaylistPos(1));
+        assert_eq!(current(&core), expected);
+    }
+
+    #[test]
+    fn repeat_all_wraps_at_both_ends() {
+        let mut core = playing(2);
+        core.handle(Event::PlaylistPos(1));
+        let actions = set(&mut core, Command::Repeat(Repeat::All));
+        assert_eq!(resolves(&actions)[0].1, "t0");
+        ok(&mut core, resolves(&actions)[0].0);
+        core.handle(Event::PlaylistPos(1));
+        assert_eq!(current(&core), "t0");
+        set(&mut core, Command::Previous);
+        assert_eq!(current(&core), "t1");
+    }
+
+    #[test]
+    fn repeat_one_loops_the_file_and_next_still_moves_on() {
+        let mut core = playing(2);
+        let actions = set(&mut core, Command::Repeat(Repeat::One));
+        assert!(actions == [Action::SetLoop(true)]);
+        assert!(set(&mut core, Command::Next).contains(&Action::PlayNext));
+    }
+
+    #[test]
+    fn turning_repeat_off_on_the_last_track_drops_the_wrapped_one() {
+        let mut core = playing(2);
+        set(&mut core, Command::Repeat(Repeat::All));
+        let actions = core.handle(Event::PlaylistPos(1));
+        ok(&mut core, resolves(&actions)[0].0);
+        let off = set(&mut core, Command::Repeat(Repeat::Off));
+        assert!(off == [Action::SetLoop(false), Action::DropNext]);
     }
 }

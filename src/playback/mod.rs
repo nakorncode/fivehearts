@@ -12,7 +12,7 @@ use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
 use tokio::task::AbortHandle;
 
 use self::core::{Action, Core, Event};
-pub use self::core::{Command, State};
+pub use self::core::{Command, Repeat, State};
 use self::mpv::Mpv;
 use crate::resolver;
 use crate::tools::Tools;
@@ -36,7 +36,10 @@ pub async fn start(tools: Tools, on_state: impl Fn(State) + Send + 'static) -> R
     let handle = Handle(sender.clone());
 
     tokio::spawn(async move {
-        let mut core = Core::default();
+        let seed = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos() as u64);
+        let mut core = Core::seeded(seed);
         let mut shown = State::default();
         let mut resolving: HashMap<u64, AbortHandle> = HashMap::new();
         while let Some(event) = events.recv().await {

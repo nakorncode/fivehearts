@@ -10,7 +10,7 @@ use std::sync::{Arc, Mutex};
 use anyhow::{Context, Result, bail, ensure};
 use fivehearts::catalog::Catalog;
 use fivehearts::model::Track;
-use fivehearts::playback::{self, Command, Handle, State};
+use fivehearts::playback::{self, Command, Handle, Repeat, State};
 use fivehearts::store::{self, Library};
 use fivehearts::tools::find_tools;
 use slint::{ModelRc, VecModel};
@@ -116,6 +116,19 @@ fn main() -> Result<()> {
     ui.on_previous(move || send(&e, Command::Previous));
     let e = engine.clone();
     ui.on_next(move || send(&e, Command::Next));
+    // The buttons show the engine's setting, so the next one is read from the window.
+    let (weak, e) = (ui.as_weak(), engine.clone());
+    ui.on_toggle_shuffle(move || {
+        if let Some(ui) = weak.upgrade() {
+            send(&e, Command::Shuffle(!ui.get_shuffle()));
+        }
+    });
+    let (weak, e) = (ui.as_weak(), engine.clone());
+    ui.on_cycle_repeat(move || {
+        if let Some(ui) = weak.upgrade() {
+            send(&e, Command::Repeat(next_repeat(ui.get_repeat())));
+        }
+    });
     let e = engine.clone();
     ui.on_seek(move |position| send(&e, Command::Seek(f64::from(position))));
     let e = engine.clone();
@@ -160,6 +173,12 @@ fn apply_state(ui: &App, state: &State) {
     ui.set_now_artist(artist.into());
     ui.set_playing_id(id.into());
     ui.set_is_playing(state.playing);
+    ui.set_shuffle(state.shuffle);
+    ui.set_repeat(match state.repeat {
+        Repeat::Off => 0,
+        Repeat::All => 1,
+        Repeat::One => 2,
+    });
     ui.set_elapsed(format_time(state.position_s).into());
     ui.set_total(format_time(state.duration_s).into());
     ui.set_duration_s(state.duration_s as f32);
@@ -488,6 +507,15 @@ fn first_line(error: &anyhow::Error) -> String {
 }
 
 /// Formats seconds as `m:ss`. Minutes are not wrapped at 60.
+/// The setting after the one numbered `current` in the window.
+fn next_repeat(current: i32) -> Repeat {
+    match current {
+        0 => Repeat::All,
+        1 => Repeat::One,
+        _ => Repeat::Off,
+    }
+}
+
 fn format_time(seconds: f64) -> String {
     let total = seconds.max(0.0) as u64;
     format!("{}:{:02}", total / 60, total % 60)

@@ -15,8 +15,9 @@ component Cells inherits Rectangle {
     in property <string> album;
     in property <string> time;
     in property <bool> strong: false;
-    // Fixed shares, so that columns line up from row to row.
-    property <length> share: max(0px, self.width - 56px - 16px - 3 * 8px) / 7;
+    // Text widths do not count, so the stretch factors alone line the columns up.
+    min-width: 0px;
+    preferred-width: 0px;
 
     HorizontalLayout {
         width: 100%;
@@ -27,21 +28,27 @@ component Cells inherits Rectangle {
 
         Text {
             text: root.title;
-            width: root.share * 3;
+            horizontal-stretch: 3;
+            min-width: 0px;
+            preferred-width: 0px;
             overflow: elide;
             vertical-alignment: center;
             font-weight: root.strong ? 700 : 400;
         }
         Text {
             text: root.artist;
-            width: root.share * 2;
+            horizontal-stretch: 2;
+            min-width: 0px;
+            preferred-width: 0px;
             overflow: elide;
             vertical-alignment: center;
             font-weight: root.strong ? 700 : 400;
         }
         Text {
             text: root.album;
-            width: root.share * 2;
+            horizontal-stretch: 2;
+            min-width: 0px;
+            preferred-width: 0px;
             overflow: elide;
             vertical-alignment: center;
             font-weight: root.strong ? 700 : 400;
@@ -76,6 +83,9 @@ export component App inherits Window {
     in property <string> now-title;
     in property <string> now-artist;
     in property <bool> is-playing;
+    in property <bool> shuffle;
+    // 0 is off, 1 repeats the queue, 2 repeats the song.
+    in property <int> repeat;
     in property <string> elapsed: "0:00";
     in property <string> total: "0:00";
     in property <float> duration-s;
@@ -94,6 +104,8 @@ export component App inherits Window {
     callback toggle-pause();
     callback previous();
     callback next();
+    callback toggle-shuffle();
+    callback cycle-repeat();
     callback seek(float);
     callback volume-changed(float);
 
@@ -222,6 +234,11 @@ export component App inherits Window {
                 }
             }
             Button {
+                text: "Shuffle";
+                primary: root.shuffle;
+                clicked => { root.toggle-shuffle(); }
+            }
+            Button {
                 text: "Prev";
                 clicked => { root.previous(); }
             }
@@ -232,6 +249,11 @@ export component App inherits Window {
             Button {
                 text: "Next";
                 clicked => { root.next(); }
+            }
+            Button {
+                text: root.repeat == 1 ? "Repeat: all" : root.repeat == 2 ? "Repeat: one" : "Repeat: off";
+                primary: root.repeat != 0;
+                clicked => { root.cycle-repeat(); }
             }
         }
 

@@ -1,4 +1,4 @@
-//! Searches, plays a track muted, skips to the next one and exits 0.
+//! Searches, plays a track muted, skips on, repeats and shuffles, then exits 0.
 //! Needs the network and the helper programs in `.tools`.
 
 use std::path::Path;
@@ -6,7 +6,7 @@ use std::time::{Duration, Instant};
 
 use anyhow::{Result, bail, ensure};
 use fivehearts::catalog::Catalog;
-use fivehearts::playback::{self, Command, State};
+use fivehearts::playback::{self, Command, Repeat, State};
 use fivehearts::tools::find_tools;
 use tokio::sync::watch;
 
@@ -37,6 +37,48 @@ async fn main() -> Result<()> {
         "next track played 3 s, {:.1} s after the skip",
         skipped.elapsed().as_secs_f64()
     );
+
+    engine.send(Command::Repeat(Repeat::One));
+    let end = state.borrow().duration_s;
+    engine.send(Command::Seek(end - 3.0));
+    wait_for(&mut state, "the end", |s| s.position_s >= end - 3.0).await?;
+    wait_for(&mut state, "the loop", |s| s.position_s < 10.0).await?;
+    ensure!(is(&state.borrow(), &second), "repeat one left the track");
+    println!("repeat one started the track again");
+
+    engine.send(Command::Repeat(Repeat::Off));
+    engine.send(Command::Shuffle(true));
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    ensure!(is(&state.borrow(), &second), "shuffle changed the track");
+    engine.send(Command::Next);
+    wait_for(&mut state, "a shuffled track", |s| {
+        !is(s, &second) && s.playing && s.position_s >= 3.0
+    })
+    .await?;
+    let shuffled = state.borrow().current.clone().map(|t| t.title);
+    println!("after shuffle: {shuffled:?}");
+    Ok(())
+}
+
+fn is(state: &State, video_id: &str) -> bool {
+    state
+        .current
+        .as_ref()
+        .is_some_and(|t| t.video_id == video_id)
+}
+
+async fn wait_for(
+    state: &mut watch::Receiver<State>,
+    what: &str,
+    reached: impl Fn(&State) -> bool,
+) -> Result<()> {
+    let wait = state.wait_for(|s| reached(s));
+    if tokio::time::timeout(Duration::from_secs(90), wait)
+        .await
+        .is_err()
+    {
+        bail!("{what} did not happen: {:?}", *state.borrow());
+    }
     Ok(())
 }
 
