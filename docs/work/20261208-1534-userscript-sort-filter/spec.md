@@ -30,10 +30,10 @@ Withdrawn: sorting the queue; drag and drop reordering; storing the sort choice.
 
 ## Acceptance
 
-- [ ] `node --test userscript/test/fivehearts.test.js` passes, covering `orderSongs` (each key, ties keep the playlist order, unrated counts as 0, case does not change title order) and `matchesFilter` (each filter key, including unrated and 5 only)
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] In the browser on the playlist page: sort by title puts the titles in order; sort by playlist order restores the original sequence of song ids; the filter "not rated" shows only the rows with no hearts in the current category
-- [ ] In the browser: sort by hearts high to low puts the highest rated row first after a rating click
+- [x] `node --test userscript/test/fivehearts.test.js` passes, covering `orderSongs` (each key, ties keep the playlist order, unrated counts as 0, case does not change title order) and `matchesFilter` (each filter key, including unrated and 5 only)
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] In the browser on the playlist page: sort by title puts the titles in order; sort by playlist order restores the original sequence of song ids; the filter "not rated" shows only the rows with no hearts in the current category
+- [x] In the browser: sort by hearts high to low puts the highest rated row first after a rating click
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
