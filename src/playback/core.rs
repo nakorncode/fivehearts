@@ -102,6 +102,8 @@ pub struct Core {
     order: Vec<usize>,
     /// The track being fetched ahead or appended.
     upcoming: usize,
+    /// Set while mpv is on its way to the appended track after `PlayNext`.
+    skipping: bool,
     shuffle: bool,
     repeat: Repeat,
     /// State of the random number generator; never zero.
@@ -132,6 +134,7 @@ impl Default for Core {
             index: 0,
             order: Vec::new(),
             upcoming: 0,
+            skipping: false,
             shuffle: false,
             repeat: Repeat::Off,
             seed: 0x9E37_79B9_7F4A_7C15,
@@ -254,11 +257,16 @@ impl Core {
         }
     }
 
-    /// Rebuilds the play order. Shuffled, the current track comes first.
-    fn reorder(&mut self) {
+    /// mpv is leaving the current track for the appended one but has not said so yet.
+    fn moving_on(&self) -> bool {
+        self.current_done || self.skipping
+    }
+
+    /// Rebuilds the play order. Shuffled, the track `first` leads it.
+    fn reorder(&mut self, first: usize) {
         self.order = (0..self.tracks.len()).collect();
-        if self.shuffle && self.index < self.order.len() {
-            self.order.swap(0, self.index);
+        if self.shuffle && first < self.order.len() {
+            self.order.swap(0, first);
             for last in (2..self.order.len()).rev() {
                 let pick = 1 + self.random(last);
                 self.order.swap(last, pick);
@@ -277,8 +285,8 @@ impl Core {
     /// Fetches another track ahead when the order no longer matches the one held.
     fn requeue(&mut self, out: &mut Vec<Action>) {
         // Without a playing track there is nothing ahead; loading prefetches later.
-        // A finished track means mpv is already moving to the appended one.
-        if !self.active || self.current_done {
+        // While mpv moves to the appended track, dropping it would cut it off.
+        if !self.active || self.moving_on() {
             return;
         }
         if self.prefetch != Prefetch::None && self.next_index() == Some(self.upcoming) {
@@ -301,7 +309,7 @@ impl Core {
                 if start < tracks.len() {
                     self.tracks = tracks;
                     self.index = start;
-                    self.reorder();
+                    self.reorder(start);
                     self.failures = 0;
                     self.error = None;
                     self.load(start, out);
@@ -340,7 +348,12 @@ impl Core {
             Command::Shuffle(shuffle) => {
                 if shuffle != self.shuffle {
                     self.shuffle = shuffle;
-                    self.reorder();
+                    let first = if self.moving_on() {
+                        self.upcoming
+                    } else {
+                        self.index
+                    };
+                    self.reorder(first);
                     self.requeue(out);
                 }
             }
@@ -369,6 +382,7 @@ impl Core {
         self.waiting = Some(ticket);
         self.active = false;
         self.current_done = false;
+        self.skipping = false;
         self.retried = false;
         self.paused = false;
         self.resume_s = 0.0;
@@ -383,6 +397,7 @@ impl Core {
         };
         match self.prefetch {
             Prefetch::Appended => {
+                self.skipping = true;
                 out.push(Action::PlayNext);
                 out.push(Action::SetPause(false));
             }
@@ -398,6 +413,7 @@ impl Core {
 
     fn prefetch_next(&mut self, out: &mut Vec<Action>) {
         self.prefetch = Prefetch::None;
+        self.skipping = false;
         if let Some(next) = self.next_index() {
             let ticket = self.ticket();
             self.upcoming = next;
@@ -794,5 +810,17 @@ mod tests {
         ok(&mut core, resolves(&actions)[0].0);
         let off = set(&mut core, Command::Repeat(Repeat::Off));
         assert!(off == [Action::SetLoop(false), Action::DropNext]);
+    }
+
+    #[test]
+    fn a_change_while_next_is_under_way_keeps_the_track_mpv_moves_to() {
+        let mut core = playing(20);
+        set(&mut core, Command::Next);
+        let actions = set(&mut core, Command::Shuffle(true));
+        assert!(actions.is_empty());
+        assert_eq!(core.order[0], 1);
+        let moved = core.handle(Event::PlaylistPos(1));
+        assert_eq!(current(&core), "t1");
+        assert_eq!(resolves(&moved)[0].1, format!("t{}", core.order[1]));
     }
 }
