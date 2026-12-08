@@ -26,10 +26,10 @@ Withdrawn: none.
 
 ## Acceptance
 
-- [ ] `cargo test`, clippy and format checks pass, with queue tests for shuffle, repeat all, repeat one and a change while a song is fetched ahead
-- [ ] The window has a shuffle button and a repeat button that show their setting
-- [ ] The smoke run still passes
-- [ ] The build prints no layout warning
+- [x] `cargo test`, clippy and format checks pass, with queue tests for shuffle, repeat all, repeat one and a change while a song is fetched ahead
+- [x] The window has a shuffle button and a repeat button that show their setting
+- [x] The smoke run still passes
+- [x] The build prints no layout warning
 
 ## Out of scope
 
