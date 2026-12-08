@@ -1,6 +1,6 @@
 ---
 id: 20261208-1334-radio
-status: active
+status: done
 created: 2026-12-08T13:34:00+07:00
 kind: feature
 ---
