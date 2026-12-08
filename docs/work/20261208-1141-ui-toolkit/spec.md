@@ -1,6 +1,6 @@
 ---
 id: 20261208-1141-ui-toolkit
-status: active
+status: done
 created: 2026-12-08T11:41:00+07:00
 kind: chore
 ---
@@ -25,10 +25,10 @@ Withdrawn: Tauri and other web view shells, rejected by the memory goal.
 
 ## Acceptance
 
-- [ ] Three prototypes build in release mode and show 1,000 rows
-- [ ] A script reports private memory and writes one screenshot for each prototype
-- [ ] A research record states how each renders Thai tone marks and vowels and Japanese text, its memory, and its licence
-- [ ] A decision record names the chosen toolkit
+- [x] Three prototypes build in release mode and show 1,000 rows
+- [x] A script reports private memory and writes one screenshot for each prototype
+- [x] A research record states how each renders Thai tone marks and vowels and Japanese text, its memory, and its licence
+- [x] A decision record names the chosen toolkit
 
 ## Out of scope
 
