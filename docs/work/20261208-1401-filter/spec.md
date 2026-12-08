@@ -1,6 +1,6 @@
 ---
 id: 20261208-1401-filter
-status: active
+status: done
 created: 2026-12-08T14:01:00+07:00
 kind: feature
 ---
