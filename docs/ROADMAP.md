@@ -108,10 +108,6 @@ Done. The owner chose this direction on 2026-12-08, following the research in [e
 
 Keep YouTube's own features as they are: Home, Explore, Mix for you and autoplay are not replaced.
 
-### R22
-
-Set aside: branch `loom/20261208-1543-userscript-queue-playback`, with a work-in-progress commit. Blocked: the first "Add to queue" starts playback when nothing plays, which changes the page and loses the first queued song. The owner must choose: start the first shown song first, or accept that the queue is rebuilt.
-
 ### R24
 
 Dropped by the owner on 2026-12-08: the goal of no ads is removed. The policy research is in [playback approaches](research/20261208-1137-playback-approaches.md).
