@@ -28,14 +28,14 @@ Withdrawn:
 
 ## Acceptance
 
-- [ ] A `dblclick`, `pointerdown` or `mousedown` dispatched on a heart of a row does not reach the row element (browser: a listener on the row counts no such event after a synthetic dispatch on the heart; the playing song is unchanged)
-- [ ] A `keydown` dispatched inside the bottom panel does not reach a listener on `document` (browser: the listener counts no key from the panel)
-- [ ] A `storage` event with the library key, after a change to the stored library, makes the row show the stored value (browser: the event is dispatched after a write to localStorage, and the row then shows the new value)
-- [ ] With "Playlist order", a row whose element is replaced by a new element of the same song goes back to its first position (browser: the order of song ids is the same before and after the replacement)
-- [ ] The "More" button shows and hides the group; the group starts hidden; the category select and the five hearts are always shown (browser)
-- [ ] `node --test userscript/test/fivehearts.test.js` passes (36 tests)
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] `node extension/build.js` runs after the last edit, and `node --test extension/test/extension.test.js` passes (4 tests)
+- [x] A `dblclick`, `pointerdown` or `mousedown` dispatched on a heart of a row does not reach the row element (browser: a listener on the row counts no such event after a synthetic dispatch on the heart; the playing song is unchanged)
+- [x] A `keydown` dispatched inside the bottom panel does not reach a listener on `document` (browser: the listener counts no key from the panel)
+- [x] A `storage` event with the library key, after a change to the stored library, makes the row show the stored value (browser: the event is dispatched after a write to localStorage, and the row then shows the new value)
+- [x] With "Playlist order", a row whose element is replaced by a new element of the same song goes back to its first position (browser: the order of song ids is the same before and after the replacement)
+- [x] The "More" button shows and hides the group; the group starts hidden; the category select and the five hearts are always shown (browser)
+- [x] `node --test userscript/test/fivehearts.test.js` passes (36 tests)
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] `node extension/build.js` runs after the last edit, and `node --test extension/test/extension.test.js` passes (4 tests)
 
 ## Out of scope
 

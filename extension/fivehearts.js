@@ -376,6 +376,15 @@
     return currentSongId(playingVideoId(), location.href);
   }
 
+  // Stops each listed event at the element, so it does not reach the row or the player bar.
+  function stopEvents(element, types) {
+    for (const type of types) {
+      element.addEventListener(type, (event) => {
+        event.stopPropagation();
+      });
+    }
+  }
+
   // The saved choice is used only while it is still a name in the library.
   function readCategory(storage, library) {
     try {
@@ -464,13 +473,27 @@
       // Floats above the player bar; inside the bar's own layout it sat below the visible area.
       control.style.cssText = "position: fixed; right: 12px; bottom: 80px; z-index: 2000; display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: rgba(0, 0, 0, 0.85); border-radius: 8px;";
       // The player bar handles clicks itself and would navigate away from the song.
-      control.addEventListener("click", (event) => {
-        event.stopPropagation();
-      });
+      stopEvents(control, ["click", "dblclick", "pointerdown", "mousedown", "keydown", "keyup"]);
       appendButtons(control, onClick);
-      appendChooser(control);
-      appendViewSelects(control);
-      appendTransfer(control);
+      const more = document.createElement("div");
+      more.className = "fivehearts-more";
+      more.style.display = "none";
+      appendChooser(control, more);
+      // The More group holds the less used controls; it starts hidden so the panel covers less of each row.
+      const toggle = document.createElement("button");
+      toggle.type = "button";
+      toggle.className = "fivehearts-more-toggle";
+      toggle.textContent = "More";
+      toggle.setAttribute("aria-expanded", "false");
+      toggle.addEventListener("click", () => {
+        const open = more.style.display === "none";
+        more.style.display = open ? "" : "none";
+        toggle.setAttribute("aria-expanded", String(open));
+      });
+      control.appendChild(toggle);
+      control.appendChild(more);
+      appendViewSelects(more);
+      appendTransfer(more);
       bar.appendChild(control);
       return { control, created: true };
     }
@@ -511,7 +534,8 @@
       chooseCategory(answer.trim());
     }
 
-    function appendChooser(control) {
+    // The select stays on the panel; the New category button goes into the More group.
+    function appendChooser(control, more) {
       const select = document.createElement("select");
       select.className = "fivehearts-category";
       select.setAttribute("aria-label", "Heart category");
@@ -524,7 +548,7 @@
       add.type = "button";
       add.textContent = "New category";
       add.addEventListener("click", onNewCategory);
-      control.appendChild(add);
+      more.appendChild(add);
     }
 
     // Rebuilds the options only when they differ from the library, so the observer does not loop.
@@ -555,19 +579,19 @@
       return select;
     }
 
-    function appendViewSelects(control) {
+    function appendViewSelects(more) {
       const sortSelect = buildSelect("fivehearts-sort", "Sort songs", SORT_CHOICES);
       sortSelect.addEventListener("change", () => {
         state.sort = sortSelect.value;
         refreshAll();
       });
-      control.appendChild(sortSelect);
+      more.appendChild(sortSelect);
       const filterSelect = buildSelect("fivehearts-filter", "Filter songs", FILTER_CHOICES);
       filterSelect.addEventListener("change", () => {
         state.filter = filterSelect.value;
         refreshAll();
       });
-      control.appendChild(filterSelect);
+      more.appendChild(filterSelect);
     }
 
     // The options are fixed, so only the selected values are set here.
@@ -612,7 +636,7 @@
       refreshAll();
     }
 
-    function appendTransfer(control) {
+    function appendTransfer(more) {
       const exportButton = document.createElement("button");
       exportButton.type = "button";
       exportButton.className = "fivehearts-export";
@@ -621,7 +645,7 @@
         event.stopPropagation();
         exportRatings();
       });
-      control.appendChild(exportButton);
+      more.appendChild(exportButton);
 
       const fileInput = document.createElement("input");
       fileInput.type = "file";
@@ -650,8 +674,8 @@
         event.stopPropagation();
         fileInput.click();
       });
-      control.appendChild(importButton);
-      control.appendChild(fileInput);
+      more.appendChild(importButton);
+      more.appendChild(fileInput);
     }
 
     function sync() {
@@ -691,9 +715,7 @@
       const control = document.createElement("div");
       control.className = ROW_CLASS;
       // Rating must not start the row or queue item playing.
-      control.addEventListener("click", (event) => {
-        event.stopPropagation();
-      });
+      stopEvents(control, ["click", "dblclick", "pointerdown", "mousedown"]);
       appendButtons(control, onRowClick);
       el.appendChild(control);
       return control;
@@ -743,28 +765,34 @@
       return Array.from(document.querySelectorAll(ROW_TAG)).filter((row) => songIdOf(row) !== null);
     }
 
-    // A row keeps the index it had at first sight, so "playlist" restores the first view's order.
+    // A song keeps the index it had at first sight in its list container, so a replaced row goes back to its place.
+    // originalIndex maps container -> Map(songId -> index); nextIndex numbers new songs.
     const originalIndex = new WeakMap();
     let nextIndex = 0;
 
     function applyListView() {
       const groups = new Map();
       for (const row of songRows()) {
-        if (!originalIndex.has(row)) {
-          originalIndex.set(row, nextIndex);
-          nextIndex += 1;
-        }
         const parent = row.parentElement;
         if (!parent) {
           continue;
         }
         const songId = songIdOf(row);
+        let indexes = originalIndex.get(parent);
+        if (!indexes) {
+          indexes = new Map();
+          originalIndex.set(parent, indexes);
+        }
+        if (!indexes.has(songId)) {
+          indexes.set(songId, nextIndex);
+          nextIndex += 1;
+        }
         const item = {
           songId,
           title: titleOf(row),
           artist: artistOf(row),
           hearts: getHearts(state.library, songId, state.category),
-          index: originalIndex.get(row),
+          index: indexes.get(songId),
           row,
         };
         const shown = matchesFilter(item.hearts, state.filter) ? "" : "none";
@@ -799,6 +827,23 @@
       applyListView();
     }
 
+    // Another tab changed the library or the category, or cleared the storage (key null): read them again.
+    function onStorage(event) {
+      if (store === null) {
+        return;
+      }
+      if (event.key !== STORAGE_KEY && event.key !== CATEGORY_KEY && event.key !== null) {
+        return;
+      }
+      const reloaded = load(store);
+      state.library = reloaded.library;
+      state.ok = reloaded.ok;
+      state.category = readCategory(store, state.library);
+      state.drawnId = undefined;
+      refreshAll();
+    }
+
+    window.addEventListener("storage", onStorage);
     const observer = new MutationObserver(refreshAll);
     observer.observe(document.body, { subtree: true, childList: true });
     refreshAll();
