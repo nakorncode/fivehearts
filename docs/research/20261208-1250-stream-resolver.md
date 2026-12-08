@@ -23,8 +23,8 @@ For search and radio, rustypipe works and is light. For streams it did not: with
 | rustypipe search returns 20 results and radio 50 tracks, signed out | verified | `cargo run --release` in `spikes/resolver` |
 | rustypipe returns a stream address in about 0.1 to 0.2 s, and the whole probe peaked near 22 MB | verified | `spikes/resolver/result.txt` |
 | All 20 rustypipe addresses answered a request for the first 1 KB, and none allowed a full download (403) | verified | two runs: first bytes only, then the full download in `result.txt` |
-| A rustypipe address (iOS client) serves bytes 0 to 1,048,575 and refuses later ranges | verified | `spikes/resolver/ranges.mjs`, one track |
-| A yt-dlp address (TV client) serves every range and the whole file | verified | `spikes/resolver/ranges.mjs`, one track; mpv playback in `spikes/gapless/` |
+| A rustypipe address (iOS client) serves bytes 0 to 1,048,575 and refuses later ranges | verified | `spikes/resolver/ranges.mjs`, one track; output not saved |
+| A yt-dlp address (TV client) serves every range and the whole file | verified | `spikes/resolver/ranges.mjs`, one track, output not saved; mpv playback in `spikes/gapless/` |
 | rustypipe cannot serve whole streams with any client without a helper | unverified | the probe used `player()`, which without the helper tries iOS and then TV and stops at the first that answers; call `player_from_clients` with TV only |
 | rustypipe with the `rustypipe-botguard` helper can serve whole streams | unverified | install the helper and rerun the probe |
 | The last rustypipe release is 0.11.4, updated 2025-04-23 | verified | crates.io API |
