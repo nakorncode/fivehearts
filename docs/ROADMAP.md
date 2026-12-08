@@ -21,7 +21,7 @@ Highest id used: R18
 | R4 | Search for songs and play them with the usual controls | 20261208-1239-search-and-play | done |
 | R5 | Add tracks to a local library, also by importing a public or unlisted playlist | 20261208-1307-library | done |
 | R6 | Shuffle and repeat | 20261208-1325-shuffle-repeat | done |
-| R7 | Continue with YouTube Music radio when the list ends | none | not started |
+| R7 | Continue with YouTube Music radio when the list ends | 20261208-1334-radio | in progress |
 
 ## 3. Hearts
 
