@@ -17,6 +17,8 @@ const VERSION: u32 = 1;
 pub const OVERALL: &str = "overall";
 /// The most hearts a song can have.
 pub const MAX_HEARTS: u8 = 5;
+/// The longest name of a category, in characters.
+const MAX_NAME: usize = 30;
 
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct Library {
@@ -118,6 +120,50 @@ impl Library {
                 self.ratings.remove(video_id);
             }
         }
+    }
+
+    /// Every category, the built-in one first.
+    pub fn category_names(&self) -> Vec<&str> {
+        let own = self.categories.iter().map(String::as_str);
+        std::iter::once(OVERALL).chain(own).collect()
+    }
+
+    /// Adds a category and returns its name as stored.
+    pub fn add_category(&mut self, name: &str) -> Result<String> {
+        let name = name.trim();
+        ensure!(!name.is_empty(), "a category needs a name");
+        ensure!(
+            name.chars().count() <= MAX_NAME,
+            "a name has at most {MAX_NAME} characters"
+        );
+        let lower = name.to_lowercase();
+        ensure!(
+            !self
+                .category_names()
+                .iter()
+                .any(|c| c.to_lowercase() == lower),
+            "there already is a category with this name"
+        );
+        self.categories.push(name.to_string());
+        Ok(name.to_string())
+    }
+
+    /// True for a category of the user's that holds no rating.
+    pub fn can_remove_category(&self, name: &str) -> bool {
+        self.categories.iter().any(|c| c == name)
+            && !self
+                .ratings
+                .values()
+                .any(|of_song| of_song.contains_key(name))
+    }
+
+    /// Removes a category that holds no rating, so that nothing rated is ever lost.
+    pub fn remove_category(&mut self, name: &str) -> bool {
+        let removable = self.can_remove_category(name);
+        if removable {
+            self.categories.retain(|c| c != name);
+        }
+        removable
     }
 
     pub fn contains(&self, video_id: &str) -> bool {
@@ -283,6 +329,39 @@ mod tests {
         library.set_hearts("a", OVERALL, 0);
         library.set_hearts("b", OVERALL, 0);
         assert!(library.ratings.is_empty());
+    }
+
+    #[test]
+    fn a_song_has_its_own_hearts_in_each_category() {
+        let mut library = Library::default();
+        assert_eq!(library.add_category("  Calm ").unwrap(), "Calm");
+        library.set_hearts("a", OVERALL, 5);
+        library.set_hearts("a", "Calm", 2);
+        assert_eq!(library.hearts("a", OVERALL), 5);
+        assert_eq!(library.hearts("a", "Calm"), 2);
+        assert_eq!(library.category_names(), [OVERALL, "Calm"]);
+    }
+
+    #[test]
+    fn empty_long_and_repeated_names_are_refused() {
+        let mut library = Library::default();
+        library.add_category("Calm").unwrap();
+        let long = "ก".repeat(31);
+        for name in ["", "  ", "calm", "Overall", long.as_str()] {
+            assert!(library.add_category(name).is_err(), "{name}");
+        }
+        assert!(library.add_category(&"ก".repeat(30)).is_ok());
+    }
+
+    #[test]
+    fn only_a_category_without_ratings_can_be_removed() {
+        let mut library = Library::default();
+        library.add_category("Calm").unwrap();
+        library.set_hearts("a", "Calm", 1);
+        assert!(!library.remove_category("Calm"));
+        library.set_hearts("a", "Calm", 0);
+        assert!(library.remove_category("Calm"));
+        assert!(!library.remove_category(OVERALL));
     }
 
     #[test]

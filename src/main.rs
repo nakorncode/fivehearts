@@ -331,6 +331,8 @@ struct Model {
     shown: Vec<Track>,
     /// The song the engine is on.
     playing: Option<Track>,
+    /// The category whose hearts are shown and changed.
+    category: String,
     library: Library,
     path: PathBuf,
     /// Why the library is not being saved, or the outcome of the last action.
@@ -349,6 +351,7 @@ impl Model {
         let lock = store::lock(&path);
         let mut model = Self {
             path,
+            category: OVERALL.to_string(),
             ..Self::default()
         };
         match Library::load(&model.path) {
@@ -377,11 +380,12 @@ impl Model {
     /// Rates a song, saving it to the library first when it is not there.
     fn rate(&mut self, track: &Track, hearts: i32) {
         let hearts = u8::try_from(hearts).unwrap_or(0);
+        let category = self.category.clone();
         self.change(|library| {
             if hearts > 0 {
                 library.add(std::slice::from_ref(track));
             }
-            library.set_hearts(&track.video_id, OVERALL, hearts);
+            library.set_hearts(&track.video_id, &category, hearts);
             match hearts {
                 0 => format!("Cleared the hearts of {}", track.title),
                 n => format!("{}: {n} of 5 hearts", track.title),
@@ -390,8 +394,40 @@ impl Model {
     }
 
     fn row(&self, track: &Track) -> Row {
-        let hearts = self.library.hearts(&track.video_id, OVERALL);
-        to_row(track, hearts)
+        to_row(track, self.hearts(track))
+    }
+
+    fn hearts(&self, track: &Track) -> u8 {
+        self.library.hearts(&track.video_id, &self.category)
+    }
+
+    fn add_category(&mut self, name: &str) {
+        let mut added = None;
+        self.change(|library| match library.add_category(name) {
+            Ok(name) => {
+                let outcome = format!("Added the category {name}");
+                added = Some(name);
+                outcome
+            }
+            Err(error) => format!("Not added: {error}"),
+        });
+        if let Some(name) = added {
+            self.category = name;
+        }
+    }
+
+    fn remove_category(&mut self) {
+        let name = self.category.clone();
+        if !self.library.can_remove_category(&name) {
+            return;
+        }
+        self.change(|library| {
+            library.remove_category(&name);
+            format!("Removed the category {name}")
+        });
+        if !self.library.category_names().contains(&name.as_str()) {
+            self.category = OVERALL.to_string();
+        }
     }
 
     /// Changes the library and writes it. Refused while this instance may not write.
@@ -436,11 +472,30 @@ fn refresh_if_shown(ui: &App, model: &Shared, changed: View) {
 
 fn show_playing_hearts(ui: &App, model: &Shared) {
     let model = lock(model);
-    let hearts = model
-        .playing
-        .as_ref()
-        .map_or(0, |t| model.library.hearts(&t.video_id, OVERALL));
+    let hearts = model.playing.as_ref().map_or(0, |t| model.hearts(t));
     ui.set_now_hearts(hearts.into());
+    ui.set_category_removable(model.library.can_remove_category(&model.category));
+}
+
+/// Redraws the category chooser and every heart for the chosen category.
+fn show_categories(ui: &App, model: &Shared) {
+    {
+        let model = lock(model);
+        let names = model.library.category_names();
+        let chosen = names.iter().position(|n| *n == model.category).unwrap_or(0);
+        let names: Vec<slint::SharedString> = names.into_iter().map(Into::into).collect();
+        ui.set_categories(ModelRc::new(VecModel::from(names)));
+        ui.set_category_index(chosen as i32);
+        // The rows keep their order, so that the table does not jump.
+        let rows = ui.get_rows();
+        for (index, track) in model.shown.iter().enumerate() {
+            if index < rows.row_count() {
+                rows.set_row_data(index, model.row(track));
+            }
+        }
+    }
+    show_playing_hearts(ui, model);
+    show_notice(ui, model);
 }
 
 /// Rates a song and redraws its hearts in place, so that the table does not jump.
@@ -490,6 +545,29 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
             };
         }
         refresh(&ui, &m);
+    });
+    show_categories(ui, model);
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_choose_category(move |name| {
+        let Some(ui) = weak.upgrade() else { return };
+        lock(&m).category = name.to_string();
+        show_categories(&ui, &m);
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_add_category(move |name| {
+        let Some(ui) = weak.upgrade() else { return };
+        let before = lock(&m).library.categories.len();
+        lock(&m).add_category(&name);
+        if lock(&m).library.categories.len() > before {
+            ui.set_new_category("".into());
+        }
+        show_categories(&ui, &m);
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_remove_category(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        lock(&m).remove_category();
+        show_categories(&ui, &m);
     });
     let (weak, m) = (ui.as_weak(), Arc::clone(model));
     ui.on_rate_row(move |row, hearts| {
@@ -658,6 +736,34 @@ mod tests {
         model.rate(&track, 0);
         assert_eq!(model.row(&track).hearts, 0);
         assert_eq!(model.library.tracks.len(), 1);
+        drop(model);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_new_category_is_chosen_and_rated_apart_from_overall() {
+        let dir = std::env::temp_dir().join(format!("fivehearts-main-cat-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let track = Track {
+            video_id: "a".into(),
+            title: "A".into(),
+            artists: String::new(),
+            album: None,
+            duration_s: None,
+            views: None,
+        };
+        let mut model = Model::open(dir.clone());
+        model.rate(&track, 5);
+        model.add_category("Calm");
+        assert_eq!(model.category, "Calm");
+        assert_eq!(model.hearts(&track), 0);
+        model.rate(&track, 1);
+        model.remove_category();
+        assert_eq!(model.category, "Calm");
+        model.rate(&track, 0);
+        model.remove_category();
+        assert_eq!(model.category, OVERALL);
+        assert_eq!(model.hearts(&track), 5);
         drop(model);
         std::fs::remove_dir_all(dir).unwrap();
     }
