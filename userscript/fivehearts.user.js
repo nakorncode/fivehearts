@@ -14,7 +14,10 @@
   const STORAGE_KEY = "fivehearts.library.v1";
   const CATEGORY = "overall";
   const BAR_TAG = "ytmusic-player-bar";
+  const ROW_TAG = "ytmusic-responsive-list-item-renderer";
+  const QUEUE_TAG = "ytmusic-player-queue-item";
   const CONTROL_ID = "fivehearts-hearts";
+  const ROW_CLASS = "fivehearts-row";
   const FILLED = "♥";
   const EMPTY = "♡";
 
@@ -132,7 +135,31 @@
     return videoIdFrom(href);
   }
 
-  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId }; }
+  // The first watch link that names a song gives the row's song id.
+  function songIdFromHrefs(hrefs) {
+    if (!Array.isArray(hrefs)) {
+      return null;
+    }
+    for (const href of hrefs) {
+      if (typeof href === "string" && href.includes("watch")) {
+        const id = videoIdFrom(href);
+        if (id !== null) {
+          return id;
+        }
+      }
+    }
+    return null;
+  }
+
+  // A queue item's song id is the videoId in its component data.
+  function queueSongId(data) {
+    if (data && typeof data === "object" && typeof data.videoId === "string" && data.videoId !== "") {
+      return data.videoId;
+    }
+    return null;
+  }
+
+  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId, songIdFromHrefs, queueSongId }; }
 
   // Page code: runs only inside the browser.
   function storageOrNull() {
@@ -183,22 +210,37 @@
       }
     }
 
-    function onClick(event) {
-      const button = event.currentTarget;
-      const songId = readSongId();
-      if (!songId) {
-        return;
-      }
+    // Sets the hearts for a song from a clicked level, then redraws every control.
+    function rate(songId, clicked) {
       const current = getHearts(state.library, songId, CATEGORY);
-      const next = nextHearts(current, Number(button.dataset.hearts));
-      state.library = setHearts(state.library, songId, CATEGORY, next);
+      state.library = setHearts(state.library, songId, CATEGORY, nextHearts(current, clicked));
       try {
         save(store, state.library, state.ok);
       } catch (error) {
         // Storage was blocked or full; the in-memory rating still shows.
       }
-      state.drawnId = songId;
-      draw(button.parentNode, songId);
+      // A click may change the bar even when the playing song did not change.
+      state.drawnId = undefined;
+      refreshAll();
+    }
+
+    function appendButtons(control, handler) {
+      for (let level = 1; level <= 5; level += 1) {
+        const button = document.createElement("button");
+        button.type = "button";
+        button.dataset.hearts = String(level);
+        button.setAttribute("aria-label", "Rate " + level + " of 5 hearts");
+        button.addEventListener("click", handler);
+        control.appendChild(button);
+      }
+    }
+
+    function onClick(event) {
+      const songId = readSongId();
+      if (!songId) {
+        return;
+      }
+      rate(songId, Number(event.currentTarget.dataset.hearts));
     }
 
     function ensureControl(bar) {
@@ -212,14 +254,7 @@
       control.addEventListener("click", (event) => {
         event.stopPropagation();
       });
-      for (let level = 1; level <= 5; level += 1) {
-        const button = document.createElement("button");
-        button.type = "button";
-        button.dataset.hearts = String(level);
-        button.setAttribute("aria-label", "Rate " + level + " of 5 hearts");
-        button.addEventListener("click", onClick);
-        control.appendChild(button);
-      }
+      appendButtons(control, onClick);
       bar.appendChild(control);
       return { control, created: true };
     }
@@ -238,9 +273,68 @@
       draw(control, songId);
     }
 
-    const observer = new MutationObserver(sync);
+    // The song id of a row or queue item is read from the element each time, because YouTube reuses elements.
+    function songIdOf(el) {
+      if (el.localName === ROW_TAG) {
+        return songIdFromHrefs(Array.from(el.querySelectorAll('a[href*="watch"]'), (a) => a.getAttribute("href")));
+      }
+      return queueSongId(el.data);
+    }
+
+    function onRowClick(event) {
+      const button = event.currentTarget;
+      const songId = songIdOf(button.parentNode.parentNode);
+      if (!songId) {
+        return;
+      }
+      rate(songId, Number(button.dataset.hearts));
+    }
+
+    function addRowControl(el) {
+      const control = document.createElement("div");
+      control.className = ROW_CLASS;
+      // Rating must not start the row or queue item playing.
+      control.addEventListener("click", (event) => {
+        event.stopPropagation();
+      });
+      appendButtons(control, onRowClick);
+      el.appendChild(control);
+      return control;
+    }
+
+    function syncListElement(el) {
+      const songId = songIdOf(el);
+      const existing = el.querySelector(":scope > ." + ROW_CLASS);
+      if (!songId) {
+        if (existing) {
+          existing.remove();
+        }
+        return;
+      }
+      const control = existing || addRowControl(el);
+      const shown = String(getHearts(state.library, songId, CATEGORY));
+      if (control.dataset.song === songId && control.dataset.hearts === shown) {
+        return;
+      }
+      control.dataset.song = songId;
+      control.dataset.hearts = shown;
+      draw(control, songId);
+    }
+
+    function syncListElements() {
+      for (const el of document.querySelectorAll(ROW_TAG + ", " + QUEUE_TAG)) {
+        syncListElement(el);
+      }
+    }
+
+    function refreshAll() {
+      sync();
+      syncListElements();
+    }
+
+    const observer = new MutationObserver(refreshAll);
     observer.observe(document.body, { subtree: true, childList: true });
-    sync();
+    refreshAll();
   }
 
   if (typeof document !== "undefined") {

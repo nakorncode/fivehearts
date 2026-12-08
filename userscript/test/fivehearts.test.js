@@ -9,6 +9,8 @@ const {
   getHearts,
   nextHearts,
   currentSongId,
+  songIdFromHrefs,
+  queueSongId,
 } = require("../fivehearts.user.js");
 
 const KEY = "fivehearts.library.v1";
@@ -136,4 +138,23 @@ test("save writes JSON under the key and load reads it back equal", () => {
   const reloaded = load(storage);
   assert.equal(reloaded.ok, true);
   assert.deepEqual(reloaded.library, updated);
+});
+
+test("songIdFromHrefs takes the v of the first watch link", () => {
+  assert.equal(
+    songIdFromHrefs(["/browse/x", "https://music.youtube.com/watch?v=abc123&list=RD"]),
+    "abc123",
+  );
+  assert.equal(songIdFromHrefs(["https://music.youtube.com/watch?v=abc123"]), "abc123");
+  assert.equal(songIdFromHrefs(["https://music.youtube.com/watch?list=RD"]), null);
+  assert.equal(songIdFromHrefs([]), null);
+  assert.equal(songIdFromHrefs("x"), null);
+});
+
+test("queueSongId reads a non-empty string videoId, else null", () => {
+  assert.equal(queueSongId({ videoId: "abc123" }), "abc123");
+  assert.equal(queueSongId({ videoId: "" }), null);
+  assert.equal(queueSongId({}), null);
+  assert.equal(queueSongId(null), null);
+  assert.equal(queueSongId({ videoId: 5 }), null);
 });
