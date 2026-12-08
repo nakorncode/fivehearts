@@ -1,7 +1,7 @@
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
-use rustypipe::client::RustyPipe;
+use rustypipe::client::{ClientType, RustyPipe};
 use rustypipe::model::AudioStream;
 
 const RADIO_VIDEO_ID: &str = "m9SMT5ipbxk";
@@ -166,7 +166,12 @@ async fn main() {
     let mut ok_resolve_ms: Vec<u128> = Vec::new();
     for track in radio.iter().take(RADIO_LIMIT) {
         let t0 = Instant::now();
-        let player = rp.query().player(&track.id).await;
+        // `tv` as the first argument asks only the TV client; otherwise the library picks.
+        let player = if std::env::args().any(|a| a == "tv") {
+            rp.query().player_from_clients(&track.id, &[ClientType::Tv]).await
+        } else {
+            rp.query().player(&track.id).await
+        };
         let resolve_ms = t0.elapsed().as_millis();
         match player {
             Err(e) => {

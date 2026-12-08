@@ -14,7 +14,7 @@ Compare the two signed out. The choice of resolver waits on this.
 
 ## Answer
 
-For search and radio, rustypipe works and is light. For streams it did not: without a helper program, none of the 20 addresses from its default client choice allowed a full download, and the one probed by range served only the first mebibyte. Its other clients were not tried one by one. The one yt-dlp address probed served the whole file, so streams stay with yt-dlp.
+For search and radio, rustypipe works and is light. For streams it did not: without a helper program, none of the 20 addresses from its default client choice allowed a full download, and the one probed by range served only the first mebibyte. Its TV client, tried on its own, returned no address for any of the 20 tracks. The one yt-dlp address probed served the whole file, so streams stay with yt-dlp.
 
 ## Findings
 
@@ -25,7 +25,7 @@ For search and radio, rustypipe works and is light. For streams it did not: with
 | All 20 rustypipe addresses answered a request for the first 1 KB, and none allowed a full download (403) | verified | two runs: first bytes only, then the full download in `result.txt` |
 | A rustypipe address (iOS client) serves bytes 0 to 1,048,575 and refuses later ranges | verified | `spikes/resolver/ranges.mjs`, one track; output not saved |
 | A yt-dlp address (TV client) serves every range and the whole file | verified | `spikes/resolver/ranges.mjs`, one track, output not saved; mpv playback in `spikes/gapless/` |
-| rustypipe cannot serve whole streams with any client without a helper | unverified | the probe used `player()`, which without the helper tries iOS and then TV and stops at the first that answers; call `player_from_clients` with TV only |
+| The rustypipe TV client returns no address for any of the 20 tracks: `could not extract sig fn name`, then `could not get deobf data` | verified | `resolver-probe.exe tv`, `spikes/resolver/result-tv.txt` |
 | rustypipe with the `rustypipe-botguard` helper can serve whole streams | unverified | install the helper and rerun the probe |
 | yt-dlp resolved 20 of 20 radio tracks, median 4.2 s, and peaked at about 343 MB while resolving one track; it requested no stream bytes in the 20-track run | verified | [earlier record](20261208-1131-signed-out-playback.md) |
 | yt-dlp streams work for the same 20 tracks as the rustypipe run | unverified | resolve those ids with yt-dlp and download each |
