@@ -18,7 +18,7 @@ Status: planning. Only spike scripts so far. See [docs/research/](docs/research/
 
 A native Rust desktop app with no web view. The reason for the app is that the YouTube Music PWA uses too much memory, and there is no official desktop player.
 
-- **UI**: a native Rust toolkit, chosen after the spike.
+- **UI**: [Slint](docs/decisions/20261208-1201-slint-ui.md).
 - **Playback**: yt-dlp resolves the audio stream and mpv (libmpv) plays it.
 - **Catalog**: search, metadata and radio through InnerTube.
 - **Account**: none. Run signed out, so there are no cookies and no account to ban. Ratings are local.

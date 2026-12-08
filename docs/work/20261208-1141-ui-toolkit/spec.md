@@ -19,6 +19,7 @@ The player is a table of many tracks with Thai, Japanese and English titles, and
 | D2 | Each prototype shows the same 1,000 rows in a window of the same size | A fair comparison | assistant |
 | D3 | Judge in this order: correct Thai and Japanese text, memory while idle, table features | Wrong Thai text rules a toolkit out, whatever its memory | assistant |
 | D4 | One task covers all three prototypes, although together they pass the usual task size | They are throwaway code that shares one measuring script | assistant |
+| D5 | The app uses Slint | Half the memory with correct Thai; unsure because of the licence terms and the custom table it needs. If wrong, the interface is rewritten | proposed by assistant |
 
 Withdrawn: Tauri and other web view shells, rejected by the memory goal.
 

@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [docs/research, docs/decisions, README.md]
 ---
@@ -13,8 +13,8 @@ A research record and a decision record hold the result, and the README names th
 
 ## Acceptance
 
-- [ ] The research record covers Thai, Japanese, memory and licence for each toolkit
-- [ ] The decision record names one toolkit
+- [x] The research record covers Thai, Japanese, memory and licence for each toolkit
+- [x] The decision record names one toolkit
 
 ## Notes
 
