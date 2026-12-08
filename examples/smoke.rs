@@ -1,4 +1,4 @@
-//! Searches, plays a track muted, skips on, repeats and shuffles, then exits 0.
+//! Searches, plays a track muted, skips on, repeats, shuffles and runs into radio, then exits 0.
 //! Needs the network and the helper programs in `.tools`.
 
 use std::path::Path;
@@ -13,12 +13,13 @@ use tokio::sync::watch;
 #[tokio::main]
 async fn main() -> Result<()> {
     let data = Path::new(env!("CARGO_MANIFEST_DIR")).join("target/smoke-data");
-    let tracks = Catalog::new(&data)?.search("yoasobi idol").await?;
+    let catalog = Catalog::new(&data)?;
+    let tracks = catalog.search("yoasobi idol").await?;
     ensure!(tracks.len() >= 2, "search found {} tracks", tracks.len());
     println!("search: {} tracks", tracks.len());
 
     let (sender, mut state) = watch::channel(State::default());
-    let engine = playback::start(find_tools()?, move |s| {
+    let engine = playback::start(find_tools()?, Some(catalog), move |s| {
         let _ = sender.send(s);
     })
     .await?;
@@ -57,6 +58,27 @@ async fn main() -> Result<()> {
     .await?;
     let shuffled = state.borrow().current.clone().map(|t| t.title);
     println!("after shuffle: {shuffled:?}");
+
+    engine.send(Command::Shuffle(false));
+    let only = state.borrow().current.clone().expect("a track is playing");
+    let id = only.video_id.clone();
+    engine.send(Command::Play {
+        tracks: vec![only],
+        start: 0,
+    });
+    wait_for(&mut state, "the single track", |s| {
+        s.playing && s.position_s >= 3.0 && is(s, &id)
+    })
+    .await?;
+    tokio::time::sleep(Duration::from_secs(12)).await;
+    let end = state.borrow().duration_s;
+    engine.send(Command::Seek(end - 3.0));
+    wait_for(&mut state, "radio", |s| {
+        !is(s, &id) && s.playing && s.position_s >= 3.0
+    })
+    .await?;
+    let next = state.borrow().current.clone().map(|t| t.title);
+    println!("radio after the last track: {next:?}");
     Ok(())
 }
 

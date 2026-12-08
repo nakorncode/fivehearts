@@ -104,7 +104,7 @@ async fn send(writer: &mut WriteHalf<NamedPipeClient>, command: &Value) -> Resul
 
 fn command_for(action: &Action) -> Option<Value> {
     Some(match action {
-        Action::Resolve { .. } => return None,
+        Action::Resolve { .. } | Action::Radio { .. } => return None,
         Action::Load { url, start_s } if *start_s >= 1.0 => {
             json!([
                 "loadfile",

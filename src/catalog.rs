@@ -33,6 +33,12 @@ impl Catalog {
         Ok(result.items.items.into_iter().map(to_track).collect())
     }
 
+    /// Songs YouTube Music would play after this one.
+    pub async fn radio(&self, video_id: &str) -> Result<Vec<Track>> {
+        let tracks = self.rp.query().music_radio_track(video_id).await?;
+        Ok(tracks.items.into_iter().map(to_track).collect())
+    }
+
     /// Name and tracks of a public or unlisted playlist, given its link or id.
     pub async fn playlist(&self, link: &str) -> Result<(String, Vec<Track>)> {
         let id = playlist_id(link).context("this is not a playlist link")?;

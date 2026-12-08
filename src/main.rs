@@ -71,12 +71,13 @@ fn main() -> Result<()> {
     let ui = App::new()?;
     ui.set_volume(options.volume as f32);
 
-    let engine = start_engine(&ui, &runtime);
+    let catalog = open_catalog().map_err(|error| first_line(&error));
+    let engine = start_engine(&ui, &runtime, catalog.as_ref().ok().cloned());
     send(&engine, Command::Volume(options.volume));
 
     let model: Shared = Arc::new(Mutex::new(Model::open(data_dir()?)));
     let search = Search {
-        catalog: open_catalog().map_err(|error| first_line(&error)),
+        catalog,
         runtime: runtime.handle().clone(),
         latest: Arc::default(),
         model: Arc::clone(&model),
@@ -144,13 +145,18 @@ fn main() -> Result<()> {
 }
 
 /// Starts the engine. A failure is shown in the status line and the window still opens.
-fn start_engine(ui: &App, runtime: &tokio::runtime::Runtime) -> Option<Handle> {
+fn start_engine(
+    ui: &App,
+    runtime: &tokio::runtime::Runtime,
+    catalog: Option<Catalog>,
+) -> Option<Handle> {
     let weak = ui.as_weak();
     let on_state = move |state: State| {
         let weak = weak.clone();
         let _ = weak.upgrade_in_event_loop(move |ui| apply_state(&ui, &state));
     };
-    match find_tools().and_then(|tools| runtime.block_on(playback::start(tools, on_state))) {
+    match find_tools().and_then(|tools| runtime.block_on(playback::start(tools, catalog, on_state)))
+    {
         Ok(handle) => Some(handle),
         Err(error) => {
             ui.set_player_status(first_line(&error).into());

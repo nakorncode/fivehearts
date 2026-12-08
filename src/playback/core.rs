@@ -34,6 +34,11 @@ pub enum Repeat {
 
 pub enum Event {
     Command(Command),
+    /// Answer to `Action::Radio`.
+    Radio {
+        ticket: u64,
+        tracks: Result<Vec<Track>, String>,
+    },
     /// Answer to `Action::Resolve`. The url is already usable.
     Resolved {
         ticket: u64,
@@ -53,6 +58,11 @@ pub enum Event {
 #[derive(PartialEq)]
 pub enum Action {
     Resolve {
+        ticket: u64,
+        video_id: String,
+    },
+    /// Ask for songs like this one, because the queue is at its end.
+    Radio {
         ticket: u64,
         video_id: String,
     },
@@ -106,6 +116,12 @@ pub struct Core {
     skipping: bool,
     shuffle: bool,
     repeat: Repeat,
+    /// Ticket of the radio request on its way.
+    radio: Option<u64>,
+    /// Queue length at the last radio request, so that it is not asked twice.
+    asked_at: usize,
+    /// Playback has nothing to move to until the radio answers.
+    starved: bool,
     /// State of the random number generator; never zero.
     seed: u64,
     /// Set while the current track waits for its address.
@@ -137,6 +153,9 @@ impl Default for Core {
             skipping: false,
             shuffle: false,
             repeat: Repeat::Off,
+            radio: None,
+            asked_at: 0,
+            starved: false,
             seed: 0x9E37_79B9_7F4A_7C15,
             waiting: None,
             prefetch: Prefetch::None,
@@ -168,7 +187,7 @@ impl Core {
         State {
             current: self.tracks.get(self.index).cloned(),
             playing: self.active && self.waiting.is_none() && !self.paused,
-            loading: self.waiting.is_some(),
+            loading: self.waiting.is_some() || (self.starved && self.radio.is_some()),
             position_s: self.position.floor(),
             duration_s: self.duration.floor(),
             volume: self.volume,
@@ -183,6 +202,7 @@ impl Core {
         match event {
             Event::Command(command) => self.command(command, &mut out),
             Event::Resolved { ticket, url } => self.resolved(ticket, url, &mut out),
+            Event::Radio { ticket, tracks } => self.extend(ticket, tracks, &mut out),
             Event::Position(s) => {
                 if self.waiting.is_none() {
                     self.position = s;
@@ -282,6 +302,57 @@ impl Core {
         (self.seed % bound as u64) as usize
     }
 
+    /// Asks for radio when nothing follows the current track.
+    fn ask_radio(&mut self, out: &mut Vec<Action>) {
+        let length = self.tracks.len();
+        if self.radio.is_some() || self.asked_at == length || self.next_index().is_some() {
+            return;
+        }
+        let Some(track) = self.tracks.get(self.index) else {
+            return;
+        };
+        let video_id = track.video_id.clone();
+        let ticket = self.ticket();
+        self.radio = Some(ticket);
+        self.asked_at = length;
+        out.push(Action::Radio { ticket, video_id });
+    }
+
+    /// Playback wants to go on but the queue is at its end.
+    fn starve(&mut self, out: &mut Vec<Action>) {
+        // Repeating the queue never gets here with tracks in it.
+        self.starved = true;
+        self.ask_radio(out);
+    }
+
+    /// Adds the radio songs the queue does not hold yet.
+    fn extend(&mut self, ticket: u64, tracks: Result<Vec<Track>, String>, out: &mut Vec<Action>) {
+        if self.radio != Some(ticket) {
+            return;
+        }
+        self.radio = None;
+        let before = self.tracks.len();
+        for track in tracks.unwrap_or_default() {
+            if !self.tracks.iter().any(|t| t.video_id == track.video_id) {
+                self.order.push(self.tracks.len());
+                self.tracks.push(track);
+            }
+        }
+        if self.tracks.len() == before {
+            if std::mem::take(&mut self.starved) {
+                // Forget the request, so that pressing Next asks again.
+                self.asked_at = 0;
+                self.error = Some("autoplay found no more songs".into());
+            }
+        } else if std::mem::take(&mut self.starved) {
+            if let Some(next) = self.next_index() {
+                self.load(next, out);
+            }
+        } else {
+            self.requeue(out);
+        }
+    }
+
     /// Fetches another track ahead when the order no longer matches the one held.
     fn requeue(&mut self, out: &mut Vec<Action>) {
         // Without a playing track there is nothing ahead; loading prefetches later.
@@ -312,6 +383,8 @@ impl Core {
                     self.reorder(start);
                     self.failures = 0;
                     self.error = None;
+                    self.radio = None;
+                    self.asked_at = 0;
                     self.load(start, out);
                 }
             }
@@ -369,6 +442,7 @@ impl Core {
     fn load(&mut self, index: usize, out: &mut Vec<Action>) {
         self.index = index;
         self.prefetch = Prefetch::None;
+        self.starved = false;
         let ticket = self.ticket();
         self.wait_for(ticket, out);
         out.push(Action::Resolve {
@@ -393,6 +467,7 @@ impl Core {
 
     fn skip(&mut self, out: &mut Vec<Action>) {
         let Some(next) = self.following() else {
+            self.starve(out);
             return;
         };
         match self.prefetch {
@@ -414,6 +489,7 @@ impl Core {
     fn prefetch_next(&mut self, out: &mut Vec<Action>) {
         self.prefetch = Prefetch::None;
         self.skipping = false;
+        self.ask_radio(out);
         if let Some(next) = self.next_index() {
             let ticket = self.ticket();
             self.upcoming = next;
@@ -443,6 +519,7 @@ impl Core {
                     self.error = Some(message);
                     match self.next_index() {
                         Some(next) if self.failures < MAX_FAILURES => self.load(next, out),
+                        None if self.failures < MAX_FAILURES => self.starve(out),
                         _ => {}
                     }
                 }
@@ -628,9 +705,10 @@ mod tests {
     }
 
     #[test]
-    fn next_on_the_last_track_does_nothing() {
+    fn next_on_the_last_track_waits_for_the_radio_already_asked_for() {
         let mut core = playing(1);
         assert!(core.handle(Event::Command(Command::Next)).is_empty());
+        assert!(core.state().loading);
     }
 
     #[test]
@@ -809,7 +887,92 @@ mod tests {
         let actions = core.handle(Event::PlaylistPos(1));
         ok(&mut core, resolves(&actions)[0].0);
         let off = set(&mut core, Command::Repeat(Repeat::Off));
-        assert!(off == [Action::SetLoop(false), Action::DropNext]);
+        assert!(off[..2] == [Action::SetLoop(false), Action::DropNext]);
+        assert!(matches!(off[2], Action::Radio { .. }));
+    }
+
+    /// A one-track queue playing, and the ticket of its radio request.
+    fn at_the_end() -> (Core, u64) {
+        let mut core = Core::default();
+        core.handle(Event::Command(Command::Play {
+            tracks: vec![track("a")],
+            start: 0,
+        }));
+        let actions = ok(&mut core, 1);
+        let ticket = actions.iter().find_map(|a| match a {
+            Action::Radio { ticket, video_id } if video_id == "a" => Some(*ticket),
+            _ => None,
+        });
+        (core, ticket.expect("radio was not asked for"))
+    }
+
+    fn radio(core: &mut Core, ticket: u64, ids: &[&str]) -> Vec<Action> {
+        core.handle(Event::Radio {
+            ticket,
+            tracks: Ok(ids.iter().map(|id| track(id)).collect()),
+        })
+    }
+
+    #[test]
+    fn radio_songs_are_added_once_and_the_first_is_fetched_ahead() {
+        let (mut core, ticket) = at_the_end();
+        let actions = radio(&mut core, ticket, &["a", "b", "b", "c"]);
+        assert_eq!(resolves(&actions)[0].1, "b");
+        assert_eq!(core.tracks.len(), 3);
+        assert_eq!(current(&core), "a");
+    }
+
+    #[test]
+    fn an_answer_after_the_song_ended_starts_the_radio_song() {
+        let (mut core, ticket) = at_the_end();
+        core.handle(Event::EndFile { error: false });
+        assert!(core.state().loading);
+        let actions = radio(&mut core, ticket, &["a", "b"]);
+        assert_eq!(current(&core), "b");
+        assert_eq!(resolves(&actions)[0].1, "b");
+    }
+
+    #[test]
+    fn a_failed_radio_says_so_and_next_asks_again() {
+        let (mut core, ticket) = at_the_end();
+        core.handle(Event::EndFile { error: false });
+        core.handle(Event::Radio {
+            ticket,
+            tracks: Err("offline".into()),
+        });
+        assert!(core.state().error.is_some());
+        assert!(!core.state().loading);
+        let again = set(&mut core, Command::Next);
+        assert!(matches!(again[..], [Action::Radio { .. }]));
+    }
+
+    #[test]
+    fn a_radio_answer_for_an_old_queue_is_ignored() {
+        let (mut core, ticket) = at_the_end();
+        set(
+            &mut core,
+            Command::Play {
+                tracks: vec![track("z")],
+                start: 0,
+            },
+        );
+        assert!(radio(&mut core, ticket, &["b"]).is_empty());
+        assert_eq!(core.tracks.len(), 1);
+    }
+
+    #[test]
+    fn repeating_the_queue_asks_for_no_radio() {
+        let mut core = Core::default();
+        set(&mut core, Command::Repeat(Repeat::All));
+        set(
+            &mut core,
+            Command::Play {
+                tracks: vec![track("a")],
+                start: 0,
+            },
+        );
+        let actions = ok(&mut core, 1);
+        assert!(!actions.iter().any(|a| matches!(a, Action::Radio { .. })));
     }
 
     #[test]
