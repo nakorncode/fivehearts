@@ -4,7 +4,7 @@ use std::collections::BTreeMap;
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 
-use anyhow::{Context, Result, ensure};
+use anyhow::{Context, Result, bail, ensure};
 use serde::{Deserialize, Serialize};
 
 use crate::model::Track;
@@ -38,11 +38,22 @@ impl Default for Library {
 }
 
 impl Library {
-    /// Reads `path`; a missing file is an empty library.
+    /// Reads `path`; a missing file is an empty library, unless its backup is there.
     pub fn load(path: &Path) -> Result<Self> {
         let bytes = match std::fs::read(path) {
             Ok(bytes) => bytes,
-            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) if error.kind() == ErrorKind::NotFound => {
+                let backup = path.with_extension("bak");
+                if backup.try_exists()? {
+                    // Starting empty would replace the backup after two saves.
+                    bail!(
+                        "{} is missing; copy {} to it to restore",
+                        path.display(),
+                        backup.display()
+                    );
+                }
+                return Ok(Self::default());
+            }
             Err(error) => {
                 return Err(error).with_context(|| format!("cannot read {}", path.display()));
             }
@@ -147,6 +158,16 @@ mod tests {
             Library::load(&dir.join("library.json")).unwrap(),
             Library::default()
         );
+    }
+
+    #[test]
+    fn a_missing_file_with_a_backup_is_an_error() {
+        let dir = folder("lost");
+        let path = dir.join("library.json");
+        Library::default().save(&path).unwrap();
+        std::fs::rename(&path, path.with_extension("bak")).unwrap();
+        assert!(Library::load(&path).is_err());
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
