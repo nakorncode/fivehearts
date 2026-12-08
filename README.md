@@ -19,7 +19,7 @@ Not there yet: popularity sorting, media keys, installation. See [docs/ROADMAP.m
 
 ## Run
 
-Put `yt-dlp.exe`, `deno.exe` and `mpv.exe` (or `mpvmpv.exe`) in `.tools` at the root of the repository (or name another
+Put `yt-dlp.exe`, `deno.exe` and `mpv.exe` (or `mpv\mpv.exe`) in `.tools` at the root of the repository (or name another
 folder in `FIVEHEARTS_TOOLS`), then:
 
 ```powershell
