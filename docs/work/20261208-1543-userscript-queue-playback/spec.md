@@ -1,6 +1,6 @@
 ---
 id: 20261208-1543-userscript-queue-playback
-status: open
+status: done
 created: 2026-12-08T15:43:00+07:00
 kind: feature
 ---
@@ -28,14 +28,14 @@ Withdrawn: the player's `loadPlaylist` route (tried twice, it did not switch son
 
 ## Acceptance
 
-- [ ] With a song playing, "Queue shown" places the shown rows right after the current song, in the shown order and before the rest of the queue (browser: the queue items after the current one equal the shown song ids in order)
-- [ ] With nothing playing, the button starts nothing and shows "Play a song first" (browser)
-- [ ] Hidden rows and the song that plays are not added; Like and Dislike are never clicked (browser: the labels clicked are logged)
-- [ ] The button label shows the count added and the count failed when the run ends
-- [ ] `node --test userscript/test/fivehearts.test.js` passes (36 tests)
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] `node extension/build.js` runs after the last edit, and `node --test extension/test/extension.test.js` passes (4 tests)
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass (the Rust code is unchanged)
+- [x] With a song playing, "Queue shown" places the shown rows right after the current song, in the shown order and before the rest of the queue (browser: the queue items after the current one equal the shown song ids in order)
+- [x] With nothing playing, the button starts nothing and shows "Play a song first" (browser)
+- [x] Hidden rows and the song that plays are not added; Like and Dislike are never clicked (browser: the labels clicked are logged)
+- [x] The button label shows the count added and the count failed when the run ends
+- [x] `node --test userscript/test/fivehearts.test.js` passes (36 tests)
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] `node extension/build.js` runs after the last edit, and `node --test extension/test/extension.test.js` passes (4 tests)
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` pass (the Rust code is unchanged)
 
 ## Out of scope
 
