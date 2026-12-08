@@ -23,7 +23,7 @@ A native Rust desktop app with no web view. The reason for the app is that the Y
 - **Catalog**: search, metadata and radio through InnerTube.
 - **Account**: none. Run signed out, so there are no cookies and no account to ban. Ratings are local.
 
-A [spike](docs/research/20261208-1131-signed-out-playback.md) showed that signed-out radio and playback work: mpv used about 41 MB while playing, against about 394 MB for a clean Edge app window. UI memory is not measured yet.
+A [spike](docs/research/20261208-1131-signed-out-playback.md) showed that signed-out radio and playback work: mpv used about 40 to 70 MB while playing, against about 394 MB for a clean Edge app window. UI memory is not measured yet.
 
 Risks: YouTube changes can break stream resolution until yt-dlp is updated, and this use is expected to break YouTube's Terms of Service.
 

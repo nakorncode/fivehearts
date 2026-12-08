@@ -14,7 +14,7 @@ Do search, radio and playback work without an account through yt-dlp and mpv, an
 
 ## Answer
 
-Yes for search, radio and playback in a short run on one home connection. While playing, mpv used about 41 MB against about 394 MB for a clean Edge app window. Resolving a stream briefly needs a few hundred MB more and takes about 4 seconds, so the app must resolve the next track ahead of time. Memory of a native UI is not included.
+Yes for search, radio and playback in a short run on one home connection. While playing, mpv used about 40 to 70 MB against about 394 MB for a clean Edge app window. Resolving a stream briefly needs a few hundred MB more and takes about 4 seconds, so the app must resolve the next track ahead of time. Memory of a native UI is not included.
 
 ## Findings
 
@@ -24,7 +24,7 @@ Yes for search, radio and playback in a short run on one home connection. While 
 | Radio (`RDAMVM<id>`) returns at least 60 tracks signed out | verified | `yt-dlp --flat-playlist -I 1:60` on the watch URL |
 | 20 of 20 radio tracks resolve to Opus (format 251, 125 to 148 kbps), median 4.2 s | verified | `spikes/playback/resolve.ps1` |
 | Stream metadata includes artist, album, duration and view count, with no API key | verified | `yt-dlp --print` on one track; view count on all 20 |
-| mpv steady private memory is 41.2 MB, one process | verified | `spikes/playback/measure.ps1 -Target mpv`, muted, position 82 s |
+| mpv private memory is 41 to 70 MB, one process | verified | `spikes/playback/measure.ps1 -Target mpv`, muted: 41.2 MB at position 82 s, 70.2 MB at 23 s (shorter warmup) |
 | A clean Edge app window is 393.9 MB steady, 592 MB highest sample (at least 2 s apart), 11 processes | verified | `spikes/playback/measure.ps1 -Target edge`, muted, signed out, no user-installed extensions, position 98 s |
 | yt-dlp with deno peaks at about 343 MB working set while resolving one track | verified | one ad-hoc run with no committed script, sampled every 50 ms; working set includes shared pages, so it is not directly comparable with the private figures |
 | The signed-in PWA in daily use needs more than the clean window | unverified | measure the real PWA process tree |
