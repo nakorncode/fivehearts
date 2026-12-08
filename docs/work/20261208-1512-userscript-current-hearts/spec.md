@@ -1,6 +1,6 @@
 ---
 id: 20261208-1512-userscript-current-hearts
-status: open
+status: done
 created: 2026-12-08T15:12:00+07:00
 kind: feature
 ---
@@ -31,10 +31,10 @@ grant it.
 
 ## Acceptance
 
-- [ ] `node --test userscript/test/fivehearts.test.js` passes, covering set, clear, the cap at 5, and a corrupt stored value that is refused
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] On music.youtube.com with a song playing, five hearts appear in the player bar; a click sets them, the same level clears them, and the value survives a reload (checked in the browser)
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass
+- [x] `node --test userscript/test/fivehearts.test.js` passes, covering set, clear, the cap at 5, and a corrupt stored value that is refused
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] On music.youtube.com with a song playing, five hearts appear in the player bar; a click sets them, the same level clears them, and the value survives a reload (checked in the browser)
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass
 
 ## Out of scope
 
