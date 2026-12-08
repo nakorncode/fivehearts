@@ -30,7 +30,7 @@ Highest id used: R18
 | R8 | Give a track 1-5 hearts in `overall`, and raise, lower or clear it at any time | 20261208-1342-hearts | done |
 | R9 | Create heart categories and rate one track in several of them | 20261208-1353-categories | done |
 | R10 | Table of tracks: filter by category and heart level, then play the result | 20261208-1401-filter | done |
-| R11 | Sort the table by hearts, title, artist or a custom order | 20261208-1409-sort | in progress |
+| R11 | Sort the table by hearts, title, artist or a custom order | 20261208-1409-sort | done |
 
 ## 4. Popularity and daily use
 
