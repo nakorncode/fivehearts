@@ -1,6 +1,6 @@
 ---
 id: 20261208-1518-userscript-list-hearts
-status: open
+status: done
 created: 2026-12-08T15:18:00+07:00
 kind: feature
 ---
@@ -37,7 +37,7 @@ their id from the thumbnail URL, because only 11 of 50 queue items carried it.
 - [x] On the search page, rows with a song id show hearts; a click on a row's hearts does not change the playing song
 - [x] In the queue, items show hearts; a click on them sets the hearts and does not change the playing song
 - [x] After a page reload, the hearts set in the browser show again on the same rows
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
 
