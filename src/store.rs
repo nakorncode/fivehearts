@@ -70,11 +70,14 @@ impl Library {
     }
 
     pub fn from_json(bytes: &[u8]) -> Result<Self> {
-        let library: Self = serde_json::from_slice(bytes).context("not a library file")?;
+        let mut library: Self = serde_json::from_slice(bytes).context("not a library file")?;
         ensure!(
             library.version <= VERSION,
             "the file was written by a newer version of the app"
         );
+        // A hand-edited file may list the built-in category or one name twice.
+        let mut seen = std::collections::HashSet::from([OVERALL.to_string()]);
+        library.categories.retain(|c| seen.insert(c.clone()));
         Ok(library)
     }
 
@@ -351,6 +354,14 @@ mod tests {
             assert!(library.add_category(name).is_err(), "{name}");
         }
         assert!(library.add_category(&"ก".repeat(30)).is_ok());
+    }
+
+    #[test]
+    fn a_loaded_file_lists_every_category_once() {
+        let json = br#"{"version":1,"categories":["overall","Calm","Calm"]}"#;
+        let library = Library::from_json(json).unwrap();
+        assert_eq!(library.category_names(), [OVERALL, "Calm"]);
+        assert!(!library.can_remove_category(OVERALL));
     }
 
     #[test]
