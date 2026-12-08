@@ -78,6 +78,8 @@ impl Library {
         }
         let bytes = serde_json::to_vec_pretty(self)?;
         match std::fs::read(path) {
+            // Nothing to write; rotating would drop the older backup.
+            Ok(previous) if previous == bytes => return Ok(()),
             Ok(previous) => {
                 // A file damaged or upgraded since it was loaded must not be overwritten, nor
                 // take the place of a good backup.
@@ -181,6 +183,8 @@ mod tests {
         library.add(&[track("b")]);
         library.save(&path).unwrap();
         assert_eq!(Library::load(&path).unwrap(), library);
+        assert_eq!(Library::load(&path.with_extension("bak")).unwrap(), first);
+        library.save(&path).unwrap();
         assert_eq!(Library::load(&path.with_extension("bak")).unwrap(), first);
         std::fs::remove_dir_all(dir).unwrap();
     }
