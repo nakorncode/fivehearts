@@ -1,6 +1,6 @@
 ---
 id: 20261208-1239-search-and-play
-status: active
+status: done
 created: 2026-12-08T12:39:00+07:00
 kind: feature
 ---
@@ -27,9 +27,9 @@ Withdrawn: linking libmpv.
 
 ## Acceptance
 
-- [ ] `cargo test` and `cargo clippy --all-targets -- -D warnings` pass
-- [ ] `cargo run --release --example smoke` searches, plays a track, moves to the next one and exits 0
-- [ ] The window has a search box, a result list and play or pause, previous, next, seek and volume controls
+- [x] `cargo test` and `cargo clippy --all-targets -- -D warnings` pass
+- [x] `cargo run --release --example smoke` searches, plays a track, moves to the next one and exits 0
+- [x] The window has a search box, a result list and play or pause, previous, next, seek and volume controls
 - [ ] A person plays a song from the window and hears it
 
 ## Out of scope
