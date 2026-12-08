@@ -1,6 +1,6 @@
 ---
 id: 01
-status: claimed
+status: done
 blocked_by: []
 owns: [spikes/gapless]
 ---
@@ -13,8 +13,8 @@ owns: [spikes/gapless]
 
 ## Acceptance
 
-- [ ] `node spikes/gapless/gap.mjs prefetch` completes 5 track changes, prints each wait in ms and the median, and exits 0
-- [ ] `node spikes/gapless/gap.mjs baseline` does the same without prefetch
+- [x] `node spikes/gapless/gap.mjs prefetch` completes 5 track changes, prints each wait in ms and the median, and exits 0
+- [x] `node spikes/gapless/gap.mjs baseline` does the same without prefetch
 
 ## Notes
 
@@ -27,3 +27,5 @@ owns: [spikes/gapless]
 - For each change: once the current track has `duration` and is playing, and the next one is appended, wait 5 s, then `seek <duration - 6> absolute`. The wait is the time from the `end-file` event of the old track to the first `playback-restart` event of the new one. Then check `time-pos` advances for 2 s before counting the change as a success.
 - Any failure or a 60 s stall must exit non-zero with the reason. Always stop mpv on exit.
 - The repository has no check command; the check is the two acceptance items.
+- Run 2026-12-08: `baseline` exit 0, waits 8074, 8090, 9302, 9097, 9162 ms, median 9097 ms. `prefetch` exit 1: mpv got HTTP 403 on the direct googlevideo URL (ytdl_hook/curl) even after passing yt-dlp's User-Agent; plain curl on that URL returns 206.
+- Lead: the 403 came from loading before `available_at`, not from headers; after waiting for it, `prefetch` exit 0 with five waits of 1 ms.
