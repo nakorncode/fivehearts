@@ -21,7 +21,7 @@ For search and radio, rustypipe works and is light. For streams it did not: with
 | Finding | State | Source |
 |---|---|---|
 | rustypipe search returns 20 results and radio 50 tracks, signed out | verified | `cargo run --release` in `spikes/resolver` |
-| rustypipe returns a stream address in about 0.1 to 0.2 s, and the whole probe peaked near 22 MB | verified | `spikes/resolver/result.txt` |
+| rustypipe returns a stream address in about 0.1 to 0.2 s, and the whole probe peaked at about 21 to 22 MB | verified | `spikes/resolver/result.txt` |
 | All 20 rustypipe addresses answered a request for the first 1 KB, and none allowed a full download (403) | verified | two runs: first bytes only, then the full download in `result.txt` |
 | A rustypipe address (iOS client) serves bytes 0 to 1,048,575 and refuses later ranges | verified | `spikes/resolver/ranges.mjs`, one track; output not saved |
 | A yt-dlp address (TV client) serves every range and the whole file | verified | `spikes/resolver/ranges.mjs`, one track, output not saved; mpv playback in `spikes/gapless/` |
