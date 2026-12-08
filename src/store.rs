@@ -1,6 +1,7 @@
 //! The library file: saved tracks, heart categories and ratings.
 
 use std::collections::BTreeMap;
+use std::fs::File;
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 
@@ -119,11 +120,27 @@ impl Library {
     }
 }
 
+/// Claims the library at `path` for this process until the returned file is dropped. Two writers
+/// would overwrite each other's changes, since each saves its whole copy.
+pub fn lock(path: &Path) -> Result<File> {
+    if let Some(dir) = path.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let file = File::options()
+        .create(true)
+        .truncate(false)
+        .write(true)
+        .open(path.with_extension("lock"))?;
+    file.try_lock()
+        .context("the library is open in another instance")?;
+    Ok(file)
+}
+
 /// Writes `bytes` beside `path` and then renames over it, so `path` is never half written.
 fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
     let mut temporary = path.as_os_str().to_owned();
     temporary.push(".tmp");
-    let mut file = std::fs::File::create(&temporary)?;
+    let mut file = File::create(&temporary)?;
     file.write_all(bytes)?;
     file.sync_all()?;
     drop(file);
@@ -208,6 +225,17 @@ mod tests {
         assert!(library.save(&path).is_err());
         assert_eq!(std::fs::read(&path).unwrap(), b"{ half");
         assert_eq!(std::fs::read(path.with_extension("bak")).unwrap(), backup);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn only_one_holder_can_lock_the_library() {
+        let dir = folder("lock");
+        let path = dir.join("library.json");
+        let held = lock(&path).unwrap();
+        assert!(lock(&path).is_err());
+        drop(held);
+        assert!(lock(&path).is_ok());
         std::fs::remove_dir_all(dir).unwrap();
     }
 

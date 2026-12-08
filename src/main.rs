@@ -11,7 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use fivehearts::catalog::Catalog;
 use fivehearts::model::Track;
 use fivehearts::playback::{self, Command, Handle, State};
-use fivehearts::store::Library;
+use fivehearts::store::{self, Library};
 use fivehearts::tools::find_tools;
 use slint::{ModelRc, VecModel};
 
@@ -286,8 +286,9 @@ struct Model {
     path: PathBuf,
     /// Why the library is not being saved, or the outcome of the last action.
     notice: String,
-    /// False when the file could not be read; it must not be overwritten.
-    writable: bool,
+    /// Held while this instance may write the file. `None` when the file could not be read or
+    /// another instance has it; it must not be overwritten then.
+    lock: Option<std::fs::File>,
 }
 
 type Shared = Arc<Mutex<Model>>;
@@ -295,19 +296,25 @@ type Shared = Arc<Mutex<Model>>;
 impl Model {
     fn open(dir: PathBuf) -> Self {
         let path = dir.join("library.json");
-        match Library::load(&path) {
-            Ok(library) => Self {
-                library,
-                path,
-                writable: true,
-                ..Self::default()
-            },
-            Err(error) => Self {
-                path,
-                notice: format!("Library not loaded, changes are not saved: {error:#}"),
-                ..Self::default()
-            },
+        // Locked before reading, so that the copy in memory cannot be stale.
+        let lock = store::lock(&path);
+        let mut model = Self {
+            path,
+            ..Self::default()
+        };
+        match Library::load(&model.path) {
+            Ok(library) => {
+                model.library = library;
+                match lock {
+                    Ok(lock) => model.lock = Some(lock),
+                    Err(error) => model.notice = format!("Changes are not saved: {error:#}"),
+                }
+            }
+            Err(error) => {
+                model.notice = format!("Library not loaded, changes are not saved: {error:#}");
+            }
         }
+        model
     }
 
     /// The tracks in the table.
@@ -318,9 +325,9 @@ impl Model {
         }
     }
 
-    /// Changes the library and writes it. Refused while the file is unreadable.
+    /// Changes the library and writes it. Refused while this instance may not write.
     fn change(&mut self, edit: impl FnOnce(&mut Library) -> String) {
-        if !self.writable {
+        if self.lock.is_none() {
             return;
         }
         let outcome = edit(&mut self.library);
@@ -467,6 +474,26 @@ fn format_time(seconds: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_second_instance_reads_the_library_but_cannot_change_it() {
+        let dir = std::env::temp_dir().join(format!("fivehearts-main-lock-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let add = |library: &mut Library| {
+            library.categories.push("a".into());
+            String::new()
+        };
+        let mut first = Model::open(dir.clone());
+        first.change(add);
+        let mut second = Model::open(dir.clone());
+        assert_eq!(second.library, first.library);
+        second.change(add);
+        assert_eq!(second.library.categories.len(), 1);
+        drop((first, second));
+        // The library survives a restart.
+        assert_eq!(Model::open(dir.clone()).library.categories, ["a"]);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn format_time_pads_seconds() {

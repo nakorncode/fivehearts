@@ -5,7 +5,7 @@ use std::path::Path;
 
 use anyhow::{Context, Result, ensure};
 use fivehearts::catalog::Catalog;
-use fivehearts::store::Library;
+use fivehearts::store::{self, Library};
 
 #[tokio::main]
 async fn main() -> Result<()> {
@@ -21,6 +21,7 @@ async fn main() -> Result<()> {
     );
     if let Some(path) = args.next() {
         let path = Path::new(&path);
+        let _lock = store::lock(path)?;
         let mut library = Library::load(path)?;
         println!("added {} to {}", library.add(&tracks), path.display());
         library.save(path)?;
