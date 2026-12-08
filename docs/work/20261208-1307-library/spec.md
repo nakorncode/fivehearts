@@ -1,6 +1,6 @@
 ---
 id: 20261208-1307-library
-status: active
+status: done
 created: 2026-12-08T13:07:00+07:00
 kind: feature
 ---
