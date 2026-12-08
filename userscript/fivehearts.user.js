@@ -12,7 +12,9 @@
   "use strict";
 
   const STORAGE_KEY = "fivehearts.library.v1";
+  const CATEGORY_KEY = "fivehearts.category.v1";
   const CATEGORY = "overall";
+  const CATEGORY_NAME_LIMIT = 30;
   const BAR_TAG = "ytmusic-player-bar";
   const ROW_TAG = "ytmusic-responsive-list-item-renderer";
   const QUEUE_TAG = "ytmusic-player-queue-item";
@@ -27,6 +29,10 @@
 
   function isPlainObject(value) {
     return value !== null && typeof value === "object" && !Array.isArray(value);
+  }
+
+  function isCategoryList(value) {
+    return Array.isArray(value) && value.every((name) => typeof name === "string" && name !== "");
   }
 
   // Returns { library, ok }. ok is false when the stored text cannot be read safely.
@@ -50,7 +56,7 @@
       return { library: emptyLibrary(), ok: false };
     }
     // A wrong shape is refused rather than repaired, so that a later save cannot overwrite it.
-    if (parsed.categories !== undefined && !Array.isArray(parsed.categories)) {
+    if (parsed.categories !== undefined && !isCategoryList(parsed.categories)) {
       return { library: emptyLibrary(), ok: false };
     }
     if (parsed.ratings !== undefined && !isPlainObject(parsed.ratings)) {
@@ -159,7 +165,36 @@
     return null;
   }
 
-  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId, songIdFromHrefs, queueSongId }; }
+  // "overall" first, then the stored names in order, without repeats.
+  function categoryNames(library) {
+    const names = [CATEGORY];
+    const list = library && Array.isArray(library.categories) ? library.categories : [];
+    for (const name of list) {
+      if (typeof name === "string" && name !== CATEGORY && !names.includes(name)) {
+        names.push(name);
+      }
+    }
+    return names;
+  }
+
+  // Returns { library, error }; the argument is not changed.
+  function addCategory(library, name) {
+    if (typeof name !== "string" || name.trim() === "") {
+      return { library, error: "A category needs a name." };
+    }
+    const trimmed = name.trim();
+    if ([...trimmed].length > CATEGORY_NAME_LIMIT) {
+      return { library, error: "A name has at most 30 characters." };
+    }
+    const key = trimmed.toLowerCase();
+    if (categoryNames(library).some((existing) => existing.toLowerCase() === key)) {
+      return { library, error: "There already is a category with this name." };
+    }
+    const categories = (Array.isArray(library.categories) ? library.categories : []).concat([trimmed]);
+    return { library: Object.assign({}, library, { categories }), error: null };
+  }
+
+  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId, songIdFromHrefs, queueSongId, categoryNames, addCategory }; }
 
   // Page code: runs only inside the browser.
   function storageOrNull() {
@@ -188,6 +223,19 @@
     return currentSongId(playingVideoId(), location.href);
   }
 
+  // The saved choice is used only while it is still a name in the library.
+  function readCategory(storage, library) {
+    try {
+      const text = storage.getItem(CATEGORY_KEY);
+      if (typeof text === "string" && categoryNames(library).includes(text)) {
+        return text;
+      }
+    } catch (error) {
+      // Storage was blocked; overall is used.
+    }
+    return "overall";
+  }
+
   function startPage() {
     const store = storageOrNull();
     let loaded = { library: emptyLibrary(), ok: false };
@@ -198,11 +246,20 @@
         loaded = { library: emptyLibrary(), ok: false };
       }
     }
-    const state = { library: loaded.library, ok: loaded.ok, drawnId: undefined };
+    const state = { library: loaded.library, ok: loaded.ok, drawnId: undefined, category: "overall" };
+    state.category = readCategory(store, state.library);
+
+    function persistCategory() {
+      try {
+        store.setItem(CATEGORY_KEY, state.category);
+      } catch (error) {
+        // Storage was blocked or full; the choice still applies on this page.
+      }
+    }
 
     function draw(control, songId) {
-      const hearts = songId ? getHearts(state.library, songId, CATEGORY) : 0;
-      const buttons = control.querySelectorAll("button");
+      const hearts = songId ? getHearts(state.library, songId, state.category) : 0;
+      const buttons = control.querySelectorAll("button[data-hearts]");
       for (const button of buttons) {
         const level = Number(button.dataset.hearts);
         button.textContent = level <= hearts ? FILLED : EMPTY;
@@ -212,8 +269,8 @@
 
     // Sets the hearts for a song from a clicked level, then redraws every control.
     function rate(songId, clicked) {
-      const current = getHearts(state.library, songId, CATEGORY);
-      state.library = setHearts(state.library, songId, CATEGORY, nextHearts(current, clicked));
+      const current = getHearts(state.library, songId, state.category);
+      state.library = setHearts(state.library, songId, state.category, nextHearts(current, clicked));
       try {
         save(store, state.library, state.ok);
       } catch (error) {
@@ -250,13 +307,83 @@
       }
       const control = document.createElement("div");
       control.id = CONTROL_ID;
+      // Floats above the player bar; inside the bar's own layout it sat below the visible area.
+      control.style.cssText = "position: fixed; right: 12px; bottom: 80px; z-index: 2000; display: flex; align-items: center; gap: 4px; padding: 4px 8px; background: rgba(0, 0, 0, 0.85); border-radius: 8px;";
       // The player bar handles clicks itself and would navigate away from the song.
       control.addEventListener("click", (event) => {
         event.stopPropagation();
       });
       appendButtons(control, onClick);
+      appendChooser(control);
       bar.appendChild(control);
       return { control, created: true };
+    }
+
+    function fillOptions(select) {
+      for (const name of categoryNames(state.library)) {
+        const option = document.createElement("option");
+        option.value = name;
+        option.textContent = name;
+        select.appendChild(option);
+      }
+    }
+
+    // Every control redraws for the chosen category, so the bar must redraw even when the song did not change.
+    function chooseCategory(name) {
+      state.category = name;
+      persistCategory();
+      state.drawnId = undefined;
+      refreshAll();
+    }
+
+    function onNewCategory() {
+      const answer = window.prompt("New category name");
+      if (answer === null) {
+        return;
+      }
+      const result = addCategory(state.library, answer);
+      if (result.error !== null) {
+        window.alert(result.error);
+        return;
+      }
+      state.library = result.library;
+      try {
+        save(store, state.library, state.ok);
+      } catch (error) {
+        // Storage was blocked or full; the category still shows in memory.
+      }
+      chooseCategory(answer.trim());
+    }
+
+    function appendChooser(control) {
+      const select = document.createElement("select");
+      select.className = "fivehearts-category";
+      select.setAttribute("aria-label", "Heart category");
+      fillOptions(select);
+      select.addEventListener("change", () => {
+        chooseCategory(select.value);
+      });
+      control.appendChild(select);
+      const add = document.createElement("button");
+      add.type = "button";
+      add.textContent = "New category";
+      add.addEventListener("click", onNewCategory);
+      control.appendChild(add);
+    }
+
+    // Rebuilds the options only when they differ from the library, so the observer does not loop.
+    function syncChooser(bar) {
+      const select = bar.querySelector("#" + CONTROL_ID + " select.fivehearts-category");
+      if (!select) {
+        return;
+      }
+      const names = categoryNames(state.library);
+      const shown = Array.from(select.options, (option) => option.value);
+      if (shown.length !== names.length || shown.some((value, index) => value !== names[index])) {
+        select.textContent = "";
+        fillOptions(select);
+      }
+      select.value = state.category;
     }
 
     function sync() {
@@ -265,6 +392,7 @@
         return;
       }
       const { control, created } = ensureControl(bar);
+      syncChooser(bar);
       const songId = readSongId();
       if (!created && songId === state.drawnId) {
         return;
@@ -312,12 +440,13 @@
         return;
       }
       const control = existing || addRowControl(el);
-      const shown = String(getHearts(state.library, songId, CATEGORY));
-      if (control.dataset.song === songId && control.dataset.hearts === shown) {
+      const shown = String(getHearts(state.library, songId, state.category));
+      if (control.dataset.song === songId && control.dataset.hearts === shown && control.dataset.category === state.category) {
         return;
       }
       control.dataset.song = songId;
       control.dataset.hearts = shown;
+      control.dataset.category = state.category;
       draw(control, songId);
     }
 

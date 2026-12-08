@@ -11,6 +11,8 @@ const {
   currentSongId,
   songIdFromHrefs,
   queueSongId,
+  categoryNames,
+  addCategory,
 } = require("../fivehearts.user.js");
 
 const KEY = "fivehearts.library.v1";
@@ -157,4 +159,62 @@ test("queueSongId reads a non-empty string videoId, else null", () => {
   assert.equal(queueSongId({}), null);
   assert.equal(queueSongId(null), null);
   assert.equal(queueSongId({ videoId: 5 }), null);
+});
+
+test("addCategory trims, appends and reports errors", () => {
+  const added = addCategory(EMPTY, "  Calm  ");
+  assert.equal(added.error, null);
+  assert.deepEqual(added.library.categories, ["Calm"]);
+
+  assert.equal(addCategory(EMPTY, "   ").error, "A category needs a name.");
+
+  assert.equal(addCategory(EMPTY, "a".repeat(31)).error, "A name has at most 30 characters.");
+  const thirty = addCategory(EMPTY, "a".repeat(30));
+  assert.equal(thirty.error, null);
+  assert.deepEqual(thirty.library.categories, ["a".repeat(30)]);
+
+  assert.equal(addCategory(EMPTY, "overall").error, "There already is a category with this name.");
+  assert.equal(addCategory(EMPTY, "OVERALL").error, "There already is a category with this name.");
+
+  const calm = addCategory(EMPTY, "Calm").library;
+  assert.equal(addCategory(calm, "calm").error, "There already is a category with this name.");
+});
+
+test("addCategory does not mutate the argument library", () => {
+  const library = addCategory(EMPTY, "Calm").library;
+  const rated = setHearts(library, "abc", "Calm", 3);
+  const before = JSON.stringify(rated);
+  const result = addCategory(rated, "Workout");
+  assert.equal(result.error, null);
+  assert.deepEqual(result.library.categories, ["Calm", "Workout"]);
+  assert.equal(JSON.stringify(rated), before);
+});
+
+test("categoryNames lists overall first, then names once each", () => {
+  assert.deepEqual(categoryNames(EMPTY), ["overall"]);
+  assert.deepEqual(categoryNames({ version: 1, categories: ["Calm"], ratings: {} }), ["overall", "Calm"]);
+  assert.deepEqual(categoryNames({ version: 1, categories: ["overall", "Calm"], ratings: {} }), ["overall", "Calm"]);
+  assert.deepEqual(categoryNames({ version: 1, categories: ["Calm", "Calm"], ratings: {} }), ["overall", "Calm"]);
+});
+
+test("a rating in one category leaves the other categories unchanged", () => {
+  const library = addCategory(EMPTY, "Calm").library;
+  const inCalm = setHearts(library, "abc", "Calm", 3);
+  assert.equal(getHearts(inCalm, "abc", "Calm"), 3);
+  assert.equal(getHearts(inCalm, "abc", "overall"), 0);
+
+  const inOverall = setHearts(inCalm, "abc", "overall", 2);
+  assert.equal(getHearts(inOverall, "abc", "overall"), 2);
+  assert.equal(getHearts(inOverall, "abc", "Calm"), 3);
+});
+
+test("load refuses categories that hold a non-string or an empty entry", () => {
+  for (const text of ['{"version":1,"categories":["Calm",3]}', '{"version":1,"categories":[""]}']) {
+    const storage = fakeStorage(text);
+    const { library, ok } = load(storage);
+    assert.equal(ok, false, text);
+    assert.deepEqual(library, EMPTY);
+    assert.equal(save(storage, EMPTY, ok), false);
+    assert.equal(storage.data.get(KEY), text);
+  }
 });

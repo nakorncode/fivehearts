@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [userscript/fivehearts.user.js, userscript/test/fivehearts.test.js]
 ---
@@ -14,9 +14,9 @@ and makes every control show and set the hearts of the chosen category.
 
 ## Acceptance
 
-- [ ] `node --test userscript/test/fivehearts.test.js` passes, with new tests for `addCategory`, `categoryNames`, the category isolation of ratings, and `load` refusing a non-string category entry
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] Each control is still added once per element, and the R19 rules for rows and queue items are unchanged
+- [x] `node --test userscript/test/fivehearts.test.js` passes, with new tests for `addCategory`, `categoryNames`, the category isolation of ratings, and `load` refusing a non-string category entry
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] Each control is still added once per element, and the R19 rules for rows and queue items are unchanged
 
 ## Notes
 
@@ -28,3 +28,9 @@ and makes every control show and set the hearts of the chosen category.
 - On a change of the chosen category, call `refreshAll` so every control redraws.
 - Row controls use `state.category` in place of the constant when they draw and when they set.
 - Use no libraries. Run `node --test userscript/test/fivehearts.test.js` once at the end, with its output in `target/r20-test.log`, and read the totals from that file.
+- Changes made by the lead after the implementer reported, before the browser run:
+  - `draw` selects only `button[data-hearts]`. Before this, the "New category" button matched too and its label was overwritten with a heart.
+  - The bar control has a fixed-position style, floating above the player bar at the bottom right. Inside the bar's layout the control sat below the visible area (measured: top at 956 px in a 968 px viewport, bar content ends at 956 px).
+- Ran: `node --test` 20 of 20 pass (`target/r20-test-lead.log`). `node --check` passes.
+- Ran in Chrome, script pasted by hand on each page load: the chooser lists `overall`; a new category made through the prompt is listed and selected; a duplicate name (different case) gives the in-use alert and leaves the list alone; 3 hearts set in the category leave the `overall` value at 0; switching to `overall` shows 0 and switching back shows 3; the rating is stored only under the category; the playing song did not change. After a page reload, the chooser shows the saved category, and a row rated in it shows 3 hearts with the category attribute set. Screenshot: the floating panel shows the hearts, the chooser and the button, and it overlaps only the bottom row of the queue.
+- Not checked: removing and renaming categories (out of scope), album, artist and home pages (R19 D8), a real userscript manager, keyboard use of the select.
