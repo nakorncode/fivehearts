@@ -335,6 +335,14 @@ impl Core {
             return;
         }
         self.radio = None;
+        // Repeat all may have been chosen while the request was out.
+        if self.repeat == Repeat::All {
+            self.asked_at = 0;
+            if std::mem::take(&mut self.starved) {
+                self.go_on(out);
+            }
+            return;
+        }
         let before = self.tracks.len();
         for track in tracks.unwrap_or_default() {
             if !self.tracks.iter().any(|t| t.video_id == track.video_id) {
@@ -1010,6 +1018,16 @@ mod tests {
             radio(&mut core, ticket, &["b"]);
             assert_eq!(current(&core), "a");
         }
+    }
+
+    #[test]
+    fn repeat_all_chosen_while_waiting_keeps_to_the_queue() {
+        let (mut core, ticket) = at_the_end();
+        core.handle(Event::EndFile { error: false });
+        set(&mut core, Command::Repeat(Repeat::All));
+        let actions = radio(&mut core, ticket, &["b"]);
+        assert_eq!(core.tracks.len(), 1);
+        assert_eq!(resolves(&actions)[0].1, "a");
     }
 
     #[test]
