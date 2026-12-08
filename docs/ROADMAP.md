@@ -41,7 +41,7 @@ Highest id used: R23
 | R20 | Heart categories: `overall` plus named ones, one track rated in several | 20261208-1532-userscript-categories | done |
 | R21 | Sort and filter a list on the page by hearts, title, artist or custom order | 20261208-1534-userscript-sort-filter | done |
 | R22 | Play the sorted or filtered list through YouTube Music's own queue | none | not started |
-| R23 | Package as a Chrome and Edge extension once the userscript works | none | not started |
+| R23 | Package as a Chrome and Edge extension once the userscript works | 20261208-1544-userscript-extension-package | specified |
 
 ## 5. Popularity and daily use
 
