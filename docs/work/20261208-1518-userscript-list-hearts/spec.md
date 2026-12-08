@@ -31,12 +31,12 @@ their id from the thumbnail URL, because only 11 of 50 queue items carried it.
 
 ## Acceptance
 
-- [ ] `node --test userscript/test/fivehearts.test.js` passes, covering the song id from a watch link with and without a `list` parameter, a link with no `v` (null), the first link with a `v` in a list of hrefs, and a queue `data.videoId` that is missing or empty (null)
-- [ ] `node --check userscript/fivehearts.user.js` passes
-- [ ] On the playlist page, every row with a song id shows five hearts; a click sets the hearts in that row, in the other rows of the same song, and in the player bar (checked in the browser by reading the control states)
-- [ ] On the search page, rows with a song id show hearts; a click on a row's hearts does not change the playing song
-- [ ] In the queue, items show hearts; a click on them sets the hearts and does not change the playing song
-- [ ] After a page reload, the hearts set in the browser show again on the same rows
+- [x] `node --test userscript/test/fivehearts.test.js` passes, covering the song id from a watch link with and without a `list` parameter, a link with no `v` (null), the first link with a `v` in a list of hrefs, and a queue `data.videoId` that is missing or empty (null)
+- [x] `node --check userscript/fivehearts.user.js` passes
+- [x] On the playlist page, every row with a song id shows five hearts; a click sets the hearts in that row, in the other rows of the same song, and in the player bar (checked in the browser by reading the control states)
+- [x] On the search page, rows with a song id show hearts; a click on a row's hearts does not change the playing song
+- [x] In the queue, items show hearts; a click on them sets the hearts and does not change the playing song
+- [x] After a page reload, the hearts set in the browser show again on the same rows
 - [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
