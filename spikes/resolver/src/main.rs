@@ -161,6 +161,7 @@ async fn main() {
         }
     };
 
+    let mut url_saved = false;
     let mut ok_n = 0usize;
     let mut ok_resolve_ms: Vec<u128> = Vec::new();
     for track in radio.iter().take(RADIO_LIMIT) {
@@ -205,7 +206,8 @@ async fn main() {
                             s.bitrate / 1000,
                             r.detail
                         );
-                        if ok_n == 1 && whole {
+                        if r.ok && !url_saved {
+                            url_saved = true;
                             let file = storage.join("first-url.txt");
                             if let Err(e) = std::fs::write(file, &s.url) {
                                 println!("url file error: {e}");
