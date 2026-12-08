@@ -20,7 +20,7 @@ There is no app yet. The owner wants a light desktop player in place of the YouT
 | D3 | The playback engine is a pure state machine that receives events and returns actions, run by a thin async driver | Queue behaviour, and later shuffle, repeat and radio, can be tested without mpv or the network | assistant |
 | D4 | mpv holds only the current and the next track | The app owns the order | docs/decisions/20261208-1226-playback-engine.md |
 | D5 | Playing a search result queues the results from that row on | What a music player usually does | assistant |
-| D6 | The helper programs are looked up in a folder named by `FIVEHEARTS_TOOLS`, beside the program, or `.tools` above it | Installation is a later roadmap item | assistant |
+| D6 | The helper programs are looked up in a folder named by `FIVEHEARTS_TOOLS`, in `tools` beside the program, or in `.tools` next to the `target` folder of a development build | Installation is a later roadmap item | assistant |
 | D7 | The package declares no licence yet | The owner has not answered whether a GPL app is acceptable | assistant |
 
 Withdrawn: linking libmpv.

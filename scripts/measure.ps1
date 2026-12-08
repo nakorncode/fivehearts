@@ -100,7 +100,11 @@ try {
     "screenshot: $png (PrintWindow: $printed)"
 }
 finally {
-    foreach ($id in (@(Get-TreeIds $proc.Id) + $ids | Select-Object -Unique)) {
-        Stop-Process -Id $id -Force -ErrorAction SilentlyContinue
-    }
+    # Only the app is stopped, by force. Its job object must take mpv with it.
+    $children = @($ids | Where-Object { $_ -ne $proc.Id })
+    Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Seconds 2
+    $left = @($children | ForEach-Object { Get-Process -Id $_ -ErrorAction SilentlyContinue } |
+        Where-Object ProcessName -In "mpv", "yt-dlp", "deno")
+    "helpers left running: $($left.Count) $($left.ProcessName -join ', ')"
 }

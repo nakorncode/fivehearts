@@ -3,7 +3,7 @@ use std::time::Duration;
 
 use anyhow::{Result, anyhow, bail};
 
-use crate::tools::Tools;
+use crate::tools::{CREATE_NO_WINDOW, Tools};
 
 /// Direct audio stream address printed by yt-dlp.
 pub struct Stream {
@@ -94,7 +94,7 @@ pub async fn resolve(tools: &Tools, video_id: &str) -> Result<Stream> {
         .stderr(Stdio::piped())
         .kill_on_drop(true);
     #[cfg(windows)]
-    cmd.creation_flags(0x0800_0000);
+    cmd.creation_flags(CREATE_NO_WINDOW);
 
     let output = tokio::time::timeout(Duration::from_secs(60), cmd.output())
         .await
@@ -102,16 +102,43 @@ pub async fn resolve(tools: &Tools, video_id: &str) -> Result<Stream> {
 
     if !output.status.success() {
         let stderr = String::from_utf8_lossy(&output.stderr);
-        let lines: Vec<&str> = stderr.lines().filter(|l| !l.trim().is_empty()).collect();
-        let tail = lines[lines.len().saturating_sub(5)..].join("\n");
-        bail!("yt-dlp failed ({}): {tail}", output.status);
+        bail!("yt-dlp failed: {}", error_line(&stderr));
     }
 
     parse_output(&String::from_utf8_lossy(&output.stdout))
 }
 
+/// The line of yt-dlp's error output worth showing, with any address removed.
+fn error_line(stderr: &str) -> String {
+    let lines = || stderr.lines().map(str::trim).filter(|l| !l.is_empty());
+    lines()
+        .rfind(|l| l.starts_with("ERROR"))
+        .or_else(|| lines().next_back())
+        .unwrap_or("no reason given")
+        .split_whitespace()
+        .map(|word| {
+            if word.contains("://") {
+                "<address>"
+            } else {
+                word
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
 #[cfg(test)]
 mod tests {
+    #[test]
+    fn error_line_keeps_the_reason_and_drops_addresses() {
+        let stderr = "WARNING: x
+ERROR: gone at https://example.com/a?sig=1
+trace
+";
+        assert_eq!(super::error_line(stderr), "ERROR: gone at <address>");
+        assert_eq!(super::error_line(""), "no reason given");
+    }
+
     use super::*;
 
     const URL: &str = "https://rr1.example.invalid/videoplayback?id=1";

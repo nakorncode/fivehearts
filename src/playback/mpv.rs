@@ -11,11 +11,14 @@ use tokio::process::{Child, Command};
 use tokio::sync::mpsc::UnboundedSender;
 
 use super::core::{Action, Event};
-use crate::tools::Tools;
+use super::job::Job;
+use crate::tools::{CREATE_NO_WINDOW, Tools};
 
 pub struct Mpv {
-    /// Held so that mpv is killed when the app goes away.
+    /// Kills mpv when the app closes normally.
     _child: Child,
+    /// Makes Windows kill mpv when the app is killed or crashes.
+    _job: Job,
     writer: WriteHalf<NamedPipeClient>,
 }
 
@@ -42,8 +45,9 @@ impl Mpv {
             .stdout(Stdio::null())
             .stderr(Stdio::null())
             .kill_on_drop(true);
-        command.creation_flags(0x0800_0000);
+        command.creation_flags(CREATE_NO_WINDOW);
         let child = command.spawn().context("cannot start mpv")?;
+        let job = Job::holding(&child)?;
 
         // A named pipe opened as a plain file would block writes while a read waits.
         let client = connect(&pipe).await?;
@@ -69,6 +73,7 @@ impl Mpv {
 
         Ok(Self {
             _child: child,
+            _job: job,
             writer,
         })
     }
@@ -100,7 +105,16 @@ async fn send(writer: &mut WriteHalf<NamedPipeClient>, command: &Value) -> Resul
 fn command_for(action: &Action) -> Option<Value> {
     Some(match action {
         Action::Resolve { .. } => return None,
-        Action::Load(url) => json!(["loadfile", url, "replace"]),
+        Action::Load { url, start_s } if *start_s >= 1.0 => {
+            json!([
+                "loadfile",
+                url,
+                "replace",
+                -1,
+                format!("start={start_s:.0}")
+            ])
+        }
+        Action::Load { url, .. } => json!(["loadfile", url, "replace"]),
         // `append-play` also starts the track if mpv went idle in the meantime.
         Action::Append(url) => json!(["loadfile", url, "append-play"]),
         Action::DropPlayed => json!(["playlist-remove", 0]),

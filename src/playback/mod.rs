@@ -1,12 +1,15 @@
 //! Playback: the queue state machine, the mpv connection and the task that joins them.
 
 mod core;
+mod job;
 mod mpv;
 
+use std::collections::HashMap;
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use anyhow::Result;
 use tokio::sync::mpsc::{UnboundedSender, unbounded_channel};
+use tokio::task::AbortHandle;
 
 use self::core::{Action, Core, Event};
 pub use self::core::{Command, State};
@@ -35,15 +38,26 @@ pub async fn start(tools: Tools, on_state: impl Fn(State) + Send + 'static) -> R
     tokio::spawn(async move {
         let mut core = Core::default();
         let mut shown = State::default();
+        let mut resolving: HashMap<u64, AbortHandle> = HashMap::new();
         while let Some(event) = events.recv().await {
             for action in core.handle(event) {
                 if let Action::Resolve { ticket, video_id } = action {
-                    resolve(tools.clone(), video_id, ticket, sender.clone());
+                    let task = resolve(tools.clone(), video_id, ticket, sender.clone());
+                    resolving.insert(ticket, task);
                 } else if mpv.apply(&action).await.is_err() {
                     let _ = sender.send(Event::PlayerGone);
                     break;
                 }
             }
+            // A request nobody waits for is stopped, which also ends its yt-dlp process.
+            let wanted = core.wanted();
+            resolving.retain(|ticket, task| {
+                let keep = wanted.contains(&Some(*ticket));
+                if !keep {
+                    task.abort();
+                }
+                keep
+            });
             let state = core.state();
             if state != shown {
                 shown = state.clone();
@@ -56,7 +70,12 @@ pub async fn start(tools: Tools, on_state: impl Fn(State) + Send + 'static) -> R
 }
 
 /// Resolves in the background and answers once the address can be used.
-fn resolve(tools: Tools, video_id: String, ticket: u64, answer: UnboundedSender<Event>) {
+fn resolve(
+    tools: Tools,
+    video_id: String,
+    ticket: u64,
+    answer: UnboundedSender<Event>,
+) -> AbortHandle {
     tokio::spawn(async move {
         let url = match resolver::resolve(&tools, &video_id).await {
             Ok(stream) => {
@@ -69,5 +88,6 @@ fn resolve(tools: Tools, video_id: String, ticket: u64, answer: UnboundedSender<
             Err(error) => Err(error.to_string()),
         };
         let _ = answer.send(Event::Resolved { ticket, url });
-    });
+    })
+    .abort_handle()
 }

@@ -3,6 +3,9 @@ use std::path::{Path, PathBuf};
 use anyhow::{Result, bail};
 
 /// Helper programs found in one folder.
+/// Process creation flag that keeps a console window from appearing.
+pub const CREATE_NO_WINDOW: u32 = 0x0800_0000;
+
 #[derive(Debug, Clone)]
 pub struct Tools {
     /// Folder that holds `yt-dlp.exe`. It is put first on `PATH` when yt-dlp runs.
@@ -54,10 +57,15 @@ pub fn find_tools() -> Result<Tools> {
     let exe = std::env::current_exe()?;
     if let Some(exe_dir) = exe.parent() {
         candidates.push(exe_dir.join("tools"));
-        candidates.extend(exe_dir.ancestors().map(|a| a.join(".tools")));
-    }
-    if let Ok(cwd) = std::env::current_dir() {
-        candidates.extend(cwd.ancestors().map(|a| a.join(".tools")));
+        // A development build looks beside its `target` folder. No other parent folder is
+        // searched, so that a program planted higher up is never run.
+        candidates.extend(
+            exe_dir
+                .ancestors()
+                .find(|a| a.file_name().is_some_and(|n| n == "target"))
+                .and_then(Path::parent)
+                .map(|root| root.join(".tools")),
+        );
     }
 
     for candidate in &candidates {

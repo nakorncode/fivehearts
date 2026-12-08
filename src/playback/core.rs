@@ -42,8 +42,15 @@ pub enum Event {
 
 #[derive(PartialEq)]
 pub enum Action {
-    Resolve { ticket: u64, video_id: String },
-    Load(String),
+    Resolve {
+        ticket: u64,
+        video_id: String,
+    },
+    /// Play `url`, beginning `start_s` seconds in.
+    Load {
+        url: String,
+        start_s: f64,
+    },
     Append(String),
     DropPlayed,
     PlayNext,
@@ -80,6 +87,10 @@ pub struct Core {
     prefetch: Prefetch,
     /// True while mpv has a track of ours to play.
     active: bool,
+    /// The current track ended and mpv has not yet reported the appended one.
+    current_done: bool,
+    /// Where to continue when the current track is loaded again after an error.
+    resume_s: f64,
     retried: bool,
     failures: u32,
     tickets: u64,
@@ -98,6 +109,8 @@ impl Default for Core {
             waiting: None,
             prefetch: Prefetch::None,
             active: false,
+            current_done: false,
+            resume_s: 0.0,
             retried: false,
             failures: 0,
             tickets: 0,
@@ -131,6 +144,11 @@ impl Core {
             Event::Position(s) => {
                 if self.waiting.is_none() {
                     self.position = s;
+                    // Sound is coming out, so earlier failures are over.
+                    if self.active && s >= 1.0 {
+                        self.failures = 0;
+                        self.error = None;
+                    }
                 }
             }
             Event::Duration(s) => {
@@ -138,7 +156,12 @@ impl Core {
                     self.duration = s;
                 }
             }
-            Event::Paused(paused) => self.paused = paused,
+            Event::Paused(paused) => {
+                // While loading, `paused` holds what the user wants.
+                if self.waiting.is_none() {
+                    self.paused = paused;
+                }
+            }
             Event::PlaylistPos(pos) => {
                 if pos == 1 && self.prefetch == Prefetch::Appended {
                     self.advanced(&mut out);
@@ -153,6 +176,15 @@ impl Core {
             }
         }
         out
+    }
+
+    /// Resolve requests whose answer would still be used.
+    pub fn wanted(&self) -> [Option<u64>; 2] {
+        let next = match self.prefetch {
+            Prefetch::Resolving(ticket) => Some(ticket),
+            _ => None,
+        };
+        [self.waiting, next]
     }
 
     fn next_index(&self) -> Option<usize> {
@@ -179,7 +211,9 @@ impl Core {
                 }
             }
             Command::TogglePause => {
-                if self.active {
+                if self.waiting.is_some() {
+                    self.paused = !self.paused;
+                } else if self.active {
                     out.push(Action::SetPause(!self.paused));
                 } else if self.waiting.is_none() && !self.tracks.is_empty() {
                     self.failures = 0;
@@ -225,7 +259,10 @@ impl Core {
     fn wait_for(&mut self, ticket: u64, out: &mut Vec<Action>) {
         self.waiting = Some(ticket);
         self.active = false;
+        self.current_done = false;
         self.retried = false;
+        self.paused = false;
+        self.resume_s = 0.0;
         self.position = 0.0;
         self.duration = f64::from(self.tracks[self.index].duration_s.unwrap_or(0));
         out.push(Action::Stop);
@@ -236,7 +273,10 @@ impl Core {
             return;
         };
         match self.prefetch {
-            Prefetch::Appended => out.push(Action::PlayNext),
+            Prefetch::Appended => {
+                out.push(Action::PlayNext);
+                out.push(Action::SetPause(false));
+            }
             Prefetch::Resolving(ticket) => {
                 // The address is already on its way; use it for the current track.
                 self.index = next;
@@ -265,9 +305,11 @@ impl Core {
             match url {
                 Ok(url) => {
                     self.active = true;
-                    self.paused = false;
-                    out.push(Action::Load(url));
-                    out.push(Action::SetPause(false));
+                    out.push(Action::Load {
+                        url,
+                        start_s: self.resume_s,
+                    });
+                    out.push(Action::SetPause(self.paused));
                     self.prefetch_next(out);
                 }
                 Err(message) => {
@@ -297,9 +339,8 @@ impl Core {
             self.index = next;
         }
         self.active = true;
+        self.current_done = false;
         self.retried = false;
-        self.failures = 0;
-        self.error = None;
         self.position = 0.0;
         self.duration = f64::from(self.tracks[self.index].duration_s.unwrap_or(0));
         out.push(Action::DropPlayed);
@@ -307,23 +348,40 @@ impl Core {
     }
 
     fn ended(&mut self, error: bool, out: &mut Vec<Action>) {
-        // With a track appended mpv moves on by itself and reports the new position.
-        if !self.active || self.prefetch == Prefetch::Appended {
+        if !self.active {
             return;
         }
+        if self.prefetch == Prefetch::Appended {
+            if self.current_done {
+                // The appended track ended before mpv reported moving to it.
+                if let Some(next) = self.next_index() {
+                    self.index = next;
+                }
+                self.current_done = false;
+                self.prefetch = Prefetch::None;
+                self.retried = false;
+                self.position = 0.0;
+            } else if !error {
+                // mpv moves on by itself and reports the new position.
+                self.current_done = true;
+                return;
+            }
+        }
         if error && !self.retried {
-            // An address can expire, for example after a long pause. Ask for a new one.
+            // An address can expire, for example after a long pause. Ask for a new one
+            // and continue where the track broke off.
             let ticket = self.ticket();
-            self.waiting = Some(ticket);
-            self.active = false;
             self.retried = true;
+            self.active = false;
+            self.current_done = false;
+            self.waiting = Some(ticket);
+            self.prefetch = Prefetch::None;
+            self.resume_s = self.position;
+            out.push(Action::Stop);
             out.push(Action::Resolve {
                 ticket,
                 video_id: self.tracks[self.index].video_id.clone(),
             });
-            if matches!(self.prefetch, Prefetch::Resolving(_)) {
-                self.prefetch = Prefetch::None;
-            }
             return;
         }
         if error {
@@ -332,7 +390,11 @@ impl Core {
         }
         self.active = false;
         if self.failures < MAX_FAILURES {
+            // A track appended after a broken one is already playing or about to.
             self.skip(out);
+        } else {
+            self.prefetch = Prefetch::None;
+            out.push(Action::Stop);
         }
     }
 }
@@ -369,6 +431,13 @@ mod tests {
         })
     }
 
+    fn load(url: &str, start_s: f64) -> Action {
+        Action::Load {
+            url: url.into(),
+            start_s,
+        }
+    }
+
     fn current(core: &Core) -> String {
         core.state().current.unwrap().video_id
     }
@@ -396,7 +465,7 @@ mod tests {
         assert_eq!(resolves(&first), [(1, "a")]);
 
         let after = ok(&mut core, 1);
-        assert!(after.contains(&Action::Load("url1".into())));
+        assert!(after.contains(&load("url1", 0.0)));
         assert_eq!(resolves(&after), [(2, "b")]);
         assert!(core.state().playing);
 
@@ -418,7 +487,8 @@ mod tests {
     #[test]
     fn next_uses_the_prefetched_track() {
         let mut core = playing(2);
-        assert!(core.handle(Event::Command(Command::Next)) == [Action::PlayNext]);
+        let actions = core.handle(Event::Command(Command::Next));
+        assert!(actions == [Action::PlayNext, Action::SetPause(false)]);
     }
 
     #[test]
@@ -432,7 +502,7 @@ mod tests {
         let actions = core.handle(Event::Command(Command::Next));
         assert!(actions == [Action::Stop]);
         assert_eq!(current(&core), "b");
-        assert!(ok(&mut core, 2).contains(&Action::Load("url2".into())));
+        assert!(ok(&mut core, 2).contains(&load("url2", 0.0)));
     }
 
     #[test]
@@ -486,8 +556,62 @@ mod tests {
         let actions = core.handle(Event::EndFile { error: true });
         assert_eq!(resolves(&actions)[0].1, "t0");
         ok(&mut core, resolves(&actions)[0].0);
-        assert!(core.handle(Event::EndFile { error: true }).is_empty());
+        core.handle(Event::EndFile { error: true });
         assert!(core.state().error.is_some());
+        assert!(!core.state().playing);
+    }
+
+    #[test]
+    fn an_expired_track_with_the_next_one_appended_resumes_where_it_broke() {
+        let mut core = playing(3);
+        core.handle(Event::Position(80.0));
+        let actions = core.handle(Event::EndFile { error: true });
+        assert_eq!(current(&core), "t0");
+        assert!(actions.contains(&Action::Stop));
+        assert!(core.handle(Event::PlaylistPos(1)).is_empty());
+        let loaded = ok(&mut core, resolves(&actions)[0].0);
+        assert!(
+            loaded
+                .iter()
+                .any(|a| matches!(a, Action::Load { start_s, .. } if *start_s == 80.0))
+        );
+    }
+
+    #[test]
+    fn an_appended_track_that_fails_before_its_position_arrives_is_the_one_retried() {
+        let mut core = playing(3);
+        core.handle(Event::EndFile { error: false });
+        let actions = core.handle(Event::EndFile { error: true });
+        assert_eq!(current(&core), "t1");
+        assert_eq!(resolves(&actions)[0].1, "t1");
+    }
+
+    #[test]
+    fn pause_pressed_while_loading_is_kept() {
+        let mut core = Core::default();
+        core.handle(Event::Command(Command::Play {
+            tracks: vec![track("a")],
+            start: 0,
+        }));
+        core.handle(Event::Command(Command::TogglePause));
+        assert!(ok(&mut core, 1).contains(&Action::SetPause(true)));
+        assert!(!core.state().playing);
+    }
+
+    #[test]
+    fn playing_sound_clears_an_earlier_error() {
+        let mut core = Core::default();
+        core.handle(Event::Command(Command::Play {
+            tracks: vec![track("a"), track("b")],
+            start: 0,
+        }));
+        let next = core.handle(Event::Resolved {
+            ticket: 1,
+            url: Err("refused".into()),
+        });
+        ok(&mut core, resolves(&next)[0].0);
+        core.handle(Event::Position(2.0));
+        assert_eq!(core.state().error, None);
     }
 
     #[test]
