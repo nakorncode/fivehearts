@@ -1,6 +1,6 @@
 ---
 id: 20261208-1534-userscript-sort-filter
-status: open
+status: done
 created: 2026-12-08T15:34:48+07:00
 kind: feature
 ---
@@ -34,7 +34,7 @@ Withdrawn: sorting the queue; drag and drop reordering; storing the sort choice.
 - [x] `node --check userscript/fivehearts.user.js` passes
 - [x] In the browser on the playlist page: sort by title puts the titles in order; sort by playlist order restores the original sequence of song ids; the filter "not rated" shows only the rows with no hearts in the current category
 - [x] In the browser: sort by hearts high to low puts the highest rated row first after a rating click
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
 
