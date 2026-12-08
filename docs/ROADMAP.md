@@ -51,7 +51,6 @@ Highest id used: R26
 | ID | Item | Work | Status |
 |---|---|---|---|
 | R12 | Sort by worldwide popularity of all time | deferred | deferred |
-| R13 | Sort by worldwide popularity this month | deferred | deferred |
 | R17 | Sync ratings between devices | deferred | deferred |
 
 ## Not doing
@@ -83,10 +82,6 @@ A filter on one category acts like a playlist ordered by how much each track is 
 ### R12
 
 Waiting for a source on the YouTube Music page. The native research used the yt-dlp view count, which the userscript does not use. See [research](research/20261208-1138-popularity-data.md).
-
-### R13
-
-No source was found. The app would store view counts over time and compare them, so it works only 30 days after collection starts. Waits like R12.
 
 ### R14
 
