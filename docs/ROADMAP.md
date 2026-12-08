@@ -110,7 +110,7 @@ Keep YouTube's own features as they are: Home, Explore, Mix for you and autoplay
 
 ### R22
 
-Set aside: branch `loom/20261208-1543-userscript-queue-playback`. Blocked: the player's `loadPlaylist` did not switch songs, and the row menu route needs the owner to decide whether to clear the current queue (its songs are lost) or append the sorted list to its end.
+Set aside: branch `loom/20261208-1543-userscript-queue-playback`, with a work-in-progress commit. Blocked: the first "Add to queue" starts playback when nothing plays, which changes the page and loses the first queued song. The owner must choose: start the first shown song first, or accept that the queue is rebuilt.
 
 ### R24
 
