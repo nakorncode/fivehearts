@@ -1,6 +1,6 @@
 ---
 id: 20261208-1735-userscript-page-hearts
-status: open
+status: done
 created: 2026-12-08T17:35:00+07:00
 kind: check
 ---
@@ -22,10 +22,10 @@ R19 showed the hearts on the rows of playlists, the queue and search results, an
 
 ## Acceptance
 
-- [ ] Home page: the count of song rows and of rows with hearts is recorded (browser)
-- [ ] Album page: its song rows have hearts (browser)
-- [ ] Artist page: its song rows have hearts, or the absence is recorded with the reason (browser)
-- [ ] No rating was written and no song started (browser: the stored library is unchanged and the player shows no new song)
+- [x] Home page: the count of song rows and of rows with hearts is recorded (browser)
+- [x] Album page: its song rows have hearts (browser)
+- [x] Artist page: its song rows have hearts, or the absence is recorded with the reason (browser)
+- [x] No rating was written and no song started (browser: the stored library is unchanged and the player shows no new song)
 
 ## Out of scope
 

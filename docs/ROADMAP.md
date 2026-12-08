@@ -44,7 +44,7 @@ Highest id used: R26
 | R15 | Export and import the ratings kept in localStorage as one JSON file | 20261208-1604-userscript-ratings-export | done |
 | R23 | Package as a Chrome and Edge extension once the userscript works | 20261208-1544-userscript-extension-package | done |
 | R25 | Close the userscript debts from R19 to R21: a double-click on a heart, the panel over the queue, keyboard focus, two tabs overwriting each other, and rows re-rendered out of order | 20261208-1610-userscript-debts | done |
-| R26 | Check the hearts on album, artist and home pages, which were not tried | 20261208-1735-userscript-page-hearts | specified |
+| R26 | Check the hearts on album, artist and home pages, which were not tried | 20261208-1735-userscript-page-hearts | done |
 
 ## Later
 
