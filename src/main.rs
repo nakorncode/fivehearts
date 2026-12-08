@@ -383,20 +383,24 @@ impl Model {
     }
 
     /// Moves the shown track at `row` one place up (-1) or down (1) in the saved order.
-    /// Returns its new row.
-    fn move_row(&mut self, row: usize, step: i32) -> Option<usize> {
+    /// Returns the track, to be selected again once the table is redrawn.
+    fn move_row(&mut self, row: usize, step: i32) -> Option<String> {
         if self.view != View::Library || self.sort.column.is_some() {
             return None;
         }
         let other = row.checked_add_signed(step as isize)?;
         let track = self.shown.get(row)?.video_id.clone();
         let neighbour = self.shown.get(other)?.video_id.clone();
-        self.change(|library| {
-            library.move_next_to(&track, &neighbour, step > 0);
-            String::new()
-        });
-        self.shown = self.listed();
-        self.shown.iter().position(|t| t.video_id == track)
+        let saved = |id: &str| self.library.tracks.iter().position(|t| t.video_id == id);
+        // A rating may have added a row out of its place. Then only the redraw happens, since a
+        // move would not be the step the user sees.
+        if (saved(&track) < saved(&neighbour)) == (step > 0) {
+            self.change(|library| {
+                library.move_next_to(&track, &neighbour, step > 0);
+                String::new()
+            });
+        }
+        Some(track)
     }
 
     /// True when another category would list other songs.
@@ -611,9 +615,11 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
             return;
         };
         let moved = lock(&m).move_row(row, step);
-        if let Some(moved) = moved {
+        if let Some(track) = moved {
             refresh(&ui, &m);
-            ui.set_selected(moved as i32);
+            // The redraw drops a song that no longer passes the level filter.
+            let row = lock(&m).shown.iter().position(|t| t.video_id == track);
+            ui.set_selected(row.map_or(-1, |r| r as i32));
         }
     });
     let (weak, m) = (ui.as_weak(), Arc::clone(model));
@@ -787,6 +793,34 @@ fn format_time(seconds: f64) -> String {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_row_added_out_of_place_is_not_moved() {
+        let dir = std::env::temp_dir().join(format!("fivehearts-main-move-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let track = |id: &str| Track {
+            video_id: id.into(),
+            title: id.into(),
+            artists: String::new(),
+            album: None,
+            duration_s: None,
+            views: None,
+        };
+        let order =
+            |m: &Model| -> String { m.library.tracks.iter().map(|t| &*t.video_id).collect() };
+        let mut model = Model::open(dir.clone());
+        model.view = View::Library;
+        model.library.add(&[track("a"), track("b"), track("c")]);
+        // "a" stands at the end of the table but first in the saved order.
+        model.shown = vec![track("b"), track("c"), track("a")];
+        assert_eq!(model.move_row(1, 1).as_deref(), Some("c"));
+        assert_eq!(order(&model), "abc");
+        model.shown = model.listed();
+        model.move_row(1, 1);
+        assert_eq!(order(&model), "acb");
+        drop(model);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
 
     #[test]
     fn a_second_instance_reads_the_library_but_cannot_change_it() {
