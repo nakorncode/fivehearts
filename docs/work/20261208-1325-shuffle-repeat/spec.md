@@ -1,6 +1,6 @@
 ---
 id: 20261208-1325-shuffle-repeat
-status: active
+status: done
 created: 2026-12-08T13:25:00+07:00
 kind: feature
 ---
