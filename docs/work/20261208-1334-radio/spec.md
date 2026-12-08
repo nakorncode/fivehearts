@@ -25,8 +25,8 @@ Withdrawn: none.
 
 ## Acceptance
 
-- [ ] `cargo test`, clippy and format checks pass, with queue tests for asking, extending, duplicates, a late answer and a failure
-- [ ] The smoke run plays past the end of a one-song queue
+- [x] `cargo test`, clippy and format checks pass, with queue tests for asking, extending, duplicates, a late answer and a failure
+- [x] The smoke run plays past the end of a one-song queue
 
 ## Out of scope
 
