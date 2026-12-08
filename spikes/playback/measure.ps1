@@ -1,4 +1,4 @@
-# Compares private memory of mpv and of a clean Edge app window while each plays the same radio.
+# Measures private memory of mpv (one track) or of a clean Edge app window (the radio of that track).
 param(
     [string]$SeedId = 'm9SMT5ipbxk',
     [int]$WarmupSeconds = 60,
@@ -13,12 +13,16 @@ $env:PATH = "$tools;$env:PATH"
 $url = "https://music.youtube.com/watch?v=$SeedId&list=RDAMVM$SeedId"
 
 function Get-TreeIds([int]$RootId) {
-    $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId
-    $ids = @($RootId)
-    for ($i = 0; $i -lt $ids.Count; $i++) {
-        $ids += @($all | Where-Object ParentProcessId -EQ $ids[$i] | ForEach-Object { [int]$_.ProcessId })
+    $all = Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate
+    $tree = @($all | Where-Object ProcessId -EQ $RootId)
+    for ($i = 0; $i -lt $tree.Count; $i++) {
+        $parent = $tree[$i]
+        # A child older than its parent is an orphan whose parent id was reused.
+        $tree += @($all | Where-Object {
+                $_.ParentProcessId -eq $parent.ProcessId -and $_.CreationDate -ge $parent.CreationDate
+            })
     }
-    $ids
+    @($tree | ForEach-Object { [int]$_.ProcessId })
 }
 
 function Get-TreeMemory([int]$RootId) {

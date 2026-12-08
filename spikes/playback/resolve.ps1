@@ -1,3 +1,4 @@
+#Requires -Version 7
 # Resolves the audio stream of each radio track, signed out, and reports success and time.
 param(
     [string]$SeedId = 'm9SMT5ipbxk',
