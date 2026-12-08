@@ -5,6 +5,7 @@
 param(
     [string]$Search,
     [switch]$PlayFirst,
+    [switch]$Library,
     [int]$Seconds = 40,
     [string]$Out = 'target/screenshot.png'
 )
@@ -81,6 +82,7 @@ if ($Search) { $arguments += '--search', "`"$Search`"" }
 if ($PlayFirst) { $arguments += '--play-first' }
 
 $env:FIVEHEARTS_DATA = Join-Path $repo 'target/measure-data'
+if ($Library) { $arguments += '--library' }
 $proc = Start-Process -FilePath $exe -ArgumentList $arguments -PassThru
 $ids = @($proc.Id)
 try {

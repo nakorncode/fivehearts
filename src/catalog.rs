@@ -1,6 +1,9 @@
 use std::path::Path;
 
 use anyhow::{Context, Result};
+
+/// Most tracks taken from one playlist.
+const PLAYLIST_LIMIT: usize = 5000;
 use rustypipe::client::RustyPipe;
 use rustypipe::model::TrackItem;
 
@@ -29,6 +32,31 @@ impl Catalog {
         let result = self.rp.query().music_search_tracks(query).await?;
         Ok(result.items.items.into_iter().map(to_track).collect())
     }
+
+    /// Name and tracks of a public or unlisted playlist, given its link or id.
+    pub async fn playlist(&self, link: &str) -> Result<(String, Vec<Track>)> {
+        let id = playlist_id(link).context("this is not a playlist link")?;
+        let query = self.rp.query();
+        let mut playlist = query.music_playlist(&id).await?;
+        playlist.tracks.extend_limit(&query, PLAYLIST_LIMIT).await?;
+        let tracks = playlist.tracks.items.into_iter().map(to_track).collect();
+        Ok((playlist.name, tracks))
+    }
+}
+
+/// The playlist id in a link such as `.../playlist?list=ID`, or a bare id.
+pub fn playlist_id(link: &str) -> Option<String> {
+    let link = link.trim();
+    let id = match link.split_once("list=") {
+        Some((_, rest)) => rest.split(['&', '#']).next().unwrap_or_default(),
+        None => link,
+    };
+    let id = id.strip_prefix("VL").unwrap_or(id);
+    let known = ["PL", "OLAK5uy_", "RD"].iter().any(|p| id.starts_with(p));
+    let plain = id
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-');
+    (known && plain && id.len() >= 13).then(|| id.to_string())
 }
 
 fn to_track(item: TrackItem) -> Track {
@@ -44,5 +72,29 @@ fn to_track(item: TrackItem) -> Track {
         album: item.album.map(|a| a.name),
         duration_s: item.duration,
         views: item.view_count,
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::playlist_id;
+
+    #[test]
+    fn reads_playlist_links_and_ids() {
+        let id = "PL4fGSI1pDJn6puJdseH2Rt9sMvt9E2M4i";
+        for link in [
+            id.to_string(),
+            format!("https://music.youtube.com/playlist?list={id}&si=abc"),
+            format!("https://www.youtube.com/watch?v=m9SMT5ipbxk&list={id}"),
+            format!("VL{id}"),
+        ] {
+            assert_eq!(playlist_id(&link).as_deref(), Some(id), "{link}");
+        }
+        assert_eq!(
+            playlist_id("https://music.youtube.com/watch?v=m9SMT5ipbxk"),
+            None
+        );
+        assert_eq!(playlist_id("hello world"), None);
+        assert_eq!(playlist_id("PL"), None);
     }
 }

@@ -1,0 +1,178 @@
+//! The library file: saved tracks, heart categories and ratings.
+
+use std::collections::BTreeMap;
+use std::io::{ErrorKind, Write};
+use std::path::Path;
+
+use anyhow::{Context, Result, ensure};
+use serde::{Deserialize, Serialize};
+
+use crate::model::Track;
+
+/// Version of the file format.
+const VERSION: u32 = 1;
+
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+pub struct Library {
+    version: u32,
+    /// Saved tracks. Their order is the user's custom order.
+    #[serde(default)]
+    pub tracks: Vec<Track>,
+    /// Heart categories beyond the built-in `overall`.
+    #[serde(default)]
+    pub categories: Vec<String>,
+    /// Video id to category to hearts (1 to 5). Kept when a track is removed.
+    #[serde(default)]
+    pub ratings: BTreeMap<String, BTreeMap<String, u8>>,
+}
+
+impl Default for Library {
+    fn default() -> Self {
+        Self {
+            version: VERSION,
+            tracks: Vec::new(),
+            categories: Vec::new(),
+            ratings: BTreeMap::new(),
+        }
+    }
+}
+
+impl Library {
+    /// Reads `path`; a missing file is an empty library.
+    pub fn load(path: &Path) -> Result<Self> {
+        let bytes = match std::fs::read(path) {
+            Ok(bytes) => bytes,
+            Err(error) if error.kind() == ErrorKind::NotFound => return Ok(Self::default()),
+            Err(error) => {
+                return Err(error).with_context(|| format!("cannot read {}", path.display()));
+            }
+        };
+        Self::from_json(&bytes).with_context(|| format!("cannot read {}", path.display()))
+    }
+
+    pub fn from_json(bytes: &[u8]) -> Result<Self> {
+        let library: Self = serde_json::from_slice(bytes).context("not a library file")?;
+        ensure!(
+            library.version <= VERSION,
+            "the file was written by a newer version of the app"
+        );
+        Ok(library)
+    }
+
+    /// Writes `path` so that a crash leaves either the old or the new content.
+    /// The previous file is kept beside it with the extension `bak`.
+    pub fn save(&self, path: &Path) -> Result<()> {
+        if let Some(dir) = path.parent() {
+            std::fs::create_dir_all(dir)?;
+        }
+        let temporary = path.with_extension("tmp");
+        let mut file = std::fs::File::create(&temporary)?;
+        file.write_all(&serde_json::to_vec_pretty(self)?)?;
+        file.sync_all()?;
+        drop(file);
+        if path.exists() {
+            std::fs::copy(path, path.with_extension("bak"))?;
+        }
+        // Replaces the target in one step, also on Windows.
+        std::fs::rename(&temporary, path)
+            .with_context(|| format!("cannot replace {}", path.display()))
+    }
+
+    pub fn contains(&self, video_id: &str) -> bool {
+        self.tracks.iter().any(|t| t.video_id == video_id)
+    }
+
+    /// Appends the tracks that are not saved yet and returns how many were new.
+    pub fn add(&mut self, tracks: &[Track]) -> usize {
+        let before = self.tracks.len();
+        let mut known: std::collections::HashSet<String> =
+            self.tracks.iter().map(|t| t.video_id.clone()).collect();
+        for track in tracks {
+            if known.insert(track.video_id.clone()) {
+                self.tracks.push(track.clone());
+            }
+        }
+        self.tracks.len() - before
+    }
+
+    pub fn remove(&mut self, video_id: &str) -> bool {
+        let before = self.tracks.len();
+        self.tracks.retain(|t| t.video_id != video_id);
+        self.tracks.len() != before
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn track(id: &str) -> Track {
+        Track {
+            video_id: id.into(),
+            title: "ชื่อเพลง アイドル".into(),
+            artists: "a".into(),
+            album: None,
+            duration_s: Some(1),
+            views: Some(2),
+        }
+    }
+
+    fn folder(name: &str) -> std::path::PathBuf {
+        let dir =
+            std::env::temp_dir().join(format!("fivehearts-store-{name}-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        dir
+    }
+
+    #[test]
+    fn a_missing_file_is_an_empty_library() {
+        let dir = folder("missing");
+        assert_eq!(
+            Library::load(&dir.join("library.json")).unwrap(),
+            Library::default()
+        );
+    }
+
+    #[test]
+    fn saving_and_loading_keeps_everything_and_backs_up_the_old_file() {
+        let dir = folder("round");
+        let path = dir.join("library.json");
+        let mut library = Library::default();
+        library.add(&[track("a")]);
+        library.save(&path).unwrap();
+        let first = library.clone();
+        library.add(&[track("b")]);
+        library.save(&path).unwrap();
+        assert_eq!(Library::load(&path).unwrap(), library);
+        assert_eq!(Library::load(&path.with_extension("bak")).unwrap(), first);
+        std::fs::remove_dir_all(dir).unwrap();
+    }
+
+    #[test]
+    fn a_broken_or_newer_file_is_an_error() {
+        assert!(Library::from_json(b"{ not json").is_err());
+        assert!(Library::from_json(br#"{"version":99}"#).is_err());
+    }
+
+    #[test]
+    fn adding_skips_tracks_already_saved() {
+        let mut library = Library::default();
+        assert_eq!(library.add(&[track("a"), track("a"), track("b")]), 2);
+        assert_eq!(library.add(&[track("b"), track("c")]), 1);
+        assert_eq!(library.tracks.len(), 3);
+    }
+
+    #[test]
+    fn removing_a_track_keeps_its_ratings() {
+        let mut library = Library::default();
+        library.add(&[track("a")]);
+        library
+            .ratings
+            .entry("a".into())
+            .or_default()
+            .insert("overall".into(), 5);
+        assert!(library.remove("a"));
+        assert!(!library.remove("a"));
+        assert_eq!(library.ratings["a"]["overall"], 5);
+    }
+}

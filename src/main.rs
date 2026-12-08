@@ -11,6 +11,7 @@ use anyhow::{Context, Result, bail, ensure};
 use fivehearts::catalog::Catalog;
 use fivehearts::model::Track;
 use fivehearts::playback::{self, Command, Handle, State};
+use fivehearts::store::Library;
 use fivehearts::tools::find_tools;
 use slint::{ModelRc, VecModel};
 
@@ -25,6 +26,8 @@ struct Options {
     play_first: bool,
     /// Volume from 0 to 100.
     volume: f64,
+    /// Opens on the library instead of the search results.
+    library: bool,
 }
 
 fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Options> {
@@ -32,6 +35,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Options> {
         search: None,
         play_first: false,
         volume: 100.0,
+        library: false,
     };
     while let Some(arg) = args.next() {
         match arg.as_str() {
@@ -39,6 +43,7 @@ fn parse_args(mut args: impl Iterator<Item = String>) -> Result<Options> {
                 options.search = Some(args.next().context("--search needs a query")?);
             }
             "--play-first" => options.play_first = true,
+            "--library" => options.library = true,
             "--volume" => {
                 let value: f64 = args
                     .next()
@@ -69,16 +74,22 @@ fn main() -> Result<()> {
     let engine = start_engine(&ui, &runtime);
     send(&engine, Command::Volume(options.volume));
 
+    let model: Shared = Arc::new(Mutex::new(Model::open(data_dir()?)));
     let search = Search {
         catalog: open_catalog().map_err(|error| first_line(&error)),
         runtime: runtime.handle().clone(),
         latest: Arc::default(),
-        results: Arc::default(),
+        model: Arc::clone(&model),
         engine: engine.clone(),
     };
     if let Err(error) = &search.catalog {
         ui.set_search_status(error.as_str().into());
     }
+    if options.library {
+        lock(&model).view = View::Library;
+    }
+    refresh(&ui, &model);
+    wire_library(&ui, &model, &search);
 
     let weak = ui.as_weak();
     let on_search = search.clone();
@@ -87,10 +98,10 @@ fn main() -> Result<()> {
             on_search.start(&ui, query.as_str(), false);
         }
     });
-    let results = Arc::clone(&search.results);
+    let m = Arc::clone(&model);
     let e = engine.clone();
     ui.on_play_row(move |row| {
-        let tracks = results.lock().expect("results lock").clone();
+        let tracks = lock(&m).visible().to_vec();
         send(
             &e,
             Command::Play {
@@ -170,12 +181,37 @@ struct Search {
     runtime: tokio::runtime::Handle,
     /// Number of the newest search. Answers to older searches are dropped.
     latest: Arc<AtomicU64>,
-    /// Tracks in the list, so that a double click can queue them.
-    results: Arc<Mutex<Vec<Track>>>,
+    model: Shared,
     engine: Option<Handle>,
 }
 
 impl Search {
+    /// Adds every track of a playlist to the library.
+    fn import(&self, ui: &App, link: &str) {
+        let catalog = match &self.catalog {
+            Ok(catalog) => catalog.clone(),
+            Err(error) => return ui.set_notice(error.as_str().into()),
+        };
+        let link = link.to_string();
+        ui.set_notice("Importing...".into());
+        let weak = ui.as_weak();
+        let model = Arc::clone(&self.model);
+        self.runtime.spawn(async move {
+            let found = catalog
+                .playlist(&link)
+                .await
+                .map_err(|error| first_line(&error));
+            let _ = weak.upgrade_in_event_loop(move |ui| match found {
+                Ok((name, tracks)) => {
+                    lock(&model)
+                        .change(|library| format!("{name}: {}", added_text(library.add(&tracks))));
+                    refresh(&ui, &model);
+                }
+                Err(error) => ui.set_notice(error.into()),
+            });
+        });
+    }
+
     /// Starts a search and fills the list with its answer when it is still the newest one.
     /// Must be called on the main thread.
     fn start(&self, ui: &App, query: &str, play_first: bool) {
@@ -192,10 +228,12 @@ impl Search {
         };
         let id = self.latest.fetch_add(1, Ordering::SeqCst) + 1;
         ui.set_search_status("Searching...".into());
+        lock(&self.model).view = View::Results;
+        refresh(ui, &self.model);
 
         let weak = ui.as_weak();
         let latest = Arc::clone(&self.latest);
-        let results = Arc::clone(&self.results);
+        let model = Arc::clone(&self.model);
         let engine = self.engine.clone();
         self.runtime.spawn(async move {
             let found = catalog
@@ -208,8 +246,6 @@ impl Search {
                 }
                 match found {
                     Ok(tracks) => {
-                        let rows: Vec<Row> = tracks.iter().map(to_row).collect();
-                        ui.set_rows(ModelRc::new(VecModel::from(rows)));
                         ui.set_search_status(if tracks.is_empty() {
                             "No results".into()
                         } else {
@@ -224,13 +260,160 @@ impl Search {
                                 },
                             );
                         }
-                        *results.lock().expect("results lock") = tracks;
+                        lock(&model).results = tracks;
+                        refresh(&ui, &model);
                     }
                     Err(error) => ui.set_search_status(error.into()),
                 }
             });
         });
     }
+}
+
+#[derive(Clone, Copy, Default, PartialEq)]
+enum View {
+    #[default]
+    Results,
+    Library,
+}
+
+/// What the window shows and what is saved.
+#[derive(Default)]
+struct Model {
+    view: View,
+    results: Vec<Track>,
+    library: Library,
+    path: PathBuf,
+    /// Why the library is not being saved, or the outcome of the last action.
+    notice: String,
+    /// False when the file could not be read; it must not be overwritten.
+    writable: bool,
+}
+
+type Shared = Arc<Mutex<Model>>;
+
+impl Model {
+    fn open(dir: PathBuf) -> Self {
+        let path = dir.join("library.json");
+        match Library::load(&path) {
+            Ok(library) => Self {
+                library,
+                path,
+                writable: true,
+                ..Self::default()
+            },
+            Err(error) => Self {
+                path,
+                notice: format!("Library not loaded, changes are not saved: {error:#}"),
+                ..Self::default()
+            },
+        }
+    }
+
+    /// The tracks in the table.
+    fn visible(&self) -> &[Track] {
+        match self.view {
+            View::Results => &self.results,
+            View::Library => &self.library.tracks,
+        }
+    }
+
+    /// Changes the library and writes it. Refused while the file is unreadable.
+    fn change(&mut self, edit: impl FnOnce(&mut Library) -> String) {
+        if !self.writable {
+            return;
+        }
+        let outcome = edit(&mut self.library);
+        self.notice = match self.library.save(&self.path) {
+            Ok(()) => outcome,
+            Err(error) => format!("Not saved: {error:#}"),
+        };
+    }
+}
+
+fn lock(model: &Shared) -> std::sync::MutexGuard<'_, Model> {
+    model.lock().expect("model lock")
+}
+
+/// Redraws the table from the model.
+fn refresh(ui: &App, model: &Shared) {
+    let model = lock(model);
+    let rows: Vec<Row> = model.visible().iter().map(to_row).collect();
+    ui.set_view(match model.view {
+        View::Results => 0,
+        View::Library => 1,
+    });
+    ui.set_rows(ModelRc::new(VecModel::from(rows)));
+    ui.set_selected(-1);
+    ui.set_notice(model.notice.as_str().into());
+}
+
+fn show_notice(ui: &App, model: &Shared) {
+    ui.set_notice(lock(model).notice.as_str().into());
+}
+
+fn added_text(added: usize) -> String {
+    format!("Added {added} to the library")
+}
+
+/// Connects the buttons of the library.
+fn wire_library(ui: &App, model: &Shared, search: &Search) {
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_show_view(move |view| {
+        let Some(ui) = weak.upgrade() else { return };
+        {
+            let mut model = lock(&m);
+            model.view = if view == 1 {
+                View::Library
+            } else {
+                View::Results
+            };
+        }
+        refresh(&ui, &m);
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_add_selected(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let row = usize::try_from(ui.get_selected()).ok();
+        {
+            let mut model = lock(&m);
+            if let Some(track) = row.and_then(|r| model.visible().get(r).cloned()) {
+                model.change(|library| added_text(library.add(&[track])));
+            }
+        }
+        show_notice(&ui, &m);
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_add_all(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        {
+            let mut model = lock(&m);
+            let tracks = model.visible().to_vec();
+            model.change(|library| added_text(library.add(&tracks)));
+        }
+        show_notice(&ui, &m);
+    });
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_remove_selected(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let row = usize::try_from(ui.get_selected()).ok();
+        {
+            let mut model = lock(&m);
+            if let Some(track) = row.and_then(|r| model.visible().get(r).cloned()) {
+                model.change(|library| {
+                    library.remove(&track.video_id);
+                    format!("Removed {}", track.title)
+                });
+            }
+        }
+        refresh(&ui, &m);
+    });
+    let (weak, search) = (ui.as_weak(), search.clone());
+    ui.on_import_playlist(move |link| {
+        if let Some(ui) = weak.upgrade() {
+            search.import(&ui, link.as_str());
+        }
+    });
 }
 
 fn to_row(track: &Track) -> Row {
@@ -310,6 +493,7 @@ mod tests {
                 search: Some("yoasobi".into()),
                 play_first: true,
                 volume: 0.0,
+                library: false,
             }
         );
     }
