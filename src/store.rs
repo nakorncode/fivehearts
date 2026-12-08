@@ -65,17 +65,21 @@ impl Library {
         if let Some(dir) = path.parent() {
             std::fs::create_dir_all(dir)?;
         }
-        let temporary = path.with_extension("tmp");
-        let mut file = std::fs::File::create(&temporary)?;
-        file.write_all(&serde_json::to_vec_pretty(self)?)?;
-        file.sync_all()?;
-        drop(file);
-        if path.exists() {
-            std::fs::copy(path, path.with_extension("bak"))?;
+        let bytes = serde_json::to_vec_pretty(self)?;
+        match std::fs::read(path) {
+            Ok(previous) => {
+                // A file damaged or upgraded since it was loaded must not be overwritten, nor
+                // take the place of a good backup.
+                Self::from_json(&previous)
+                    .with_context(|| format!("{} was left untouched", path.display()))?;
+                replace(&path.with_extension("bak"), &previous)?;
+            }
+            Err(error) if error.kind() == ErrorKind::NotFound => {}
+            Err(error) => {
+                return Err(error).with_context(|| format!("cannot read {}", path.display()));
+            }
         }
-        // Replaces the target in one step, also on Windows.
-        std::fs::rename(&temporary, path)
-            .with_context(|| format!("cannot replace {}", path.display()))
+        replace(path, &bytes)
     }
 
     pub fn contains(&self, video_id: &str) -> bool {
@@ -100,6 +104,18 @@ impl Library {
         self.tracks.retain(|t| t.video_id != video_id);
         self.tracks.len() != before
     }
+}
+
+/// Writes `bytes` beside `path` and then renames over it, so `path` is never half written.
+fn replace(path: &Path, bytes: &[u8]) -> Result<()> {
+    let mut temporary = path.as_os_str().to_owned();
+    temporary.push(".tmp");
+    let mut file = std::fs::File::create(&temporary)?;
+    file.write_all(bytes)?;
+    file.sync_all()?;
+    drop(file);
+    // Replaces the target in one step, also on Windows.
+    std::fs::rename(&temporary, path).with_context(|| format!("cannot replace {}", path.display()))
 }
 
 #[cfg(test)]
@@ -152,6 +168,22 @@ mod tests {
     fn a_broken_or_newer_file_is_an_error() {
         assert!(Library::from_json(b"{ not json").is_err());
         assert!(Library::from_json(br#"{"version":99}"#).is_err());
+    }
+
+    #[test]
+    fn saving_leaves_an_unreadable_file_and_the_backup_alone() {
+        let dir = folder("damaged");
+        let path = dir.join("library.json");
+        let mut library = Library::default();
+        library.save(&path).unwrap();
+        library.add(&[track("a")]);
+        library.save(&path).unwrap();
+        let backup = std::fs::read(path.with_extension("bak")).unwrap();
+        std::fs::write(&path, b"{ half").unwrap();
+        assert!(library.save(&path).is_err());
+        assert_eq!(std::fs::read(&path).unwrap(), b"{ half");
+        assert_eq!(std::fs::read(path.with_extension("bak")).unwrap(), backup);
+        std::fs::remove_dir_all(dir).unwrap();
     }
 
     #[test]
