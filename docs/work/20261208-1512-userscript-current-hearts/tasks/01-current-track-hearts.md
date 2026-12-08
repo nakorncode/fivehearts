@@ -14,10 +14,10 @@ owns: [userscript, AGENTS.md]
 
 ## Acceptance
 
-- [ ] `node --test userscript/test` passes
+- [ ] `node --test userscript/test/fivehearts.test.js` passes
 - [ ] `node --check userscript/fivehearts.user.js` passes
 - [ ] The file starts with a Tampermonkey-style header: `@match https://music.youtube.com/*`, `@run-at document-idle`, `@grant none`
-- [ ] `AGENTS.md` `## Checks` lists `node --test userscript/test` after the cargo commands
+- [ ] `AGENTS.md` `## Checks` lists `node --test userscript/test/fivehearts.test.js` after the cargo commands
 
 ## Notes
 
@@ -28,4 +28,12 @@ owns: [userscript, AGENTS.md]
 - The song id comes from `new URL(location.href).searchParams.get("v")`, falling back to the `href` of the `a[href*="watch?v="]` link inside `ytmusic-player-bar`.
 - Insert the control into `ytmusic-player-bar` with a `MutationObserver` on `document.body` (subtree). Re-insert it when it is missing, and refresh it when the song changes.
 - Use no external libraries and no `eval`.
-- Run `node --test userscript/test` once at the end, redirecting its output to `target/r18-test.log`, and read the totals from that file.
+- Run `node --test userscript/test/fivehearts.test.js` once at the end, redirecting its output to `target/r18-test.log`, and read the totals from that file.
+- Implementer notes: `load` treats a stored value without a numeric `version` as not ok (refused), the same as an unreadable one. The `ytmusic-player-bar` element name and the title link are not yet checked on the live page; the browser check is still pending.
+- Live check, 2026-12-08, a watch page in the browser tab with the script injected by hand (no userscript manager):
+  the bar has no `watch?v=` link, so the song id comes from `#movie_player.getVideoData().video_id`;
+  a stored rating of 4 showed as four hearts after a reload; clicks set 2 and cleared 2 with the stored
+  value updated each time; the URL stayed on the watch page after a click.
+- Found and fixed during that check: a click on the control reached the player bar, which navigated to the
+  home page. The control now stops click propagation.
+- Not checked: a page with no song playing, and a real userscript manager.

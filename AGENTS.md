@@ -38,4 +38,5 @@ English.
 ## Checks
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass.
+- `node --test userscript/test/fivehearts.test.js` must pass.
 - `cargo run --release --example smoke` and `pwsh scripts/measure.ps1` need the network and the helper programs in `.tools`.

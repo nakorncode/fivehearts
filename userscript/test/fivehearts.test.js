@@ -1,0 +1,119 @@
+"use strict";
+
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const {
+  load,
+  save,
+  setHearts,
+  getHearts,
+  nextHearts,
+  currentSongId,
+} = require("../fivehearts.user.js");
+
+const KEY = "fivehearts.library.v1";
+const EMPTY = { version: 1, categories: [], ratings: {} };
+
+function fakeStorage(initial) {
+  const data = new Map();
+  if (initial !== undefined) {
+    data.set(KEY, initial);
+  }
+  const calls = [];
+  return {
+    data,
+    calls,
+    getItem(key) {
+      calls.push(["getItem", key]);
+      return data.has(key) ? data.get(key) : null;
+    },
+    setItem(key, value) {
+      calls.push(["setItem", key, value]);
+      data.set(key, value);
+    },
+  };
+}
+
+test("setHearts and getHearts round trip", () => {
+  const library = setHearts(EMPTY, "abc", "overall", 4);
+  assert.equal(getHearts(library, "abc", "overall"), 4);
+  assert.equal(getHearts(library, "other", "overall"), 0);
+});
+
+test("setHearts does not mutate the argument", () => {
+  const before = JSON.stringify(EMPTY);
+  const library = setHearts(EMPTY, "abc", "overall", 2);
+  assert.equal(JSON.stringify(EMPTY), before);
+  assert.notEqual(library, EMPTY);
+  assert.notEqual(library.ratings, EMPTY.ratings);
+});
+
+test("clicking the current level clears it", () => {
+  assert.equal(nextHearts(3, 3), 0);
+  const rated = setHearts(EMPTY, "abc", "overall", nextHearts(0, 3));
+  const cleared = setHearts(rated, "abc", "overall", nextHearts(3, 3));
+  assert.equal(getHearts(cleared, "abc", "overall"), 0);
+  assert.deepEqual(cleared.ratings, {});
+});
+
+test("nextHearts sets a different level and caps at 5", () => {
+  assert.equal(nextHearts(2, 4), 4);
+  assert.equal(nextHearts(0, 9), 5);
+});
+
+test("setHearts clamps 7 to 5", () => {
+  const library = setHearts(EMPTY, "abc", "overall", 7);
+  assert.equal(getHearts(library, "abc", "overall"), 5);
+});
+
+test("a song with all categories cleared is removed from ratings", () => {
+  const rated = setHearts(EMPTY, "abc", "overall", 2);
+  const cleared = setHearts(rated, "abc", "overall", 0);
+  assert.equal(Object.prototype.hasOwnProperty.call(cleared.ratings, "abc"), false);
+});
+
+test("load refuses a corrupt stored value and save does not write", () => {
+  const storage = fakeStorage("{not json");
+  const { library, ok } = load(storage);
+  assert.equal(ok, false);
+  assert.deepEqual(library, EMPTY);
+  const writesBefore = storage.calls.filter((call) => call[0] === "setItem").length;
+  const result = save(storage, setHearts(library, "abc", "overall", 3), ok);
+  assert.equal(result, false);
+  assert.equal(storage.calls.filter((call) => call[0] === "setItem").length, writesBefore);
+  assert.equal(storage.data.get(KEY), "{not json");
+});
+
+test("load of a missing key gives ok true and an empty library", () => {
+  const storage = fakeStorage();
+  const { library, ok } = load(storage);
+  assert.equal(ok, true);
+  assert.deepEqual(library, EMPTY);
+});
+
+test("load of version 2 gives ok false", () => {
+  const storage = fakeStorage(JSON.stringify({ version: 2, categories: [], ratings: {} }));
+  const { ok } = load(storage);
+  assert.equal(ok, false);
+});
+
+test("currentSongId prefers the player's id, then the watch URL, else null", () => {
+  assert.equal(currentSongId("player1", "https://music.youtube.com/"), "player1");
+  assert.equal(
+    currentSongId("", "https://music.youtube.com/watch?v=abc123&list=RD"),
+    "abc123",
+  );
+  assert.equal(currentSongId(null, "https://music.youtube.com/browse"), null);
+  assert.equal(currentSongId(undefined, "https://music.youtube.com/"), null);
+});
+
+test("save writes JSON under the key and load reads it back equal", () => {
+  const storage = fakeStorage();
+  const { library, ok } = load(storage);
+  const updated = setHearts(library, "abc", "overall", 5);
+  assert.equal(save(storage, updated, ok), true);
+  assert.equal(storage.data.get(KEY), JSON.stringify(updated));
+  const reloaded = load(storage);
+  assert.equal(reloaded.ok, true);
+  assert.deepEqual(reloaded.library, updated);
+});
