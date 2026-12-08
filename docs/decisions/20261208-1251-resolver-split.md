@@ -14,7 +14,7 @@ Stream addresses come from yt-dlp. Search, radio and track metadata come from ru
 
 ## Why
 
-In the probe, rustypipe's default client gave addresses that did not allow a full download; its TV client was not tried on its own. For search and radio it runs inside the app, while yt-dlp starts a process of a few hundred MB for each call. Using yt-dlp for everything was the simpler option and remains the fallback.
+In the probe, rustypipe's default client gave addresses that did not allow a full download; its TV client was not tried on its own. For search and radio it runs inside the app, while yt-dlp starts a separate process for each call, which peaked at about 343 MB when resolving a stream; its memory for search and radio was not measured. Using yt-dlp for everything was the simpler option and remains the fallback.
 
 ## Consequences
 

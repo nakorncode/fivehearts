@@ -27,6 +27,8 @@ For search and radio, rustypipe works and is light. For streams it did not: with
 | A yt-dlp address (TV client) serves every range and the whole file | verified | `spikes/resolver/ranges.mjs`, one track, output not saved; mpv playback in `spikes/gapless/` |
 | rustypipe cannot serve whole streams with any client without a helper | unverified | the probe used `player()`, which without the helper tries iOS and then TV and stops at the first that answers; call `player_from_clients` with TV only |
 | rustypipe with the `rustypipe-botguard` helper can serve whole streams | unverified | install the helper and rerun the probe |
+| yt-dlp resolved 20 of 20 radio tracks, median 4.2 s, and peaked at about 343 MB while resolving one track; it requested no stream bytes in the 20-track run | verified | [earlier record](20261208-1131-signed-out-playback.md) |
+| yt-dlp streams work for the same 20 tracks as the rustypipe run | unverified | resolve those ids with yt-dlp and download each |
 | The last rustypipe release is 0.11.4, updated 2025-04-23 | verified | crates.io API |
 | rustypipe is licensed GPL-3.0 | verified | its `Cargo.toml` |
 
