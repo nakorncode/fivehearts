@@ -454,6 +454,15 @@ fn rate(ui: &App, model: &Shared, track: &Track, hearts: i32) {
                 rows.set_row_data(index, model.row(shown));
             }
         }
+        // A song that this rating saved joins the open library at its end, like in the file.
+        if model.view == View::Library
+            && model.library.contains(&track.video_id)
+            && !model.shown.iter().any(|t| t.video_id == track.video_id)
+            && let Some(rows) = rows.as_any().downcast_ref::<VecModel<Row>>()
+        {
+            rows.push(model.row(track));
+            model.shown.push(track.clone());
+        }
     }
     show_playing_hearts(ui, model);
     show_notice(ui, model);
