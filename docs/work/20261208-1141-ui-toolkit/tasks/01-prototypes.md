@@ -1,6 +1,6 @@
 ---
 id: 01
-status: claimed
+status: done
 blocked_by: []
 owns: [spikes/ui-toolkit]
 ---
@@ -13,8 +13,8 @@ owns: [spikes/ui-toolkit]
 
 ## Acceptance
 
-- [ ] `cargo build --release` succeeds in all three folders
-- [ ] `pwsh spikes/ui-toolkit/measure.ps1` prints name, private memory MB and exe size MB for each, and writes `spikes/ui-toolkit/shots/<name>.png` showing the table
+- [x] `cargo build --release` succeeds in all three folders
+- [x] `pwsh spikes/ui-toolkit/measure.ps1` prints name, private memory MB and exe size MB for each, and writes `spikes/ui-toolkit/shots/<name>.png` showing the table
 
 ## Notes
 
@@ -26,3 +26,4 @@ owns: [spikes/ui-toolkit]
 - `measure.ps1` (PowerShell 7): for each prototype, start `target/release/ui-<name>.exe`, wait 12 s, read `WorkingSetPrivate` from `Win32_PerfRawData_PerfProc_Process` for that process id, capture only that window with the Win32 `PrintWindow` function (flag 2) via `Add-Type` and `System.Drawing`, save the PNG, then stop that process id only. Print exe size.
 - `target/` is already ignored by git. Commit `Cargo.lock` and the screenshots.
 - No tests and no repository check command exist; the check is the two acceptance items.
+- Run: `cargo build --release` passed in egui, slint (1.19.1) and iced (0.14.0); `pwsh measure.ps1` exited 0. Private MB / exe MB: egui 110.5 / 13.97, slint 48.9 / 13.6, iced 127.7 / 10.3. Thai and Japanese render in all three; Lead then fixed the row number in the title and made measure.ps1 DPI aware (the cut-off columns were a capture artifact), rebuilt and remeasured: egui 110.5, slint 48.6, iced 127.8 MB; all five columns show.
