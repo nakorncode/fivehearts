@@ -38,7 +38,7 @@ Highest id used: R23
 |---|---|---|---|
 | R18 | Userscript that runs on music.youtube.com and shows 1-5 hearts for the current track | 20261208-1512-userscript-current-hearts | done |
 | R19 | Show the hearts on each track in YouTube Music's own lists: playlist, queue and search results, saved locally | 20261208-1518-userscript-list-hearts | done |
-| R20 | Heart categories: `overall` plus named ones, one track rated in several | 20261208-1532-userscript-categories | in progress |
+| R20 | Heart categories: `overall` plus named ones, one track rated in several | 20261208-1532-userscript-categories | done |
 | R21 | Sort and filter a list on the page by hearts, title, artist or custom order | none | not started |
 | R22 | Play the sorted or filtered list through YouTube Music's own queue | none | not started |
 | R23 | Package as a Chrome and Edge extension once the userscript works | none | not started |

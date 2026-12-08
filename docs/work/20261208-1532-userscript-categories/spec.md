@@ -1,6 +1,6 @@
 ---
 id: 20261208-1532-userscript-categories
-status: open
+status: done
 created: 2026-12-08T15:32:00+07:00
 kind: feature
 ---
@@ -34,7 +34,7 @@ Withdrawn: a separate panel for categories, because it would need more page stru
 - [x] `node --check userscript/fivehearts.user.js` passes
 - [x] In the browser, on a watch page with the queue open: a new category made through the prompt appears in the chooser; 3 hearts set in it leave the `overall` value unchanged; switching back to `overall` shows its own value
 - [x] After a page reload, the category list and the chosen category are kept, and the rows on the playlist show the chosen category's hearts
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
 
