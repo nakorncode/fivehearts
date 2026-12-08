@@ -252,7 +252,102 @@
     return items.slice().sort(compare);
   }
 
-  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId, songIdFromHrefs, queueSongId, categoryNames, addCategory, matchesFilter, orderSongs }; }
+  // The stored shape, as JSON text for the export file.
+  function exportText(library) {
+    return JSON.stringify(
+      {
+        version: 1,
+        categories: Array.isArray(library.categories) ? library.categories : [],
+        ratings: isPlainObject(library.ratings) ? library.ratings : {},
+      },
+      null,
+      2,
+    );
+  }
+
+  // Returns { library, error }; error is a string when the text is not a fivehearts ratings file.
+  function parseImport(text) {
+    if (typeof text !== "string") {
+      return { library: null, error: "The file is not text." };
+    }
+    let parsed;
+    try {
+      parsed = JSON.parse(text);
+    } catch (error) {
+      return { library: null, error: "The file is not valid JSON." };
+    }
+    if (!isPlainObject(parsed)) {
+      return { library: null, error: "The file does not hold an object." };
+    }
+    if (typeof parsed.version !== "number" || parsed.version > 1) {
+      return { library: null, error: "The file has an unknown version." };
+    }
+    if (parsed.categories !== undefined && !isCategoryList(parsed.categories)) {
+      return { library: null, error: "The categories are not a list of names." };
+    }
+    if (parsed.ratings !== undefined && !isPlainObject(parsed.ratings)) {
+      return { library: null, error: "The ratings are not an object." };
+    }
+    return {
+      library: {
+        version: 1,
+        categories: parsed.categories !== undefined ? parsed.categories : [],
+        ratings: parsed.ratings !== undefined ? parsed.ratings : {},
+      },
+      error: null,
+    };
+  }
+
+  // Returns { library }; neither argument is changed. A rating already set in local is kept.
+  function mergeLibrary(local, imported) {
+    const categories = (Array.isArray(local.categories) ? local.categories : []).slice();
+    const known = new Set(categoryNames({ categories }).map((name) => name.toLowerCase()));
+    for (const name of Array.isArray(imported.categories) ? imported.categories : []) {
+      if (typeof name !== "string") {
+        continue;
+      }
+      const trimmed = name.trim();
+      if (trimmed === "" || [...trimmed].length > CATEGORY_NAME_LIMIT) {
+        continue;
+      }
+      const key = trimmed.toLowerCase();
+      if (known.has(key)) {
+        continue;
+      }
+      known.add(key);
+      categories.push(trimmed);
+    }
+
+    const ratings = {};
+    const localRatings = isPlainObject(local.ratings) ? local.ratings : {};
+    for (const songId of Object.keys(localRatings)) {
+      const song = localRatings[songId];
+      ratings[songId] = isPlainObject(song) ? Object.assign({}, song) : song;
+    }
+    const importedRatings = isPlainObject(imported.ratings) ? imported.ratings : {};
+    for (const songId of Object.keys(importedRatings)) {
+      const song = importedRatings[songId];
+      if (!isPlainObject(song)) {
+        continue;
+      }
+      for (const category of Object.keys(song)) {
+        const value = song[category];
+        if (typeof value !== "number" || !Number.isFinite(value)) {
+          continue;
+        }
+        const level = Math.floor(value);
+        if (level < 1 || level > 5 || getHearts(local, songId, category) !== 0) {
+          continue;
+        }
+        const target = isPlainObject(ratings[songId]) ? ratings[songId] : {};
+        ratings[songId] = Object.assign({}, target, { [category]: level });
+      }
+    }
+
+    return { library: Object.assign({}, local, { categories, ratings }) };
+  }
+
+  if (typeof module !== "undefined") { module.exports = { load, save, setHearts, getHearts, nextHearts, currentSongId, songIdFromHrefs, queueSongId, categoryNames, addCategory, matchesFilter, orderSongs, exportText, parseImport, mergeLibrary }; }
 
   // Page code: runs only inside the browser.
   function storageOrNull() {
@@ -375,6 +470,7 @@
       appendButtons(control, onClick);
       appendChooser(control);
       appendViewSelects(control);
+      appendTransfer(control);
       bar.appendChild(control);
       return { control, created: true };
     }
@@ -484,6 +580,78 @@
       if (filterSelect) {
         filterSelect.value = state.filter;
       }
+    }
+
+    // Saves the library as one file through a Blob link; the browser saves the download.
+    function exportRatings() {
+      const blob = new Blob([exportText(state.library)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = url;
+      link.download = "fivehearts-ratings.json";
+      link.click();
+      setTimeout(() => {
+        URL.revokeObjectURL(url);
+      }, 1000);
+    }
+
+    // A bad file is refused with an alert and changes nothing.
+    function finishImport(text) {
+      const result = parseImport(text);
+      if (result.error !== null) {
+        window.alert("This file is not a fivehearts ratings file.");
+        return;
+      }
+      state.library = mergeLibrary(state.library, result.library).library;
+      try {
+        save(store, state.library, state.ok);
+      } catch (error) {
+        // Storage was blocked or full; the imported ratings still show in memory.
+      }
+      state.drawnId = undefined;
+      refreshAll();
+    }
+
+    function appendTransfer(control) {
+      const exportButton = document.createElement("button");
+      exportButton.type = "button";
+      exportButton.className = "fivehearts-export";
+      exportButton.textContent = "Export ratings";
+      exportButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        exportRatings();
+      });
+      control.appendChild(exportButton);
+
+      const fileInput = document.createElement("input");
+      fileInput.type = "file";
+      fileInput.accept = ".json";
+      fileInput.className = "fivehearts-import-file";
+      fileInput.style.display = "none";
+      fileInput.addEventListener("change", () => {
+        const file = fileInput.files && fileInput.files[0];
+        // Cleared at once so the same file can be chosen again; the File object read below stays valid.
+        fileInput.value = "";
+        if (!file) {
+          return;
+        }
+        const reader = new FileReader();
+        reader.addEventListener("load", () => {
+          finishImport(reader.result);
+        });
+        reader.readAsText(file);
+      });
+
+      const importButton = document.createElement("button");
+      importButton.type = "button";
+      importButton.className = "fivehearts-import";
+      importButton.textContent = "Import ratings";
+      importButton.addEventListener("click", (event) => {
+        event.stopPropagation();
+        fileInput.click();
+      });
+      control.appendChild(importButton);
+      control.appendChild(fileInput);
     }
 
     function sync() {

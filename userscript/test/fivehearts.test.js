@@ -15,6 +15,9 @@ const {
   addCategory,
   matchesFilter,
   orderSongs,
+  exportText,
+  parseImport,
+  mergeLibrary,
 } = require("../fivehearts.user.js");
 
 const KEY = "fivehearts.library.v1";
@@ -287,4 +290,86 @@ test("orderSongs does not change the argument or its items", () => {
 test("orderSongs treats a missing title as an empty string", () => {
   const items = [song("b", "B", "x", 0, 1), { songId: "n", artist: "x", hearts: 0, index: 2 }];
   assert.deepEqual(idsOf(orderSongs(items, "title")), ["n", "b"]);
+});
+
+test("exportText writes version, categories and ratings, and parseImport reads them back", () => {
+  const library = { version: 1, categories: ["Calm"], ratings: { abc: { overall: 3, Calm: 5 } } };
+  const text = exportText(library);
+  assert.deepEqual(JSON.parse(text), library);
+  const result = parseImport(text);
+  assert.equal(result.error, null);
+  assert.deepEqual(result.library.categories, ["Calm"]);
+  assert.deepEqual(result.library.ratings, library.ratings);
+});
+
+test("exportText fills in missing categories and ratings", () => {
+  assert.deepEqual(JSON.parse(exportText({})), { version: 1, categories: [], ratings: {} });
+});
+
+test("parseImport refuses text that is not a ratings file", () => {
+  const texts = [
+    "{not json",
+    "null",
+    "[]",
+    "5",
+    '{"version":2,"categories":[],"ratings":{}}',
+    '{"categories":[],"ratings":{}}',
+    '{"version":1,"categories":["Calm",3]}',
+    '{"version":1,"categories":"Calm"}',
+    '{"version":1,"ratings":[]}',
+    '{"version":1,"ratings":"abc"}',
+  ];
+  for (const text of texts) {
+    const result = parseImport(text);
+    assert.equal(typeof result.error, "string", text);
+    assert.equal(result.library, null, text);
+  }
+  assert.equal(typeof parseImport(42).error, "string");
+});
+
+test("parseImport accepts a minimal version 1 file", () => {
+  const result = parseImport('{"version":1}');
+  assert.equal(result.error, null);
+  assert.deepEqual(result.library, EMPTY);
+});
+
+test("mergeLibrary keeps a rating already set and takes an unrated one", () => {
+  const local = { version: 1, categories: [], ratings: { a: { overall: 2 }, b: { overall: 4 } } };
+  const imported = { version: 1, categories: [], ratings: { a: { overall: 5, Calm: 3 }, c: { overall: 1 } } };
+  const merged = mergeLibrary(local, imported).library;
+  assert.equal(getHearts(merged, "a", "overall"), 2);
+  assert.equal(getHearts(merged, "a", "Calm"), 3);
+  assert.equal(getHearts(merged, "b", "overall"), 4);
+  assert.equal(getHearts(merged, "c", "overall"), 1);
+});
+
+test("mergeLibrary ignores imported values that are not whole hearts from 1 to 5", () => {
+  const local = { version: 1, categories: [], ratings: {} };
+  const imported = { version: 1, ratings: { a: { overall: 9, Calm: 0, Mood: 2.7, Work: "3" } } };
+  const merged = mergeLibrary(local, imported).library;
+  assert.deepEqual(merged.ratings, { a: { Mood: 2 } });
+});
+
+test("mergeLibrary adds new categories and skips duplicates, blanks and long names", () => {
+  const local = { version: 1, categories: ["Calm"], ratings: {} };
+  const imported = {
+    version: 1,
+    categories: ["calm", "Workout", "overall", "OVERALL", "  Mood  ", "", "   ", "x".repeat(31), "Workout"],
+    ratings: {},
+  };
+  const merged = mergeLibrary(local, imported).library;
+  assert.deepEqual(merged.categories, ["Calm", "Workout", "Mood"]);
+});
+
+test("mergeLibrary does not change its arguments", () => {
+  const local = { version: 1, categories: ["Calm"], ratings: { a: { overall: 2 } } };
+  const imported = { version: 1, categories: ["Mood"], ratings: { a: { Calm: 3 }, b: { overall: 1 } } };
+  const localBefore = JSON.stringify(local);
+  const importedBefore = JSON.stringify(imported);
+  const merged = mergeLibrary(local, imported).library;
+  assert.equal(JSON.stringify(local), localBefore);
+  assert.equal(JSON.stringify(imported), importedBefore);
+  assert.notEqual(merged, local);
+  assert.notEqual(merged.ratings, local.ratings);
+  assert.deepEqual(merged.ratings, { a: { overall: 2, Calm: 3 }, b: { overall: 1 } });
 });
