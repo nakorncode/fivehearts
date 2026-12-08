@@ -24,8 +24,8 @@ Withdrawn: a text filter, not asked for in this item.
 
 ## Acceptance
 
-- [ ] `cargo test`, clippy and format checks pass, with tests for each kind of filter
-- [ ] The window filters by category and level and Play all plays the shown songs
+- [x] `cargo test`, clippy and format checks pass, with tests for each kind of filter
+- [x] The window filters by category and level and Play all plays the shown songs
 
 ## Out of scope
 
