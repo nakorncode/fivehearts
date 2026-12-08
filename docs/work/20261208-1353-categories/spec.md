@@ -24,8 +24,8 @@ Withdrawn: renaming for now.
 
 ## Acceptance
 
-- [ ] `cargo test`, clippy and format checks pass, with tests for adding, refusing and removing categories and for one song rated in two
-- [ ] The window creates a category, switches to it and rates a song there without changing `overall`
+- [x] `cargo test`, clippy and format checks pass, with tests for adding, refusing and removing categories and for one song rated in two
+- [x] The window creates a category, switches to it and rates a song there without changing `overall`
 
 ## Out of scope
 
