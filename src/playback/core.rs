@@ -234,6 +234,7 @@ impl Core {
                 self.active = false;
                 self.waiting = None;
                 self.prefetch = Prefetch::None;
+                self.starved = false;
                 self.error = Some("the audio player stopped".into());
             }
         }
@@ -1028,6 +1029,14 @@ mod tests {
         let actions = radio(&mut core, ticket, &["b"]);
         assert_eq!(core.tracks.len(), 1);
         assert_eq!(resolves(&actions)[0].1, "a");
+    }
+
+    #[test]
+    fn a_radio_answer_after_the_player_stopped_loads_nothing() {
+        let (mut core, ticket) = at_the_end();
+        core.handle(Event::EndFile { error: false });
+        core.handle(Event::PlayerGone);
+        assert!(radio(&mut core, ticket, &["b"]).is_empty());
     }
 
     #[test]
