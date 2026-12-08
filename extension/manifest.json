@@ -1,0 +1,14 @@
+{
+  "manifest_version": 3,
+  "name": "fivehearts",
+  "version": "0.1.0",
+  "description": "1-5 hearts for songs on YouTube Music",
+  "content_scripts": [
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["fivehearts.js"],
+      "world": "MAIN",
+      "run_at": "document_idle"
+    }
+  ]
+}
