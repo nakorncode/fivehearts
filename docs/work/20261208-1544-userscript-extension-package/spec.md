@@ -1,6 +1,6 @@
 ---
 id: 20261208-1544-userscript-extension-package
-status: open
+status: done
 created: 2026-12-08T15:44:00+07:00
 kind: feature
 ---
@@ -26,11 +26,11 @@ Withdrawn: store publishing (needs accounts), a background service worker (not n
 
 ## Acceptance
 
-- [ ] `node --test extension/test/extension.test.js` passes, covering the manifest fields (manifest_version 3, matches, world MAIN, run_at, no permissions, version equal to the userscript header) and that `extension/fivehearts.js` equals `userscript/fivehearts.user.js`
-- [ ] Running `node extension/build.js` leaves `extension/fivehearts.js` equal to the userscript
-- [ ] `node --check extension/fivehearts.js` passes
-- [ ] The Checks section of `AGENTS.md` names `node --test extension/test/extension.test.js` next to the userscript test
-- [ ] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
+- [x] `node --test extension/test/extension.test.js` passes, covering the manifest fields (manifest_version 3, matches, world MAIN, run_at, no permissions, version equal to the userscript header) and that `extension/fivehearts.js` equals `userscript/fivehearts.user.js`
+- [x] Running `node extension/build.js` leaves `extension/fivehearts.js` equal to the userscript
+- [x] `node --check extension/fivehearts.js` passes
+- [x] The Checks section of `AGENTS.md` names `node --test extension/test/extension.test.js` next to the userscript test
+- [x] `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` still pass (the Rust code is unchanged)
 
 ## Out of scope
 
