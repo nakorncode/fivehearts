@@ -46,14 +46,15 @@
     if (!isPlainObject(parsed) || typeof parsed.version !== "number" || parsed.version > 1) {
       return { library: emptyLibrary(), ok: false };
     }
+    // A wrong shape is refused rather than repaired, so that a later save cannot overwrite it.
+    if (parsed.categories !== undefined && !Array.isArray(parsed.categories)) {
+      return { library: emptyLibrary(), ok: false };
+    }
+    if (parsed.ratings !== undefined && !isPlainObject(parsed.ratings)) {
+      return { library: emptyLibrary(), ok: false };
+    }
     const library = Object.assign(emptyLibrary(), parsed);
     library.version = 1;
-    if (!Array.isArray(library.categories)) {
-      library.categories = [];
-    }
-    if (!isPlainObject(library.ratings)) {
-      library.ratings = {};
-    }
     return { library, ok: true };
   }
 
