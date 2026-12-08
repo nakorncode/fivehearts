@@ -1,6 +1,6 @@
 ---
 id: 01
-status: claimed
+status: done
 blocked_by: []
 owns: [src, ui]
 ---
@@ -13,7 +13,7 @@ The spec's acceptance items hold.
 
 ## Acceptance
 
-- [ ] Checks pass and posted clicks filter the library
+- [x] Checks pass and posted clicks filter the library
 
 ## Notes
 

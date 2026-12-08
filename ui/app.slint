@@ -123,6 +123,8 @@ export component App inherits Window {
     in-out property <int> category-index;
     in property <bool> category-removable;
     in-out property <string> new-category;
+    // Position in the level chooser; it filters the library only.
+    in-out property <int> level-index;
     in property <string> search-status;
     in property <string> player-status;
     in property <[Row]> rows;
@@ -152,6 +154,8 @@ export component App inherits Window {
     callback choose-category(string);
     callback add-category(string);
     callback remove-category();
+    callback choose-level(int);
+    callback play-all();
     callback rate-row(int, int);
     callback rate-playing(int);
     callback toggle-pause();
@@ -214,6 +218,17 @@ export component App inherits Window {
                 enabled: root.rows.length > 0;
                 clicked => { root.add-all(); }
             }
+            Button {
+                text: "Play all";
+                enabled: root.rows.length > 0;
+                clicked => { root.play-all(); }
+            }
+            if root.view == 1: ComboBox {
+                width: 180px;
+                model: ["All songs", "5 hearts", "4 hearts or more", "3 hearts or more", "2 hearts or more", "1 heart or more", "Not rated"];
+                current-index <=> root.level-index;
+                selected => { root.choose-level(self.current-index); }
+            }
             if root.view == 1: Button {
                 text: "Remove";
                 enabled: root.selected >= 0;
@@ -225,6 +240,10 @@ export component App inherits Window {
                 overflow: elide;
                 vertical-alignment: center;
                 text: root.notice;
+            }
+            Text {
+                vertical-alignment: center;
+                text: root.rows.length == 1 ? "1 song" : root.rows.length + " songs";
             }
         }
 

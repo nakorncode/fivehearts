@@ -12,6 +12,7 @@ use fivehearts::catalog::Catalog;
 use fivehearts::model::Track;
 use fivehearts::playback::{self, Command, Handle, Repeat, State};
 use fivehearts::store::{self, Library, OVERALL};
+use fivehearts::table::{self, Level};
 use fivehearts::tools::find_tools;
 use slint::{Model as _, ModelRc, VecModel};
 
@@ -333,6 +334,8 @@ struct Model {
     playing: Option<Track>,
     /// The category whose hearts are shown and changed.
     category: String,
+    /// Which songs of that category the library shows.
+    level: Level,
     library: Library,
     path: PathBuf,
     /// Why the library is not being saved, or the outcome of the last action.
@@ -370,11 +373,16 @@ impl Model {
     }
 
     /// The tracks the table should list.
-    fn listed(&self) -> &[Track] {
+    fn listed(&self) -> Vec<Track> {
         match self.view {
-            View::Results => &self.results,
-            View::Library => &self.library.tracks,
+            View::Results => self.results.clone(),
+            View::Library => table::arrange(&self.library, &self.category, self.level),
         }
+    }
+
+    /// True when another category would list other songs.
+    fn listing_follows_hearts(&self) -> bool {
+        self.view == View::Library && self.level != Level::All
     }
 
     /// Rates a song, saving it to the library first when it is not there.
@@ -450,7 +458,7 @@ fn lock(model: &Shared) -> std::sync::MutexGuard<'_, Model> {
 /// Redraws the table from the model.
 fn refresh(ui: &App, model: &Shared) {
     let mut model = lock(model);
-    model.shown = model.listed().to_vec();
+    model.shown = model.listed();
     let rows: Vec<Row> = model.shown.iter().map(|t| model.row(t)).collect();
     ui.set_view(match model.view {
         View::Results => 0,
@@ -479,6 +487,9 @@ fn show_playing_hearts(ui: &App, model: &Shared) {
 
 /// Redraws the category chooser and every heart for the chosen category.
 fn show_categories(ui: &App, model: &Shared) {
+    if lock(model).listing_follows_hearts() {
+        refresh(ui, model);
+    }
     {
         let model = lock(model);
         let names = model.library.category_names();
@@ -547,6 +558,26 @@ fn wire_library(ui: &App, model: &Shared, search: &Search) {
         refresh(&ui, &m);
     });
     show_categories(ui, model);
+    let (weak, m) = (ui.as_weak(), Arc::clone(model));
+    ui.on_choose_level(move |choice| {
+        let Some(ui) = weak.upgrade() else { return };
+        lock(&m).level = Level::from_choice(choice);
+        refresh(&ui, &m);
+    });
+    let (weak, m, engine) = (ui.as_weak(), Arc::clone(model), search.engine.clone());
+    ui.on_play_all(move || {
+        let Some(ui) = weak.upgrade() else { return };
+        let tracks = lock(&m).shown.clone();
+        if tracks.is_empty() {
+            return;
+        }
+        let start = if ui.get_shuffle() {
+            any_below(tracks.len())
+        } else {
+            0
+        };
+        send(&engine, Command::Play { tracks, start });
+    });
     let (weak, m) = (ui.as_weak(), Arc::clone(model));
     ui.on_choose_category(move |name| {
         let Some(ui) = weak.upgrade() else { return };
@@ -644,6 +675,12 @@ fn to_row(track: &Track, hearts: u8) -> Row {
             .unwrap_or_default()
             .into(),
     }
+}
+
+/// A position below `length`, taken from the clock: enough to pick a first song.
+fn any_below(length: usize) -> usize {
+    let now = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH);
+    now.map_or(0, |d| d.subsec_nanos() as usize / 100) % length.max(1)
 }
 
 fn send(engine: &Option<Handle>, command: Command) {
