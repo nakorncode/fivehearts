@@ -193,7 +193,17 @@ impl Search {
             Err(error) => return ui.set_notice(error.as_str().into()),
         };
         let link = link.to_string();
-        ui.set_notice("Importing...".into());
+        {
+            let mut model = lock(&self.model);
+            // Without the lock the tracks could not be saved; the notice already says why.
+            if model.lock.is_some() {
+                model.notice = "Importing...".into();
+            }
+        }
+        show_notice(ui, &self.model);
+        if lock(&self.model).lock.is_none() {
+            return;
+        }
         let weak = ui.as_weak();
         let model = Arc::clone(&self.model);
         self.runtime.spawn(async move {
@@ -205,9 +215,12 @@ impl Search {
                 Ok((name, tracks)) => {
                     lock(&model)
                         .change(|library| format!("{name}: {}", added_text(library.add(&tracks))));
-                    refresh(&ui, &model);
+                    refresh_if_shown(&ui, &model, View::Library);
                 }
-                Err(error) => ui.set_notice(error.into()),
+                Err(error) => {
+                    lock(&model).notice = error;
+                    show_notice(&ui, &model);
+                }
             });
         });
     }
@@ -261,7 +274,7 @@ impl Search {
                             );
                         }
                         lock(&model).results = tracks;
-                        refresh(&ui, &model);
+                        refresh_if_shown(&ui, &model, View::Results);
                     }
                     Err(error) => ui.set_search_status(error.into()),
                 }
@@ -353,6 +366,15 @@ fn refresh(ui: &App, model: &Shared) {
     ui.set_rows(ModelRc::new(VecModel::from(rows)));
     ui.set_selected(-1);
     ui.set_notice(model.notice.as_str().into());
+}
+
+/// Redraws after `changed` got new tracks. The other view keeps its rows and selection.
+fn refresh_if_shown(ui: &App, model: &Shared, changed: View) {
+    if lock(model).view == changed {
+        refresh(ui, model);
+    } else {
+        show_notice(ui, model);
+    }
 }
 
 fn show_notice(ui: &App, model: &Shared) {
