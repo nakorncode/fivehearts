@@ -105,3 +105,7 @@ Proposal for the new direction, taken up again after being dropped. It follows t
 ### R19
 
 Keep YouTube's own features as they are: Home, Explore, Mix for you and autoplay are not replaced.
+
+### R22
+
+Set aside: branch `loom/20261208-1543-userscript-queue-playback`. Blocked: the player's `loadPlaylist` did not switch songs, and the row menu route needs the owner to decide whether to clear the current queue (its songs are lost) or append the sorted list to its end.
