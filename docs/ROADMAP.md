@@ -57,7 +57,7 @@ Highest id used: R27
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R27 | Move the extension to TypeScript with a build, tests, CI and a Chrome Web Store package and publish workflow | 20261210-0945-extension-typescript | in progress |
+| R27 | Move the extension to TypeScript with a build, tests, CI and a Chrome Web Store package and publish workflow | 20261210-0945-extension-typescript | done |
 
 ## Not doing
 

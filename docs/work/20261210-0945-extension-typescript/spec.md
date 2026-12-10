@@ -1,6 +1,6 @@
 ---
 id: 20261210-0945-extension-typescript
-status: active
+status: done
 created: 2026-12-10T09:45+07:00
 kind: chore
 ---
@@ -32,14 +32,14 @@ Withdrawn: keeping the userscript beside the extension; a UI framework; a bundle
 
 ## Acceptance
 
-- [ ] `npm --prefix extension run check` passes: type check, build and tests.
-- [ ] The tracked product code holds no JavaScript source file.
-- [ ] Every case of the old userscript tests exists as a TypeScript test and passes.
-- [ ] The built script, loaded into a simulated page, shows heart controls and stores a rating under the old storage key.
-- [ ] `npm --prefix extension run pack` writes one zip with the manifest at its root, the content script and the icons.
-- [ ] A workflow runs the check on every push and pull request.
-- [ ] A publish workflow uploads the zip and submits it, and stops with a clear message when a credential is missing. A test covers its requests with a fake network.
-- [ ] A guide tells the owner every step that only they can do to publish.
+- [x] `npm --prefix extension run check` passes: type check, build and tests.
+- [x] The tracked product code holds no JavaScript source file.
+- [x] Every case of the old userscript tests exists as a TypeScript test and passes.
+- [x] The built script, loaded into a simulated page, shows heart controls and stores a rating under the old storage key.
+- [x] `npm --prefix extension run pack` writes one zip with the manifest at its root, the content script and the icons.
+- [x] A workflow runs the check on every push and pull request.
+- [x] A publish workflow uploads the zip and submits it, and stops with a clear message when a credential is missing. A test covers its requests with a fake network.
+- [x] A guide tells the owner every step that only they can do to publish.
 
 ## Out of scope
 
