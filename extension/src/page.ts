@@ -33,7 +33,7 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { createCompactView } from "./compact.ts";
-import { KEEP_KEY, answerStillThere, keepPlayingOn } from "./keepplaying.ts";
+import { KEEP_KEY, checkStillThere, keepPlayingOn } from "./keepplaying.ts";
 import { offerPresets } from "./presets.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
 
@@ -830,11 +830,7 @@ export function startPage(): void {
 
   window.addEventListener("storage", onStorage);
   void syncer?.run();
-  window.setInterval(() => {
-    if (keepPlayingOn(store)) {
-      answerStillThere(document);
-    }
-  }, 5000);
+  window.setInterval(() => checkStillThere(store, document), 5000);
   if (store !== null && state.ok && state.library.categories.length === 0) {
     offerPresets(store, addPresets);
   }

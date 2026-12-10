@@ -22,6 +22,11 @@ export function keepPlayingOn(storage: StorageLike | null): boolean {
   }
 }
 
+// One run of the page's timer. The setting is read each time, so a change applies at once.
+export function checkStillThere(storage: StorageLike | null, document: Document): boolean {
+  return keepPlayingOn(storage) && answerStillThere(document);
+}
+
 // Returns true when a dialog was answered.
 export function answerStillThere(document: Document): boolean {
   const dialog = document.querySelector(DIALOG);

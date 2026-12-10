@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { KEEP_KEY, answerStillThere, keepPlayingOn } from "../src/keepplaying.ts";
+import { KEEP_KEY, answerStillThere, checkStillThere, keepPlayingOn } from "../src/keepplaying.ts";
 
 function page(wrapper: string) {
   const { document } = new JSDOM(
@@ -34,4 +34,12 @@ test("the setting is off unless the user turned it on", () => {
   assert.equal(keepPlayingOn(storage(null)), false);
   assert.equal(keepPlayingOn(storage("off")), false);
   assert.equal(keepPlayingOn(storage("on")), true);
+});
+
+test("with the setting off a shown dialog is left alone", () => {
+  const { document, calls } = page("");
+  assert.equal(checkStillThere({ getItem: () => null, setItem: () => {} }, document), false);
+  assert.deepEqual(calls, { clicks: 0, plays: 0 });
+  assert.equal(checkStillThere({ getItem: () => "on", setItem: () => {} }, document), true);
+  assert.deepEqual(calls, { clicks: 1, plays: 1 });
 });
