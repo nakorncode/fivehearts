@@ -33,6 +33,7 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { createCompactView } from "./compact.ts";
+import { songFromListData, songFromQueueData } from "./songs.ts";
 import { KEEP_KEY, checkStillThere, keepPlayingOn } from "./keepplaying.ts";
 import { offerPresets } from "./presets.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
@@ -707,6 +708,13 @@ export function startPage(): void {
     }
     const control = existing || addRowControl(el);
     const shown = String(getHearts(state.library, songId, state.category));
+    const title = listTitle(el);
+    if (control.dataset.title !== title) {
+      control.dataset.title = title;
+      for (const button of control.querySelectorAll<HTMLButtonElement>("button[data-hearts]")) {
+        button.setAttribute("aria-label", `Rate ${button.dataset.hearts} of 5 hearts` + (title ? `: ${title}` : ""));
+      }
+    }
     if (control.dataset.song === songId && control.dataset.hearts === shown && control.dataset.category === state.category) {
       return;
     }
@@ -714,6 +722,13 @@ export function startPage(): void {
     control.dataset.hearts = shown;
     control.dataset.category = state.category;
     draw(control, songId);
+  }
+
+  // The song's name for the heart buttons: from the element's data, else from what the row prints.
+  function listTitle(el: HTMLElement): string {
+    const data = (el as HTMLElement & { data?: unknown }).data;
+    const song = el.localName === QUEUE_TAG ? songFromQueueData(data) : songFromListData(data);
+    return song?.title || titleOf(el);
   }
 
   function syncListElements(): void {

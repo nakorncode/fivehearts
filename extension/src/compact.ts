@@ -233,7 +233,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
     for (let level = 1; level <= 5; level += 1) {
       const control = button(level <= row.hearts ? FILLED : EMPTY, () => host.rate(row.videoId, level));
       control.dataset.hearts = String(level);
-      control.setAttribute("aria-label", `Rate ${level} of 5 hearts`);
+      control.setAttribute("aria-label", `Rate ${level} of 5 hearts: ${row.title || row.videoId}`);
       cell.append(control);
     }
     return cell;

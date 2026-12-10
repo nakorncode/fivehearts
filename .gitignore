@@ -3,3 +3,4 @@ target/
 extension/node_modules/
 extension/dist/
 extension/dist-zip/
+extension/e2e/screenshots/

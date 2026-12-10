@@ -9,6 +9,7 @@
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
     "test": "node --test \"test/*.test.ts\"",
+    "e2e": "node --test \"e2e/*.test.ts\"",
     "build": "node build.ts",
     "pack": "node pack.ts",
     "store:publish": "node publish.ts",
@@ -20,6 +21,7 @@
     "esbuild": "0.28.2",
     "fflate": "0.8.4",
     "jsdom": "31.0.1",
+    "playwright": "1.65.1",
     "typescript": "7.0.2"
   }
 }

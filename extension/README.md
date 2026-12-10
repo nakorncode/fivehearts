@@ -28,6 +28,7 @@ Ratings are kept in the site's own storage, so they stay.
 | Command | What it does |
 | --- | --- |
 | `npm run check` | Type check, build and tests |
+| `npm run e2e` | Load the built extension in Chromium on a local page; run `npx playwright install chromium` once |
 | `npm run build` | Write the unpacked extension to `dist` |
 | `npm run pack` | Write the store zip to `dist-zip` |
 | `npm run store:publish` | Upload the zip and submit it; see [STORE.md](STORE.md) |

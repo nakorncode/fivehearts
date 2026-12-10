@@ -54,4 +54,14 @@ Rust code is the earlier native player and is no longer developed.
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass.
 - `npm --prefix extension run check` must pass (run `npm --prefix extension ci` first).
+- After a change to the page, the manifest or sync, `npm --prefix extension run e2e` must pass too, and
+  look at `extension/e2e/screenshots`. It needs `npx playwright install chromium` once.
 - `cargo run --release --example smoke` and `pwsh scripts/measure.ps1` need the network and the helper programs in `.tools`.
+
+## Looking around in a browser
+
+- Explore with the `agent-browser` skill: use your own session name, load `extension/dist` with
+  `--extension` into Playwright's Chromium (`--executable-path`; Google Chrome ignores the flag), and serve
+  the page with `network route "https://music.youtube.com/*"`. Close the session afterwards.
+- Automate local pages only. Local pages cannot show that YouTube Music changed its markup, so check the
+  live site by hand, with the owner's browser, when a change depends on it.
