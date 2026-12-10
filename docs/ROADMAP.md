@@ -52,7 +52,7 @@ Highest id used: R36
 |---|---|---|---|
 | R28 | Find where each table column can come from (plays, release year or date, album link): what the queue, playlist, search and album pages show, and which outside sources could fill the gaps | 20261210-1050-column-sources | done |
 | R29 | Classic and compact tabs, with a table of the current queue or playlist: title, artist, album link, duration and hearts, with sort, filter and play | 20261210-1100-compact-view | done |
-| R12 | Plays column, and sort by it | none | not started |
+| R12 | Plays column, and sort by it | 20261210-1115-plays-column | in progress |
 | R30 | Release year or date column | none | not started |
 | R31 | Table of all songs the user has rated | none | not started |
 
