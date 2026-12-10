@@ -103,6 +103,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
   let query = "";
   let heartFilter = "all";
   let drawn = "";
+  let drawnElements: Element[] = [];
 
   const style = element("style", STYLE);
   const views = element("div");
@@ -256,11 +257,12 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
     const category = host.category();
     const signature = JSON.stringify([current, category, playing, sort, rows.map(({ element: _, ...row }) => row), all.length]);
     // Elements may be replaced while their data stays the same; the play button needs the current one.
-    const same = signature === drawn && rows.every((row) => row.element.isConnected);
+    const same = signature === drawn && rows.every((row, position) => row.element === drawnElements[position]);
     if (same) {
       return;
     }
     drawn = signature;
+    drawnElements = rows.map((row) => row.element);
     sourceSelect.value = current;
     count.textContent = ` ${rows.length} of ${all.length} songs`;
     for (const [key, label] of COLUMNS) {

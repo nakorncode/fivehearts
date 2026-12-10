@@ -47,6 +47,18 @@ test("the compact tab lists the queue, stores a rating and hides again", async (
     await new Promise((resolve) => setTimeout(resolve, 50));
     assert.equal(panel.querySelector("tbody tr"), first);
 
+    // The page may replace an element with an equal one; play must reach the new one.
+    const replacement = document.createElement("ytmusic-player-queue-item");
+    Object.assign(replacement, { data: queueData("one", "First", "A", "X", "1:00") });
+    const playButton = document.createElement("ytmusic-play-button-renderer");
+    let played = 0;
+    playButton.addEventListener("click", () => (played += 1));
+    replacement.append(playButton);
+    items[0]!.replaceWith(replacement);
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    panel.querySelector<HTMLButtonElement>('tr[data-song="one"] button[aria-label="Play First"]')!.click();
+    assert.equal(played, 1);
+
     classic!.click();
     assert.equal(panel.hidden, true);
   } finally {
