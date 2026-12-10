@@ -1,6 +1,6 @@
 ---
 id: 20261210-1100-compact-view
-status: active
+status: done
 created: 2026-12-10T11:00+07:00
 kind: feature
 ---
@@ -26,10 +26,10 @@ Withdrawn: replacing YouTube Music's own elements.
 
 ## Acceptance
 
-- [ ] Parsers turn queue and list element data into title, artist, album and time, with tests.
-- [ ] Sorting and filtering are tested pure functions.
-- [ ] On a simulated page the compact tab shows one row per queue song, rating in the table stores hearts, and classic hides the table.
-- [ ] `npm --prefix extension run check` passes.
+- [x] Parsers turn queue and list element data into title, artist, album and time, with tests.
+- [x] Sorting and filtering are tested pure functions.
+- [x] On a simulated page the compact tab shows one row per queue song, rating in the table stores hearts, and classic hides the table.
+- [x] `npm --prefix extension run check` passes.
 
 ## Out of scope
 
