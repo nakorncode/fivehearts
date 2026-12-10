@@ -24,6 +24,8 @@ import {
   orderSongs,
   parseImport,
   queueSongId,
+  ratedCount,
+  removeCategory,
   save,
   setHearts,
   songIdFromHrefs,
@@ -31,6 +33,7 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { createCompactView } from "./compact.ts";
+import { offerPresets } from "./presets.ts";
 
 declare global {
   interface Window {
@@ -263,6 +266,44 @@ export function startPage(): void {
     add.textContent = "New category";
     add.addEventListener("click", onNewCategory);
     more.appendChild(add);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "fivehearts-remove-category";
+    remove.textContent = "Remove category";
+    remove.addEventListener("click", onRemoveCategory);
+    more.appendChild(remove);
+  }
+
+  function onRemoveCategory(): void {
+    const name = state.category;
+    if (name === "overall") {
+      window.alert("Choose another category first. overall cannot be removed.");
+      return;
+    }
+    const count = ratedCount(state.library, name);
+    if (!window.confirm(`Remove the category "${name}" and its ratings of ${count} songs?`)) {
+      return;
+    }
+    state.library = removeCategory(state.library, name);
+    try {
+      if (store !== null) save(store, state.library, state.ok);
+    } catch (error) {
+      // Storage was blocked or full; the removal still shows in memory.
+    }
+    chooseCategory("overall");
+  }
+
+  function addPresets(names: string[]): void {
+    for (const name of names) {
+      state.library = addCategory(state.library, name).library;
+    }
+    try {
+      if (store !== null) save(store, state.library, state.ok);
+    } catch (error) {
+      // Storage was blocked or full; the categories still show in memory.
+    }
+    state.drawnId = undefined;
+    refreshAll();
   }
 
   // Rebuilds the options only when they differ from the library, so the observer does not loop.
@@ -697,6 +738,9 @@ export function startPage(): void {
   }
 
   window.addEventListener("storage", onStorage);
+  if (store !== null && state.ok && state.library.categories.length === 0) {
+    offerPresets(store, addPresets);
+  }
   const observer = new MutationObserver(refreshAll);
   observer.observe(document.body, { subtree: true, childList: true });
   refreshAll();

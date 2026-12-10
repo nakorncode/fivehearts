@@ -211,6 +211,25 @@ export function addCategory(library: Library, name: unknown): { library: Library
   return { library: Object.assign({}, library, { categories }), error: null };
 }
 
+// How many songs have hearts in this category.
+export function ratedCount(library: Library, category: string): number {
+  return Object.keys(library.ratings).filter((songId) => getHearts(library, songId, category) > 0).length;
+}
+
+// Returns a new library without the category and its ratings. "overall" stays.
+export function removeCategory(library: Library, name: string): Library {
+  if (name === CATEGORY) {
+    return library;
+  }
+  let next = library;
+  for (const songId of Object.keys(library.ratings)) {
+    if (getHearts(next, songId, name) > 0) {
+      next = setHearts(next, songId, name, 0);
+    }
+  }
+  return Object.assign({}, next, { categories: next.categories.filter((category) => category !== name) });
+}
+
 // Hearts are 0 to 5, and 0 means not rated. An unknown key keeps every row.
 export function matchesFilter(hearts: number, key: string): boolean {
   if (key === "unrated") {
