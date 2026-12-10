@@ -1,5 +1,13 @@
 {
   "skills": {
+    "agent-browser": {
+      "commit": "fd77245d0d287c96cf6810a1ef0baa41d11cf9bb",
+      "computedHash": "a0dfac7503f69bcf529b2660fc79964064c4f179eb65695904ddc45fc0d99d20",
+      "installMode": "copy",
+      "skillPath": "skills/agent-browser/SKILL.md",
+      "source": "vercel-labs/agent-browser",
+      "sourceType": "github"
+    },
     "loom-autopilot": {
       "commit": "5416a1ebb8d968ccffa77ba9a3e0b6dbf9ed6e95",
       "computedHash": "ec69eb32e95f9e6037c4f8dcddd30cabcb7ddd9288d503da151f0b5e06ead26e",
