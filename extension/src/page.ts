@@ -33,6 +33,7 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { createCompactView } from "./compact.ts";
+import { KEEP_KEY, answerStillThere, keepPlayingOn } from "./keepplaying.ts";
 import { offerPresets } from "./presets.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
 
@@ -197,6 +198,24 @@ export function startPage(): void {
     more.append(label, status);
   }
 
+  function appendKeepPlaying(more: HTMLElement): void {
+    const label = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.className = "fivehearts-keep";
+    check.checked = keepPlayingOn(store);
+    check.disabled = store === null;
+    check.addEventListener("change", () => {
+      try {
+        store?.setItem(KEEP_KEY, check.checked ? "on" : "off");
+      } catch (error) {
+        // Storage was blocked or full; the setting is not kept.
+      }
+    });
+    label.append(check, " Keep playing");
+    more.append(label);
+  }
+
   function draw(control: HTMLElement, songId: string | null): void {
     const hearts = songId ? getHearts(state.library, songId, state.category) : 0;
     const buttons = control.querySelectorAll<HTMLButtonElement>("button[data-hearts]");
@@ -272,6 +291,7 @@ export function startPage(): void {
     appendViewSelects(more);
     appendTransfer(more);
     appendSync(more);
+    appendKeepPlaying(more);
     appendQueueButton(more);
     bar.appendChild(control);
     return { control, created: true };
@@ -810,6 +830,11 @@ export function startPage(): void {
 
   window.addEventListener("storage", onStorage);
   void syncer?.run();
+  window.setInterval(() => {
+    if (keepPlayingOn(store)) {
+      answerStillThere(document);
+    }
+  }, 5000);
   if (store !== null && state.ok && state.library.categories.length === 0) {
     offerPresets(store, addPresets);
   }
