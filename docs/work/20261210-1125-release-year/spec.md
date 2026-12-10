@@ -1,6 +1,6 @@
 ---
 id: 20261210-1125-release-year
-status: active
+status: done
 created: 2026-12-10T11:25+07:00
 kind: feature
 ---
@@ -22,8 +22,8 @@ Withdrawn: outside sources for full dates.
 
 ## Acceptance
 
-- [ ] A queue byline ending in a year gives that year; one ending in views or likes gives none. Test.
-- [ ] The Year column sorts, songs without a year last.
+- [x] A queue byline ending in a year gives that year; one ending in views or likes gives none. Test.
+- [x] The Year column sorts, songs without a year last.
 
 ## Out of scope
 
