@@ -60,7 +60,7 @@ Highest id used: R36
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R32 | Remove heart categories, and suggest preset categories at first start | none | not started |
+| R32 | Remove heart categories, and suggest preset categories at first start | 20261210-1150-categories-presets | in progress |
 | R17 | Back up and sync ratings and settings between devices | none | not started |
 
 ## 7. Extras
