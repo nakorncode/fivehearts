@@ -1,46 +1,66 @@
 // Merging two libraries and storing one in the browser's sync store. Pure.
-import { CATEGORY, categoryNames, emptyLibrary, getHearts, parseImport, setHearts, type Library } from "./library.ts";
+import { emptyLibrary, getHearts, parseImport, setHearts, type Library } from "./library.ts";
 
 // chrome.storage.sync: 102400 bytes in all, 8192 per item.
 const TOTAL_LIMIT = 102_400;
 const CHUNK_BYTES = 7500;
 export const META_KEY = "fh:meta";
 
+// A removal is recorded, because something merely missing from a copy proves nothing:
+// the copy may be new, reset, from another account or overwritten by another device.
+// Each entry is [songId, category]; an empty songId stands for the category itself.
+export type Removal = [string, string];
+export type Synced = { library: Library; removed: Removal[] };
 export type Items = Record<string, unknown>;
-export type Remote = { state: "absent" } | { state: "broken" } | { state: "ok"; library: Library };
+export type Remote = { state: "absent" } | { state: "broken" } | ({ state: "ok" } & Synced);
 
-// Three-way merge: a side that differs from base changed it; when both did, local wins.
-export function mergeSync(base: Library, local: Library, remote: Library): Library {
-  const names = [...new Set([...categoryNames(local), ...categoryNames(remote)])].filter((name) => {
-    const had = categoryNames(base).includes(name);
-    const here = categoryNames(local).includes(name);
-    return here !== had ? here : categoryNames(remote).includes(name);
-  });
-  let merged: Library = { ...emptyLibrary(), categories: names.filter((name) => name !== CATEGORY) };
-  const songs = new Set([...Object.keys(local.ratings), ...Object.keys(remote.ratings)]);
-  songs.delete("__proto__");
-  for (const songId of songs) {
-    for (const name of names) {
-      const before = getHearts(base, songId, name);
-      const here = getHearts(local, songId, name);
-      const hearts = here !== before ? here : getHearts(remote, songId, name);
-      if (hearts > 0) {
-        merged = setHearts(merged, songId, name, hearts);
-      }
+const REMOVALS_KEPT = 500;
+const entry = (songId: string, name: string) => JSON.stringify([songId, name]);
+
+function ratingKeys(library: Library): string[] {
+  return Object.keys(library.ratings)
+    .filter((songId) => songId !== "__proto__")
+    .flatMap((songId) => Object.keys(library.ratings[songId] ?? {}).map((name) => entry(songId, name)));
+}
+
+// Three-way merge with base, the last copy both sides agreed on. A change made here wins.
+// Otherwise the other side's value or recorded removal applies.
+export function mergeSync(base: Library, local: Library, remote: Library, removed: Removal[]): Synced {
+  const gone = new Set(removed.map(([songId, name]) => entry(songId, name)));
+  let merged: Library = emptyLibrary();
+  for (const name of new Set([...local.categories, ...remote.categories, ...base.categories])) {
+    const here = local.categories.includes(name);
+    const changed = here !== base.categories.includes(name);
+    const kept = changed ? here : remote.categories.includes(name) || (here && !gone.has(entry("", name)));
+    if (kept) {
+      merged.categories.push(name);
+      gone.delete(entry("", name));
+    } else {
+      gone.add(entry("", name));
     }
   }
-  return merged;
+  for (const key of new Set([...ratingKeys(local), ...ratingKeys(remote), ...ratingKeys(base)])) {
+    const [songId, name] = JSON.parse(key) as Removal;
+    const here = getHearts(local, songId, name);
+    const there = getHearts(remote, songId, name);
+    const changed = here !== getHearts(base, songId, name);
+    const hearts = changed ? here : there > 0 ? there : gone.has(key) ? 0 : here;
+    if (hearts > 0) {
+      merged = setHearts(merged, songId, name, hearts);
+      gone.delete(key);
+    } else {
+      gone.add(key);
+    }
+  }
+  return { library: merged, removed: [...gone].slice(-REMOVALS_KEPT).map((key) => JSON.parse(key) as Removal) };
 }
 
 // The same ratings and categories, whatever the order of keys.
 export function sameLibrary(a: Library, b: Library): boolean {
-  const key = (library: Library) =>
-    JSON.stringify([
-      categoryNames(library).slice().sort(),
-      Object.keys(library.ratings)
-        .sort()
-        .map((id) => [id, Object.entries(library.ratings[id]!).sort()]),
-    ]);
+  const key = (library: Library) => JSON.stringify([library.categories.slice().sort(), ratingKeys(library).sort().map((id) => {
+    const [songId, name] = JSON.parse(id) as Removal;
+    return [id, getHearts(library, songId, name)];
+  })]);
   return key(a) === key(b);
 }
 
@@ -56,8 +76,8 @@ function checksum(text: string): number {
 const size = (value: unknown) => new TextEncoder().encode(JSON.stringify(value)).length;
 
 // Throws when the library does not fit.
-export function toItems(library: Library): Items {
-  const text = JSON.stringify({ version: 1, categories: library.categories, ratings: library.ratings });
+export function toItems(library: Library, removed: Removal[] = []): Items {
+  const text = JSON.stringify({ version: 1, categories: library.categories, ratings: library.ratings, removed });
   const chunks: string[] = [];
   let chunk = "";
   let bytes = 0;
@@ -101,5 +121,12 @@ export function fromItems(items: Items): Remote {
     text += part;
   }
   const parsed = parseImport(text);
-  return checksum(text) === meta.check && parsed.library ? { state: "ok", library: parsed.library } : { state: "broken" };
+  if (checksum(text) !== meta.check || !parsed.library) {
+    return { state: "broken" };
+  }
+  const { removed } = JSON.parse(text) as { removed?: unknown };
+  const pairs = (Array.isArray(removed) ? removed : []).filter(
+    (pair): pair is Removal => Array.isArray(pair) && typeof pair[0] === "string" && typeof pair[1] === "string",
+  );
+  return { state: "ok", library: parsed.library, removed: pairs };
 }

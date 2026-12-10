@@ -16,8 +16,9 @@ Ratings live in one browser. Moving them means exporting and importing a file, w
 | # | Decision | Why | Source |
 |---|---|---|---|
 | D1 | The browser's account sync carries hearts and categories, off by default. | See the decision record. | docs/decisions/20261210-1210-sync-route.md |
-| D2 | Merging compares both sides with the last synced copy, so a removal travels too. When both changed the same rating, this device wins. | No timestamps exist in the stored shape. | proposed by assistant |
+| D2 | A removal is recorded in the synced copy; something merely missing there is kept. When both sides changed the same rating, this device wins. | A copy may be new, reset or overwritten, and no timestamps exist. A removed rating can come back, which is safer than losing one. | proposed by assistant |
 | D3 | Nothing is merged or written when either side cannot be read, and an absent remote copy never removes local ratings. | A sync must not destroy ratings. | assistant |
+| D5 | Turning sync off and on replaces a damaged synced copy with this device's ratings. | Otherwise no device could repair it. | assistant |
 | D4 | The file export stays as it is; song details and view settings do not sync. | Quota, and details rebuild from sightings. | assistant |
 
 Withdrawn: Google Drive and a hosted database, for now.

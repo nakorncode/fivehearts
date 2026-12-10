@@ -1,6 +1,6 @@
 // Keeps this device's library and the synced copy together, one run at a time.
 import { STORAGE_KEY, emptyLibrary, load, parseImport, save, type Library, type StorageLike } from "./library.ts";
-import { FROM_PAGE, FROM_RELAY, type Reply, type Request } from "./relay.ts";
+import { FROM_PAGE, FROM_RELAY, REMOTE_CHANGED, type Reply, type Request } from "./relay.ts";
 import { fromItems, mergeSync, sameLibrary, toItems, type Items } from "./sync.ts";
 
 export const SYNC_ON_KEY = "fivehearts.sync.v1";
@@ -24,10 +24,11 @@ function readBase(storage: StorageLike): Library {
   return parseImport(storage.getItem(SYNC_BASE_KEY) ?? "").library ?? emptyLibrary();
 }
 
-async function syncOnce(host: Host): Promise<void> {
+// repair replaces a damaged synced copy with this device's ratings.
+async function syncOnce(host: Host, repair: boolean): Promise<void> {
   const remote = fromItems(await host.transport.get());
-  if (remote.state === "broken") {
-    host.status("The synced copy is incomplete; nothing was changed.");
+  if (remote.state === "broken" && !repair) {
+    host.status("The synced copy is incomplete; nothing was changed. Turn sync off and on to replace it.");
     return;
   }
   // Read after the await, so that a rating made meanwhile is part of the merge.
@@ -36,29 +37,43 @@ async function syncOnce(host: Host): Promise<void> {
     host.status("The ratings on this device cannot be read; nothing was synced.");
     return;
   }
-  const merged = remote.state === "ok" ? mergeSync(readBase(host.storage), local.library, remote.library) : local.library;
-  if (!sameLibrary(merged, local.library)) {
-    save(host.storage, merged, true);
+  const other = remote.state === "ok" ? remote : { library: emptyLibrary(), removed: [] };
+  const merged = mergeSync(readBase(host.storage), local.library, other.library, other.removed);
+  if (!sameLibrary(merged.library, local.library)) {
+    save(host.storage, merged.library, true);
     host.applied();
   }
-  if (remote.state === "absent" || !sameLibrary(merged, remote.library)) {
-    await host.transport.set(toItems(merged));
+  if (remote.state === "ok") {
+    // What was just taken over from the other side is not a change of ours if the write below fails.
+    host.storage.setItem(SYNC_BASE_KEY, JSON.stringify(other.library));
+  }
+  if (remote.state !== "ok" || !sameLibrary(merged.library, remote.library) || merged.removed.length !== remote.removed.length) {
+    await host.transport.set(toItems(merged.library, merged.removed));
   }
   // Only now do both sides hold the same ratings.
-  host.storage.setItem(SYNC_BASE_KEY, JSON.stringify(merged));
+  host.storage.setItem(SYNC_BASE_KEY, JSON.stringify(merged.library));
   host.status("Synced");
+}
+
+// Tabs share the storage, so only one of them may sync at a time.
+function exclusive(work: () => Promise<void>): Promise<void> {
+  const locks = globalThis.navigator?.locks;
+  return locks ? locks.request("fivehearts-sync", work) : work();
 }
 
 export function createSyncer(host: Host) {
   let running: Promise<void> | null = null;
   let again = false;
+  let repair = false;
   const enabled = () => host.storage.getItem(SYNC_ON_KEY) === "on";
 
   async function loop(): Promise<void> {
     do {
       again = false;
       try {
-        await syncOnce(host);
+        const replace = repair;
+        repair = false;
+        await exclusive(() => syncOnce(host, replace));
       } catch (error) {
         host.status(`Sync failed: ${error instanceof Error ? error.message : String(error)}`);
       }
@@ -83,6 +98,7 @@ export function createSyncer(host: Host) {
     run,
     enabled,
     enable(on: boolean): Promise<void> {
+      repair = on;
       host.storage.setItem(SYNC_ON_KEY, on ? "on" : "off");
       host.status(on ? "Syncing…" : "");
       return run();
@@ -99,7 +115,7 @@ export function relayTransport(onRemoteChange: () => void): Transport {
     if (event.source !== window || reply?.source !== FROM_RELAY) {
       return;
     }
-    if (reply.id === 0) {
+    if (reply.id === REMOTE_CHANGED) {
       onRemoteChange();
       return;
     }

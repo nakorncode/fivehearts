@@ -299,6 +299,12 @@ export function startPage(): void {
     if (answer === null) {
       return;
     }
+    // Another tab or a sync may have saved while the prompt was open.
+    if (store !== null) {
+      const reloaded = load(store);
+      state.library = reloaded.library;
+      state.ok = reloaded.ok;
+    }
     const result = addCategory(state.library, answer);
     if (result.error !== null) {
       window.alert(result.error);

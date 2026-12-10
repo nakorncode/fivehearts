@@ -8,21 +8,29 @@ import { SYNC_ON_KEY, createSyncer, type Transport } from "../src/syncer.ts";
 const library = (ratings: Library["ratings"], categories: string[] = []): Library => ({ version: 1, categories, ratings });
 
 test("both sides' additions are kept", () => {
-  const merged = mergeSync(library({}), library({ a: { overall: 1 } }), library({ b: { overall: 2 } }));
+  const merged = mergeSync(library({}), library({ a: { overall: 1 } }), library({ b: { overall: 2 } }), []).library;
   assert.deepEqual(merged.ratings, { a: { overall: 1 }, b: { overall: 2 } });
 });
 
 test("a removal travels, and in a conflict this device wins", () => {
   const base = library({ a: { overall: 3 }, b: { overall: 3 } });
-  const merged = mergeSync(base, library({ b: { overall: 5 } }), library({ a: { overall: 3 }, b: { overall: 1 } }));
-  assert.deepEqual(merged.ratings, { b: { overall: 5 } });
-  const other = mergeSync(base, base, library({ b: { overall: 3 } }));
-  assert.deepEqual(other.ratings, { b: { overall: 3 } });
+  const merged = mergeSync(base, library({ b: { overall: 5 } }), library({ a: { overall: 3 }, b: { overall: 1 } }), []);
+  assert.deepEqual(merged.library.ratings, { b: { overall: 5 } });
+  assert.deepEqual(merged.removed, [["a", "overall"]]);
+  const other = mergeSync(base, base, library({ b: { overall: 3 } }), [["a", "overall"]]);
+  assert.deepEqual(other.library.ratings, { b: { overall: 3 } });
+});
+
+test("something missing without a recorded removal is kept", () => {
+  const base = library({ a: { overall: 3 } }, ["fun"]);
+  const merged = mergeSync(base, base, library({ d: { overall: 1 } }), []).library;
+  assert.deepEqual(merged.ratings, { a: { overall: 3 }, d: { overall: 1 } });
+  assert.deepEqual(merged.categories, ["fun"]);
 });
 
 test("a removed category takes its ratings with it", () => {
   const base = library({ a: { fun: 2, overall: 1 } }, ["fun"]);
-  const merged = mergeSync(base, base, library({ a: { overall: 1 } }));
+  const merged = mergeSync(base, base, library({ a: { overall: 1 } }), [["", "fun"], ["a", "fun"]]).library;
   assert.deepEqual(merged.categories, []);
   assert.deepEqual(merged.ratings, { a: { overall: 1 } });
 });
@@ -37,7 +45,7 @@ test("a large library is split within the item limit and read back", () => {
   for (const [key, value] of Object.entries(items)) {
     assert.ok(key.length + Buffer.byteLength(JSON.stringify(value)) <= 8192);
   }
-  assert.deepEqual(fromItems(items), { state: "ok", library: library(ratings, ["เพลงช้า"]) });
+  assert.deepEqual(fromItems(items), { state: "ok", library: library(ratings, ["เพลงช้า"]), removed: [] });
   const damaged = { ...items };
   delete damaged["fh:1"];
   assert.equal(fromItems(damaged).state, "broken");
@@ -121,4 +129,49 @@ test("a failed write is reported, keeps local ratings and leaves no base behind"
   assert.match(one.status(), /quota/);
   assert.deepEqual(one.ratings(), { a: { overall: 4 } });
   assert.equal(one.data.has("fivehearts.syncbase.v1"), false);
+});
+
+test("a replaced or emptied synced copy does not delete local ratings", async () => {
+  const cloud: Items = {};
+  const one = device(cloud, library({ a: { overall: 4 } }));
+  await one.syncer.enable(true);
+  for (const key of Object.keys(cloud)) {
+    delete cloud[key];
+  }
+  Object.assign(cloud, toItems(library({ d: { overall: 1 } })));
+  await one.syncer.run();
+  assert.deepEqual(one.ratings(), { a: { overall: 4 }, d: { overall: 1 } });
+});
+
+test("after a failed write, a removal made elsewhere still applies", async () => {
+  const cloud: Items = {};
+  const other = device(cloud, library({ x: { overall: 2 } }));
+  await other.syncer.enable(true);
+  let fail = true;
+  const flaky: Transport = {
+    get: async () => structuredClone(cloud),
+    set: async (items) => {
+      if (fail) {
+        throw new Error("offline");
+      }
+      Object.assign(cloud, items);
+    },
+  };
+  const one = device(cloud, library({ a: { overall: 4 } }), flaky);
+  await one.syncer.enable(true);
+  other.rate({});
+  await other.syncer.run();
+  fail = false;
+  await one.syncer.run();
+  assert.deepEqual(one.ratings(), { a: { overall: 4 } });
+});
+
+test("turning sync on again replaces a damaged copy", async () => {
+  const cloud: Items = { [META_KEY]: { chunks: 1, check: 0 }, "fh:0": "x" };
+  const one = device(cloud, library({ a: { overall: 4 } }));
+  one.storage.setItem(SYNC_ON_KEY, "on");
+  await one.syncer.run();
+  assert.equal(cloud["fh:0"], "x");
+  await one.syncer.enable(true);
+  assert.equal(fromItems(cloud).state, "ok");
 });
