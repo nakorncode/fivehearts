@@ -31,9 +31,9 @@ it as `library.bak`.
 
 ## How it is built
 
-- Interface: [Slint](docs/decisions/20261208-1201-slint-ui.md).
-- Playback: [mpv as a separate process, with the next stream prefetched](docs/decisions/20261208-1226-playback-engine.md).
-- Catalog: [rustypipe for search and radio, yt-dlp for streams](docs/decisions/20261208-1251-resolver-split.md).
+- Interface: Slint.
+- Playback: mpv as a separate process, with the next stream prefetched.
+- Catalog: rustypipe for search and radio, yt-dlp for streams.
 - Account: none, so there are no cookies and no account to ban.
 
 Risks: changes at YouTube can break playback until yt-dlp is updated, and this use is expected to break

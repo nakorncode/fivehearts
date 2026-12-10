@@ -45,6 +45,11 @@ English.
 - Check a change with the command this file names for the repository; loom runs no script of its own.
 <!-- loom:end -->
 
+## Stack
+
+Read [the stack decision](docs/decisions/20261210-0935-stack.md) before planning or changing code. The
+Rust code is the earlier native player and is no longer developed.
+
 ## Checks
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass.
