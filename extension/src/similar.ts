@@ -12,9 +12,12 @@ export function similarLinks(title: string, artist: string): Link[] {
     return [];
   }
   const spaced = (text: string) => encodeURIComponent(text).replaceAll("%20", "+");
-  return [
+  // A path part of only one or two dots is removed from an address, which would then lead elsewhere.
+  const dots = (text: string) => text === "." || text === "..";
+  const links = [
     { label: "Artists", title: `Artists like ${name} on Music-Map`, url: `https://www.music-map.com/${spaced(name.toLowerCase())}` },
     { label: "Last.fm", title: `${title} on Last.fm`, url: `https://www.last.fm/music/${spaced(name)}/_/${spaced(title)}` },
     { label: "Search", title: `Search for songs like ${title}`, url: `https://www.google.com/search?q=${spaced(`songs like "${title}" ${name}`)}` },
   ];
+  return links.filter((link) => link.label === "Search" || !(dots(name) || (link.label === "Last.fm" && dots(title))));
 }

@@ -15,3 +15,9 @@ test("no links without a title or an artist", () => {
   assert.deepEqual(similarLinks("", "A"), []);
   assert.deepEqual(similarLinks("T", ""), []);
 });
+
+test("a name of only dots gets no address it would be dropped from", () => {
+  const labels = (title: string, artist: string) => similarLinks(title, artist).map((link) => link.label);
+  assert.deepEqual(labels("..", "A"), ["Artists", "Search"]);
+  assert.deepEqual(labels("T", "."), ["Search"]);
+});
