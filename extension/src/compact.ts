@@ -14,6 +14,7 @@ export type CompactHost = {
 };
 
 type Source = "queue" | "page";
+type Facts = Pick<Song, "plays" | "year">;
 type PageSong = Song & { element: Element };
 type PageRow = Row & { element: Element };
 
@@ -23,6 +24,7 @@ const COLUMNS: ReadonlyArray<readonly [SortKey, string]> = [
   ["artist", "Artist"],
   ["album", "Album"],
   ["duration", "Time"],
+  ["year", "Year"],
   ["plays", "Plays"],
   ["hearts", "Hearts"],
 ];
@@ -103,20 +105,21 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
   let query = "";
   let heartFilter = "all";
   let drawn = "";
-  // Plays appear on lists but not in the queue, so they are remembered while the page is open.
-  const seenPlays = new Map<string, number>();
+  // Lists print plays and the queue prints the year, so both are remembered while the page is open.
+  const seen = new Map<string, Facts>();
   const read = new WeakMap<Element, unknown>();
 
-  function rememberPlays(): void {
-    for (const node of document.querySelectorAll(ROW_TAG)) {
+  function remember(): void {
+    for (const node of document.querySelectorAll(`${ROW_TAG}, ${QUEUE_TAG}`)) {
       const data = (node as Element & { data?: unknown }).data;
       if (read.get(node) === data) {
         continue;
       }
       read.set(node, data);
-      const song = songFromListData(data);
-      if (song && song.plays !== null) {
-        seenPlays.set(song.videoId, song.plays);
+      const song = node.localName === QUEUE_TAG ? songFromQueueData(data) : songFromListData(data);
+      if (song) {
+        const old = seen.get(song.videoId);
+        seen.set(song.videoId, { plays: song.plays ?? old?.plays ?? null, year: song.year ?? old?.year ?? null });
       }
     }
   }
@@ -244,6 +247,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
         element("td", row.artist),
         albumCell(row.album),
         element("td", formatDuration(row.duration)),
+        element("td", row.year === null ? "" : String(row.year)),
         element("td", formatPlays(row.plays)),
         heartCell(row),
       );
@@ -265,12 +269,12 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
       compactTab.setAttribute("aria-selected", selected);
       classicTab.setAttribute("aria-selected", String(!compact));
     }
-    rememberPlays();
+    remember();
     if (!compact) {
       return;
     }
     const current: Source = source ?? (queueElements().length > 0 ? "queue" : "page");
-    const all: PageRow[] = songsFrom(current).map((song, index) => ({ ...song, index, plays: song.plays ?? seenPlays.get(song.videoId) ?? null, hearts: host.hearts(song.videoId) }));
+    const all: PageRow[] = songsFrom(current).map((song, index) => ({ ...song, index, plays: song.plays ?? seen.get(song.videoId)?.plays ?? null, year: song.year ?? seen.get(song.videoId)?.year ?? null, hearts: host.hearts(song.videoId) }));
     const rows = sortRows(filterRows(all, query, heartFilter), sort);
     const playing = host.playingId();
     const category = host.category();

@@ -4,7 +4,7 @@ import type { Song } from "./songs.ts";
 
 export type Row = Song & { index: number; hearts: number };
 
-export type SortKey = "index" | "title" | "artist" | "album" | "duration" | "plays" | "hearts";
+export type SortKey = "index" | "title" | "artist" | "album" | "duration" | "year" | "plays" | "hearts";
 
 export type Sort = { key: SortKey; descending: boolean };
 

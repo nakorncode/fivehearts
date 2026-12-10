@@ -9,6 +9,7 @@ export type Song = {
   album: Album | null;
   duration: number | null;
   plays: number | null;
+  year: number | null;
 };
 
 type Run = { text: string; pageType: string; browseId: string };
@@ -94,6 +95,12 @@ function firstPart(runs: Run[]): string {
   return joined(runs).split(" • ")[0]?.trim() ?? "";
 }
 
+// The last part of a song's byline is its year; a video's byline ends in likes.
+function yearOf(byline: string): number | null {
+  const last = byline.split(" • ").at(-1)?.trim() ?? "";
+  return /^(19|20)\d\d$/.test(last) ? Number(last) : null;
+}
+
 export function songFromQueueData(data: unknown): Song | null {
   const videoId = text(at(data, "videoId"));
   if (videoId === "") {
@@ -107,6 +114,7 @@ export function songFromQueueData(data: unknown): Song | null {
     album: albumIn(byline),
     duration: parseDuration(joined(runsOf(at(data, "lengthText")))),
     plays: null,
+    year: yearOf(joined(byline)),
   };
 }
 
@@ -138,6 +146,7 @@ export function songFromListData(data: unknown): Song | null {
     album: albumIn(flex.flat()),
     duration: parseDuration(joined(fixed[0] ?? [])),
     // Only a whole column or byline part counts, never the title.
+    year: null,
     plays: flex.slice(1).flatMap((runs) => joined(runs).split(" • ")).map(parsePlays).find((value) => value !== null) ?? null,
   };
 }

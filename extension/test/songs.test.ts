@@ -12,6 +12,7 @@ test("a queue song gives artist, album and time", () => {
     album: { name: "Your Name.", browseId: "MPREb_1" },
     duration: 538,
     plays: null,
+    year: 2016,
   });
 });
 
@@ -52,7 +53,7 @@ test("durations round trip", () => {
 });
 
 function row(index: number, title: string, hearts: number, duration: number | null): Row {
-  return { index, title, hearts, duration, plays: null, videoId: title, artist: "A", album: null };
+  return { index, title, hearts, duration, plays: null, year: null, videoId: title, artist: "A", album: null };
 }
 
 const rows = [row(0, "b", 2, null), row(1, "a", 5, 100), row(2, "c", 0, 50)];
@@ -93,4 +94,12 @@ test("plays sort most first, with unknown ones last", () => {
   const list = [{ ...row(0, "a", 0, null), plays: 5 }, row(1, "b", 0, null), { ...row(2, "c", 0, null), plays: 9 }];
   assert.deepEqual(nextSort({ key: "index", descending: false }, "plays"), { key: "plays", descending: true });
   assert.equal(titles(sortRows(list, { key: "plays", descending: true })), "cab");
+});
+
+test("a video byline gives no year, and unknown years sort last", () => {
+  const video = songFromQueueData({ videoId: "v", longBylineText: { runs: [{ text: "A • 370M views • 3.5M likes" }] } });
+  assert.equal(video?.year, null);
+  const list = [row(0, "a", 0, null), { ...row(1, "b", 0, null), year: 2020 }, { ...row(2, "c", 0, null), year: 2001 }];
+  assert.equal(titles(sortRows(list, { key: "year", descending: false })), "cba");
+  assert.equal(titles(sortRows(list, { key: "year", descending: true })), "bca");
 });
