@@ -54,7 +54,7 @@ Highest id used: R36
 | R29 | Classic and compact tabs, with a table of the current queue or playlist: title, artist, album link, duration and hearts, with sort, filter and play | 20261210-1100-compact-view | done |
 | R12 | Plays column, and sort by it | 20261210-1115-plays-column | done |
 | R30 | Release year or date column | 20261210-1125-release-year | done |
-| R31 | Table of all songs the user has rated | none | not started |
+| R31 | Table of all songs the user has rated | 20261210-1135-rated-songs | in progress |
 
 ## 6. Hearts and data
 
