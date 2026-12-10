@@ -41,6 +41,7 @@ The version is the one in `package.json`.
 - `src/songs.ts`: reads songs from the data of the page's elements.
 - `src/table.ts`: sorting and filtering of the compact table.
 - `src/details.ts`: what is kept about rated songs beside their ratings.
+- `src/similar.ts`: links to outside sites about similar songs.
 - `src/compact.ts`: the Classic and Compact switch and the song table.
 - `src/presets.ts`: the one-time suggestion of heart categories.
 - `src/sync.ts`, `src/syncer.ts`: merging and the sync with the browser account.

@@ -1,6 +1,7 @@
 // The compact view: a Classic/Compact switch and a song table over the page.
 import { EMPTY, FILLED, FILTER_CHOICES, QUEUE_TAG, ROW_TAG, type StorageLike } from "./library.ts";
 import { emptyDetails, loadDetails, mergeDetails, saveDetails, type Details, type DetailsById } from "./details.ts";
+import { similarLinks } from "./similar.ts";
 import { formatDuration, formatPlays, songFromListData, songFromQueueData, type Album, type Song } from "./songs.ts";
 import { filterRows, nextSort, sortRows, type Row, type Sort, type SortKey } from "./table.ts";
 
@@ -206,6 +207,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
     cell.append(control);
     head.append(cell);
   }
+  head.append(element("th", "Similar"));
   const body = table.createTBody();
   panel.append(sourceSelect, search, heartSelect, count, table);
 
@@ -271,6 +273,19 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
     return cell;
   }
 
+  function similarCell(row: PageRow): HTMLTableCellElement {
+    const cell = element("td");
+    for (const link of similarLinks(row.title, row.artist)) {
+      const anchor = element("a", link.label);
+      anchor.href = link.url;
+      anchor.title = link.title;
+      anchor.target = "_blank";
+      anchor.rel = "noopener noreferrer";
+      cell.append(anchor, " ");
+    }
+    return cell;
+  }
+
   function draw(rows: PageRow[], playing: string | null): void {
     body.textContent = "";
     for (const row of rows) {
@@ -286,6 +301,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
         element("td", row.year === null ? "" : String(row.year)),
         element("td", formatPlays(row.plays)),
         heartCell(row),
+        similarCell(row),
       );
       body.append(line);
     }
