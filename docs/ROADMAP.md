@@ -68,7 +68,7 @@ Highest id used: R36
 | ID | Item | Work | Status |
 |---|---|---|---|
 | R34 | Find outside services that list similar songs well, and link to them from a table row | 20261210-1245-similar-links | done |
-| R35 | Keep playing past the "still listening?" dialog | 20261210-1305-keep-playing | in progress |
+| R35 | Keep playing past the "still listening?" dialog | 20261210-1305-keep-playing | done |
 | R36 | Switch between song and video mode, if possible without getting around Premium | none | not started |
 
 ## 8. Release (always last)

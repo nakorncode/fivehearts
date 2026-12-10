@@ -1,6 +1,6 @@
 ---
 id: 20261210-1305-keep-playing
-status: active
+status: done
 created: 2026-12-10T13:05+07:00
 kind: feature
 ---
@@ -23,9 +23,9 @@ Withdrawn: faking user activity, and replacing the video element's pause method.
 
 ## Acceptance
 
-- [ ] A shown dialog is answered once and playback resumes. Test.
-- [ ] A hidden dialog is left alone. Test.
-- [ ] With the setting off nothing happens. Test.
+- [x] A shown dialog is answered once and playback resumes. Test.
+- [x] A hidden dialog is left alone. Test.
+- [x] With the setting off nothing happens. Test.
 
 ## Out of scope
 
