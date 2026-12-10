@@ -86,3 +86,23 @@ test("the page source ignores the classic filter and skips hidden pages", () => 
     dom.window.close();
   }
 });
+
+test("a queue song shows the plays seen on a list row of the same song", () => {
+  const dom = new JSDOM(
+    "<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar><ytmusic-player-queue-item></ytmusic-player-queue-item>" +
+      "<ytmusic-responsive-list-item-renderer></ytmusic-responsive-list-item-renderer></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    const { document } = dom.window;
+    Object.assign(document.querySelector("ytmusic-player-queue-item")!, { data: queueData("one", "First", "A", "X", "1:00") });
+    Object.assign(document.querySelector("ytmusic-responsive-list-item-renderer")!, {
+      data: listData("one", [[{ text: "First" }], [{ text: "Song • A • 5M plays" }]]),
+    });
+    dom.window.eval(fs.readFileSync(path.join(outDir, "content.js"), "utf8"));
+    document.querySelectorAll<HTMLButtonElement>("#fivehearts-views button")[1]!.click();
+    assert.match(document.querySelector('#fivehearts-compact tr[data-song="one"]')!.textContent ?? "", /5M/);
+  } finally {
+    dom.window.close();
+  }
+});

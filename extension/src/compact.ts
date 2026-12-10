@@ -1,6 +1,6 @@
 // The compact view: a Classic/Compact switch and a song table over the page.
 import { EMPTY, FILLED, FILTER_CHOICES, QUEUE_TAG, ROW_TAG, type StorageLike } from "./library.ts";
-import { formatDuration, songFromListData, songFromQueueData, type Album, type Song } from "./songs.ts";
+import { formatDuration, formatPlays, songFromListData, songFromQueueData, type Album, type Song } from "./songs.ts";
 import { filterRows, nextSort, sortRows, type Row, type Sort, type SortKey } from "./table.ts";
 
 export const VIEW_KEY = "fivehearts.view.v1";
@@ -23,6 +23,7 @@ const COLUMNS: ReadonlyArray<readonly [SortKey, string]> = [
   ["artist", "Artist"],
   ["album", "Album"],
   ["duration", "Time"],
+  ["plays", "Plays"],
   ["hearts", "Hearts"],
 ];
 
@@ -102,6 +103,23 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
   let query = "";
   let heartFilter = "all";
   let drawn = "";
+  // Plays appear on lists but not in the queue, so they are remembered while the page is open.
+  const seenPlays = new Map<string, number>();
+  const read = new WeakMap<Element, unknown>();
+
+  function rememberPlays(): void {
+    for (const node of document.querySelectorAll(ROW_TAG)) {
+      const data = (node as Element & { data?: unknown }).data;
+      if (read.get(node) === data) {
+        continue;
+      }
+      read.set(node, data);
+      const song = songFromListData(data);
+      if (song && song.plays !== null) {
+        seenPlays.set(song.videoId, song.plays);
+      }
+    }
+  }
   let drawnElements: Element[] = [];
 
   const style = element("style", STYLE);
@@ -226,6 +244,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
         element("td", row.artist),
         albumCell(row.album),
         element("td", formatDuration(row.duration)),
+        element("td", formatPlays(row.plays)),
         heartCell(row),
       );
       body.append(line);
@@ -246,11 +265,12 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
       compactTab.setAttribute("aria-selected", selected);
       classicTab.setAttribute("aria-selected", String(!compact));
     }
+    rememberPlays();
     if (!compact) {
       return;
     }
     const current: Source = source ?? (queueElements().length > 0 ? "queue" : "page");
-    const all: PageRow[] = songsFrom(current).map((song, index) => ({ ...song, index, hearts: host.hearts(song.videoId) }));
+    const all: PageRow[] = songsFrom(current).map((song, index) => ({ ...song, index, plays: song.plays ?? seenPlays.get(song.videoId) ?? null, hearts: host.hearts(song.videoId) }));
     const rows = sortRows(filterRows(all, query, heartFilter), sort);
     const playing = host.playingId();
     const category = host.category();

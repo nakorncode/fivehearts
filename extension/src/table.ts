@@ -4,7 +4,7 @@ import type { Song } from "./songs.ts";
 
 export type Row = Song & { index: number; hearts: number };
 
-export type SortKey = "index" | "title" | "artist" | "album" | "duration" | "hearts";
+export type SortKey = "index" | "title" | "artist" | "album" | "duration" | "plays" | "hearts";
 
 export type Sort = { key: SortKey; descending: boolean };
 
@@ -43,10 +43,10 @@ export function filterRows<T extends Row>(rows: T[], query: string, heartFilter:
   );
 }
 
-// A click on a new header sorts upwards (hearts downwards); a second click turns it round.
+// A click on a new header sorts upwards (hearts and plays downwards); a second click turns it round.
 export function nextSort(current: Sort, key: SortKey): Sort {
   if (current.key === key) {
     return { key, descending: !current.descending };
   }
-  return { key, descending: key === "hearts" };
+  return { key, descending: key === "hearts" || key === "plays" };
 }

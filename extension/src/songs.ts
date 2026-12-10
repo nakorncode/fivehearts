@@ -8,6 +8,7 @@ export type Song = {
   artist: string;
   album: Album | null;
   duration: number | null;
+  plays: number | null;
 };
 
 type Run = { text: string; pageType: string; browseId: string };
@@ -68,6 +69,21 @@ export function formatDuration(seconds: number | null): string {
   return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
 }
 
+const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 };
+
+// "3.7B plays" or "1,234 plays" as a whole number. "views" is another count and gives null.
+export function parsePlays(value: string): number | null {
+  const match = /(\d[\d,]*(?:\.\d+)?)\s*([KMB])?\s+plays\b/i.exec(value);
+  if (!match) {
+    return null;
+  }
+  return Math.round(Number(match[1]!.replaceAll(",", "")) * (SCALE[(match[2] ?? "").toUpperCase()] ?? 1));
+}
+
+export function formatPlays(plays: number | null): string {
+  return plays === null ? "" : new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 1 }).format(plays);
+}
+
 function albumIn(runs: Run[]): Album | null {
   const run = runs.find((candidate) => candidate.pageType === ALBUM_PAGE && candidate.browseId !== "");
   return run ? { name: run.text, browseId: run.browseId } : null;
@@ -90,6 +106,7 @@ export function songFromQueueData(data: unknown): Song | null {
     artist: firstPart(byline),
     album: albumIn(byline),
     duration: parseDuration(joined(runsOf(at(data, "lengthText")))),
+    plays: null,
   };
 }
 
@@ -120,5 +137,7 @@ export function songFromListData(data: unknown): Song | null {
     artist: (linked ?? parts[0])?.trim() ?? "",
     album: albumIn(flex.flat()),
     duration: parseDuration(joined(fixed[0] ?? [])),
+    // Only a whole column or byline part counts, never the title.
+    plays: flex.slice(1).map((runs) => parsePlays(joined(runs))).find((value) => value !== null) ?? null,
   };
 }

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { formatDuration, parseDuration, songFromListData, songFromQueueData } from "../src/songs.ts";
+import { formatDuration, formatPlays, parseDuration, parsePlays, songFromListData, songFromQueueData } from "../src/songs.ts";
 import { filterRows, nextSort, sortRows, type Row } from "../src/table.ts";
 import { albumRun, listData, queueData } from "./fixtures.ts";
 
@@ -11,6 +11,7 @@ test("a queue song gives artist, album and time", () => {
     artist: "RADWIMPS",
     album: { name: "Your Name.", browseId: "MPREb_1" },
     duration: 538,
+    plays: null,
   });
 });
 
@@ -51,7 +52,7 @@ test("durations round trip", () => {
 });
 
 function row(index: number, title: string, hearts: number, duration: number | null): Row {
-  return { index, title, hearts, duration, videoId: title, artist: "A", album: null };
+  return { index, title, hearts, duration, plays: null, videoId: title, artist: "A", album: null };
 }
 
 const rows = [row(0, "b", 2, null), row(1, "a", 5, 100), row(2, "c", 0, 50)];
@@ -72,4 +73,21 @@ test("filtering combines text and hearts", () => {
 test("a second click on a header turns the order round", () => {
   assert.deepEqual(nextSort({ key: "index", descending: false }, "hearts"), { key: "hearts", descending: true });
   assert.deepEqual(nextSort({ key: "title", descending: false }, "title"), { key: "title", descending: true });
+});
+
+test("plays are read from the page's wording, and views are not plays", () => {
+  assert.equal(parsePlays("3.7B plays"), 3700000000);
+  assert.equal(parsePlays("988M plays"), 988000000);
+  assert.equal(parsePlays("1.2K plays"), 1200);
+  assert.equal(parsePlays("1,234 plays"), 1234);
+  assert.equal(parsePlays("9.8M views"), null);
+  assert.equal(parsePlays(""), null);
+  assert.equal(formatPlays(557000000), "557M");
+  assert.equal(formatPlays(null), "");
+});
+
+test("plays sort most first, with unknown ones last", () => {
+  const list = [{ ...row(0, "a", 0, null), plays: 5 }, row(1, "b", 0, null), { ...row(2, "c", 0, null), plays: 9 }];
+  assert.deepEqual(nextSort({ key: "index", descending: false }, "plays"), { key: "plays", descending: true });
+  assert.equal(titles(sortRows(list, { key: "plays", descending: true })), "cab");
 });
