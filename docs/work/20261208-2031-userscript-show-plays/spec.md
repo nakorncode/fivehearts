@@ -1,6 +1,6 @@
 ---
 id: 20261208-2031-userscript-show-plays
-status: open
+status: dropped
 created: 2026-12-08T20:31+07:00
 kind: feature
 ---

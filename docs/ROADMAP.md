@@ -2,9 +2,9 @@
 
 Optional notes on what may come next. Status follows each row's Work and is written by hand.
 
-The product: a userscript for YouTube Music, later a browser extension, that adds 1-5 heart ratings in several categories, sorting and filtering, and keeps YouTube's own features. The native player of R1 to R11 is history and is no longer developed. The phase order is a proposal.
+The product: a browser extension for YouTube Music with a compact song table and 1-5 heart ratings in several categories, as [the vision](VISION.md) says. The native player of R1 to R11 is history and is no longer developed. The phase order is a proposal, except that the release phase stays last.
 
-Highest id used: R27
+Highest id used: R36
 
 ## 1. Remove the main risks
 
@@ -46,12 +46,36 @@ Highest id used: R27
 | R25 | Close the userscript debts from R19 to R21: a double-click on a heart, the panel over the queue, keyboard focus, two tabs overwriting each other, and rows re-rendered out of order | 20261208-1610-userscript-debts | done |
 | R26 | Check the hearts on album, artist and home pages, which were not tried | 20261208-1735-userscript-page-hearts | done |
 
-## Later
+## 5. Compact view
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R12 | Sort by worldwide popularity of all time | deferred | deferred |
-| R17 | Sync ratings between devices | deferred | deferred |
+| R28 | Find where each table column can come from (plays, release year or date, album link): what the queue, playlist, search and album pages show, and which outside sources could fill the gaps | none | not started |
+| R29 | Classic and compact tabs, with a table of the current queue or playlist: title, artist, album link, duration and hearts, with sort, filter and play | none | not started |
+| R12 | Plays column, and sort by it | none | not started |
+| R30 | Release year or date column | none | not started |
+| R31 | Table of all songs the user has rated | none | not started |
+
+## 6. Hearts and data
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R32 | Remove heart categories, and suggest preset categories at first start | none | not started |
+| R17 | Back up and sync ratings and settings between devices | none | not started |
+
+## 7. Extras
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R34 | Find outside services that list similar songs well, and link to them from a table row | none | not started |
+| R35 | Keep playing past the "still listening?" dialog | none | not started |
+| R36 | Switch between song and video mode, if possible without getting around Premium | none | not started |
+
+## 8. Release (always last)
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R33 | Check everything on the live site and publish to the Chrome Web Store | none | not started |
 
 ## Orders
 
@@ -85,10 +109,6 @@ The spike showed that radio works signed out. See [research](research/20261208-1
 
 A filter on one category acts like a playlist ordered by how much each track is liked.
 
-### R12
-
-Waiting for a source on the YouTube Music page. The native research used the yt-dlp view count, which the userscript does not use. See [research](research/20261208-1138-popularity-data.md).
-
 ### R14
 
 Native player only. Dropped with the change of direction. Revisit only if the native player returns.
@@ -112,3 +132,31 @@ Keep YouTube's own features as they are: Home, Explore, Mix for you and autoplay
 ### R24
 
 Dropped by the owner on 2026-12-08: the goal of no ads is removed. The policy research is in [playback approaches](research/20261208-1137-playback-approaches.md).
+
+### R12
+
+The page shows a rounded "N plays" figure, a count of plays and not of listeners. It was seen in search, album and artist lists; R28 checks the others. The owner accepted reading it on 2026-12-08, and the terms question stays open ([research](research/20261208-1804-view-count-local-access.md)).
+
+### R17
+
+Comes before the release (owner, 2026-12-10). Candidates: a file the user keeps, the user's own Google Drive, a free hosted service. See [research](research/20261208-1734-sync-storage-options.md).
+
+### R28
+
+The owner asked to study outside sources too (2026-12-10). Showing outside data would change the first-version constraint in the vision.
+
+### R29
+
+Native browser elements are fine. Make it work first and style it later (owner, 2026-12-10).
+
+### R31
+
+Only a song id and its hearts are stored today, so title, artist and album must be saved from now on.
+
+### R33
+
+Not urgent. It waits until the other work is finished (owner, 2026-12-10). New rows go in earlier phases. Steps: [STORE.md](../extension/STORE.md).
+
+### R34
+
+The owner listens to anime songs, where one group of songs is split across many singer units, and YouTube Music lists miss some. The extension only links out.
