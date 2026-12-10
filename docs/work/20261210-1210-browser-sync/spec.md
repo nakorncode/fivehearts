@@ -1,6 +1,6 @@
 ---
 id: 20261210-1210-browser-sync
-status: active
+status: done
 created: 2026-12-10T12:10+07:00
 kind: feature
 ---
@@ -25,11 +25,11 @@ Withdrawn: Google Drive and a hosted database, for now.
 
 ## Acceptance
 
-- [ ] Merge tests: additions from both sides, a removal travelling, a conflict, an absent remote, a removed category.
-- [ ] The library is split into items within the limits and read back; a damaged copy is reported, not merged. Test.
-- [ ] With sync off, nothing is sent. With it on, a rating reaches the other device's storage. Test with a fake store.
-- [ ] A write failure shows a message and keeps local ratings. Test.
-- [ ] `npm --prefix extension run check` passes.
+- [x] Merge tests: additions from both sides, a removal travelling, a conflict, an absent remote, a removed category.
+- [x] The library is split into items within the limits and read back; a damaged copy is reported, not merged. Test.
+- [x] With sync off, nothing is sent. With it on, a rating reaches the other device's storage. Test with a fake store.
+- [x] A write failure shows a message and keeps local ratings. Test.
+- [x] `npm --prefix extension run check` passes.
 
 ## Out of scope
 
