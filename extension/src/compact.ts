@@ -59,9 +59,8 @@ function queueElements(): Element[] {
 
 function pageElements(): Element[] {
   // The app keeps earlier pages in the document, hidden.
-  return Array.from(document.querySelectorAll<HTMLElement>(ROW_TAG)).filter(
-    (row) => row.style.display !== "none" && !row.closest("[hidden]"),
-  );
+  // A row hidden by the classic heart filter stays: the table has its own filter.
+  return Array.from(document.querySelectorAll(ROW_TAG)).filter((row) => !row.closest("[hidden]"));
 }
 
 function songsFrom(source: Source): PageSong[] {

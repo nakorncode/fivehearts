@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import { build } from "../build.ts";
-import { queueData } from "./fixtures.ts";
+import { listData, queueData } from "./fixtures.ts";
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-compact-"));
 
@@ -61,6 +61,27 @@ test("the compact tab lists the queue, stores a rating and hides again", async (
 
     classic!.click();
     assert.equal(panel.hidden, true);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("the page source ignores the classic filter and skips hidden pages", () => {
+  const dom = new JSDOM(
+    "<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar>" +
+      '<div><ytmusic-responsive-list-item-renderer style="display: none"></ytmusic-responsive-list-item-renderer></div>' +
+      "<div hidden><ytmusic-responsive-list-item-renderer></ytmusic-responsive-list-item-renderer></div></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    const { document } = dom.window;
+    const [shown, old] = document.querySelectorAll("ytmusic-responsive-list-item-renderer");
+    Object.assign(shown!, { data: listData("one", [[{ text: "First" }]]) });
+    Object.assign(old!, { data: listData("two", [[{ text: "Second" }]]) });
+    dom.window.eval(fs.readFileSync(path.join(outDir, "content.js"), "utf8"));
+    document.querySelectorAll<HTMLButtonElement>("#fivehearts-views button")[1]!.click();
+    const songs = Array.from(document.querySelectorAll<HTMLElement>("#fivehearts-compact tbody tr"), (line) => line.dataset.song);
+    assert.deepEqual(songs, ["one"]);
   } finally {
     dom.window.close();
   }
