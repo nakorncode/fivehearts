@@ -6,7 +6,7 @@ A Manifest V3 extension for Chrome and Edge that adds 1-5 hearts to songs on You
 ## Requirements
 
 - Chrome 111 or later, or Edge 111 or later.
-- Node 22.22.2, 24.15 or later, to build.
+- To build: Node 22.22.2 or a later 22, Node 24.15 or a later 24, or Node 26 or later.
 
 ## Build and load
 
