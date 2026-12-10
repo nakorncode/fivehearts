@@ -670,6 +670,7 @@ export function startPage(): void {
     rate,
     playingId: readSongId,
     ratedIds: () => Object.keys(state.library.ratings),
+    ratingsReadable: () => state.ok,
   });
 
   function refreshAll(): void {

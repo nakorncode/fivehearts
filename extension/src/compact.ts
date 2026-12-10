@@ -14,6 +14,8 @@ export type CompactHost = {
   playingId: () => string | null;
   // Every song with a rating in any category.
   ratedIds: () => string[];
+  // False while the stored ratings cannot be read, so ratedIds does not name them all.
+  ratingsReadable: () => boolean;
 };
 
 type Source = "queue" | "page" | "rated";
@@ -132,7 +134,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
     }
     const ratedIds = host.ratedIds();
     const wanted = ratedIds.join(" ");
-    if (host.storage && (changed || wanted !== keptFor)) {
+    if (host.storage && host.ratingsReadable() && (changed || wanted !== keptFor)) {
       keptFor = wanted;
       kept = saveDetails(host.storage, ratedIds, seen);
     }

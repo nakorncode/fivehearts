@@ -137,3 +137,20 @@ test("rating stores details, and Rated lists known and unknown songs", () => {
     dom.window.close();
   }
 });
+
+test("unreadable ratings leave the stored details alone", () => {
+  const dom = new JSDOM(
+    "<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar><ytmusic-player-queue-item></ytmusic-player-queue-item></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    const { document, localStorage } = dom.window;
+    localStorage.setItem("fivehearts.library.v1", "{broken");
+    localStorage.setItem("fivehearts.songs.v1", '{"old":{"title":"Kept"}}');
+    Object.assign(document.querySelector("ytmusic-player-queue-item")!, { data: queueData("one", "First", "A", "X", "1:00") });
+    dom.window.eval(fs.readFileSync(path.join(outDir, "content.js"), "utf8"));
+    assert.equal(localStorage.getItem("fivehearts.songs.v1"), '{"old":{"title":"Kept"}}');
+  } finally {
+    dom.window.close();
+  }
+});
