@@ -719,6 +719,10 @@ export function startPage(): void {
   });
 
   function refreshAll(): void {
+    // The suggestions are only for a library without categories, however one was added.
+    if (state.library.categories.length > 0) {
+      document.getElementById("fivehearts-presets")?.remove();
+    }
     sync();
     syncListElements();
     applyListView();

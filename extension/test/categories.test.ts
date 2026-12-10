@@ -75,6 +75,18 @@ test("removing keeps what another tab saved while the question was open", () => 
   }
 });
 
+test("the suggestion box leaves when another tab adds a category", () => {
+  const { dom, run, document } = page(null);
+  try {
+    run();
+    dom.window.localStorage.setItem(KEY, JSON.stringify(library));
+    dom.window.dispatchEvent(new dom.window.StorageEvent("storage", { key: KEY }));
+    assert.equal(document.querySelector("#fivehearts-presets"), null);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("the suggestion box adds the ticked categories once", () => {
   const { dom, run, saved, document } = page(null);
   try {
