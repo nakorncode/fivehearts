@@ -13,6 +13,7 @@ export type Song = {
 type Run = { text: string; pageType: string; browseId: string };
 
 const ALBUM_PAGE = "MUSIC_PAGE_TYPE_ALBUM";
+const ARTIST_PAGE = "MUSIC_PAGE_TYPE_ARTIST";
 
 function at(value: unknown, ...keys: string[]): unknown {
   let current = value;
@@ -109,10 +110,14 @@ export function songFromListData(data: unknown): Song | null {
   if (parts.length > 1 && (parts[0] === "Song" || parts[0] === "Video")) {
     parts = parts.slice(1);
   }
+  // The kind word follows the app's language, so a part with an artist link wins.
+  const linked = joined(flex[1] ?? [])
+    .split(" • ")
+    .find((part) => flex[1]?.some((run) => run.pageType === ARTIST_PAGE && part.includes(run.text)));
   return {
     videoId,
     title: joined(flex[0] ?? []),
-    artist: parts[0]?.trim() ?? "",
+    artist: (linked ?? parts[0])?.trim() ?? "",
     album: albumIn(flex.flat()),
     duration: parseDuration(joined(fixed[0] ?? [])),
   };

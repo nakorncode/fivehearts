@@ -23,6 +23,20 @@ test("a search row drops the kind from the artist and finds the album column", (
   assert.equal(song?.duration, null);
 });
 
+test("a search row in another language still names the artist", () => {
+  const artist = {
+    text: "RADWIMPS",
+    navigationEndpoint: {
+      browseEndpoint: {
+        browseId: "UC1",
+        browseEndpointContextSupportedConfigs: { browseEndpointContextMusicConfig: { pageType: "MUSIC_PAGE_TYPE_ARTIST" } },
+      },
+    },
+  };
+  const song = songFromListData(listData("v3", [[{ text: "Sparkle" }], [{ text: "Titre" }, { text: " • " }, artist]]));
+  assert.equal(song?.artist, "RADWIMPS");
+});
+
 test("data without a video id is not a song", () => {
   assert.equal(songFromListData({}), null);
   assert.equal(songFromQueueData(undefined), null);
