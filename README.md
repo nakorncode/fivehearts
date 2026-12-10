@@ -1,5 +1,9 @@
 # fivehearts
 
+The product is now a browser extension for YouTube Music: see [extension/](extension/README.md) and
+[docs/VISION.md](docs/VISION.md). The text below describes the earlier native player, which is no longer
+developed.
+
 A personal YouTube Music player built around 1-5 heart ratings in several categories. A native Rust
 desktop app with no web view, because the YouTube Music PWA uses too much memory and there is no
 official desktop player.

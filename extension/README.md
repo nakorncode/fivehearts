@@ -1,44 +1,41 @@
 # fivehearts extension
 
-This folder packages the fivehearts userscript as an unpacked Manifest V3 extension for
-Chrome and Edge. It adds 1-5 hearts to songs on YouTube Music (https://music.youtube.com).
-
-The extension is not published to the Chrome Web Store or Edge Add-ons. Load it from this folder.
+A Manifest V3 extension for Chrome and Edge that adds 1-5 hearts to songs on YouTube Music
+(https://music.youtube.com). It is written in TypeScript. It is not published yet.
 
 ## Requirements
 
-- Chrome 111 or later, or Edge 111 or later (the content script uses `"world": "MAIN"`).
+- Chrome 111 or later, or Edge 111 or later.
+- Node 22.22.2, 24.15 or later, to build.
 
-## Load unpacked in Chrome
+## Build and load
 
-1. Open `chrome://extensions`.
-2. Turn on **Developer mode**.
-3. Click **Load unpacked**.
-4. Choose the `extension` folder of this repository.
-
-## Load unpacked in Edge
-
-1. Open `edge://extensions`.
-2. Turn on **Developer mode**.
-3. Click **Load unpacked**.
-4. Choose the `extension` folder of this repository.
-
-## Keeping the code in step
-
-`extension/fivehearts.js` is a copy of `userscript/fivehearts.user.js`. The userscript is the
-single source. After you change `userscript/fivehearts.user.js`, rebuild the copy:
+Run these in this folder:
 
 ```
-node extension/build.js
+npm ci
+npm run build
 ```
 
-Then reload the extension on the extensions page.
+Then open `chrome://extensions` (or `edge://extensions`), turn on **Developer mode**, click
+**Load unpacked** and choose `extension/dist`. After a change, build again and reload the extension.
 
-## Test
+An earlier copy loaded from the `extension` folder itself no longer works: remove it and load `dist`.
+Ratings are kept in the site's own storage, so they stay.
 
-```
-node --test extension/test/extension.test.js
-```
+## Commands
 
-The test checks the manifest fields, that the manifest version matches the userscript
-`@version`, and that `extension/fivehearts.js` is identical to the userscript.
+| Command | What it does |
+| --- | --- |
+| `npm run check` | Type check, build and tests |
+| `npm run build` | Write the unpacked extension to `dist` |
+| `npm run pack` | Write the store zip to `dist-zip` |
+| `npm run store:publish` | Upload the zip and submit it; see [STORE.md](STORE.md) |
+
+The version is the one in `package.json`.
+
+## Layout
+
+- `src/library.ts`: ratings, categories, filters, import and export, with no page access.
+- `src/page.ts`: the controls on the YouTube Music page.
+- `src/content.ts`: the entry point.

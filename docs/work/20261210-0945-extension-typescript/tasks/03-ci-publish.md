@@ -1,8 +1,8 @@
 ---
 id: 03
-status: open
+status: done
 blocked_by: [02]
-owns: [.gitignore, .github/workflows, extension/pack.ts, extension/publish.ts, extension/test/pack.test.ts, extension/test/publish.test.ts, extension/README.md, extension/STORE.md, AGENTS.md, README.md]
+owns: [extension/package.json, extension/package-lock.json, .gitignore, .github/workflows, extension/pack.ts, extension/publish.ts, extension/test/pack.test.ts, extension/test/publish.test.ts, extension/README.md, extension/STORE.md, AGENTS.md, README.md]
 ---
 
 # Store package, CI, publish workflow and guide
@@ -14,9 +14,9 @@ credentials.
 
 ## Acceptance
 
-- [ ] `npm --prefix extension run check` and `npm --prefix extension run pack` pass.
-- [ ] The publish test uses a fake `fetch` and never touches the network.
-- [ ] `AGENTS.md` names the new check outside the loom block; the userscript and old extension lines are gone.
+- [x] `npm --prefix extension run check` and `npm --prefix extension run pack` pass.
+- [x] The publish test uses a fake `fetch` and never touches the network.
+- [x] `AGENTS.md` names the new check outside the loom block; the userscript and old extension lines are gone.
 
 ## Notes
 
@@ -45,3 +45,5 @@ credentials.
 - `AGENTS.md`, below the loom block only: replace the two `node --test` lines with
   `npm --prefix extension run check`. `README.md`: add a short note at the top that the product is now
   the extension in `extension/`, and that the text below describes the old Rust player.
+
+Ran `npm --prefix extension run check` (53 tests pass) and `pack`. Workflows were not linted or run.

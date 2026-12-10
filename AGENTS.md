@@ -53,6 +53,5 @@ Rust code is the earlier native player and is no longer developed.
 ## Checks
 
 - `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass.
-- `node --test userscript/test/fivehearts.test.js` must pass.
-- `node --test extension/test/extension.test.js` must pass.
+- `npm --prefix extension run check` must pass (run `npm --prefix extension ci` first).
 - `cargo run --release --example smoke` and `pwsh scripts/measure.ps1` need the network and the helper programs in `.tools`.
