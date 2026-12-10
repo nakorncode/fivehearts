@@ -46,3 +46,20 @@ test("the built script adds five hearts to a song row and stores a click", () =>
     dom.window.close();
   }
 });
+
+test("a song row's heart buttons carry the title the row prints", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-responsive-list-item-renderer><div class="title-column">' +
+      '<yt-formatted-string><a href="watch?v=abc123">Sparkle</a></yt-formatted-string></div>' +
+      "</ytmusic-responsive-list-item-renderer></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    dom.window.eval(bundle);
+    const fourth = dom.window.document.querySelector('ytmusic-responsive-list-item-renderer button[data-hearts="4"]');
+    assert.equal(fourth?.getAttribute("aria-label"), "Rate 4 of 5 hearts: Sparkle");
+  } finally {
+    dom.window.close();
+  }
+});
