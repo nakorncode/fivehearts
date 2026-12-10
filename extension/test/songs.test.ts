@@ -82,6 +82,9 @@ test("plays are read from the page's wording, and views are not plays", () => {
   assert.equal(parsePlays("1,234 plays"), 1234);
   assert.equal(parsePlays("9.8M views"), null);
   assert.equal(parsePlays(""), null);
+  assert.equal(parsePlays("The 100 Plays Collection"), null);
+  const columns = [[{ text: "T" }], [{ text: "Song • A • 5M plays" }], [{ text: "Top 10 Plays" }]];
+  assert.equal(songFromListData(listData("one", [columns[0]!, columns[2]!, columns[1]!]))?.plays, 5000000);
   assert.equal(formatPlays(557000000), "557M");
   assert.equal(formatPlays(null), "");
 });

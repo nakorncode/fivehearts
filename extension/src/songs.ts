@@ -73,7 +73,7 @@ const SCALE: Record<string, number> = { K: 1e3, M: 1e6, B: 1e9 };
 
 // "3.7B plays" or "1,234 plays" as a whole number. "views" is another count and gives null.
 export function parsePlays(value: string): number | null {
-  const match = /(\d[\d,]*(?:\.\d+)?)\s*([KMB])?\s+plays\b/i.exec(value);
+  const match = /^(\d[\d,]*(?:\.\d+)?)\s*([KMB])?\s+plays$/i.exec(value.trim());
   if (!match) {
     return null;
   }
@@ -138,6 +138,6 @@ export function songFromListData(data: unknown): Song | null {
     album: albumIn(flex.flat()),
     duration: parseDuration(joined(fixed[0] ?? [])),
     // Only a whole column or byline part counts, never the title.
-    plays: flex.slice(1).map((runs) => parsePlays(joined(runs))).find((value) => value !== null) ?? null,
+    plays: flex.slice(1).flatMap((runs) => joined(runs).split(" • ")).map(parsePlays).find((value) => value !== null) ?? null,
   };
 }
