@@ -1,6 +1,6 @@
 ---
 id: 20261210-1400-browser-tests
-status: active
+status: done
 created: 2026-12-10T14:00+07:00
 kind: feature
 ---
@@ -25,10 +25,10 @@ Withdrawn: running the browser tests against the live site.
 
 ## Acceptance
 
-- [ ] `npm --prefix extension run e2e` loads the built extension and passes: table, rating, sync round trip.
-- [ ] Heart buttons in the table and in list rows carry the song's title. Test.
-- [ ] `npm --prefix extension run check` passes.
-- [ ] AGENTS.md says when to run the browser tests and how to look around with agent-browser.
+- [x] `npm --prefix extension run e2e` loads the built extension and passes: table, rating, sync round trip.
+- [x] Heart buttons in the table and in list rows carry the song's title. Test.
+- [x] `npm --prefix extension run check` passes.
+- [x] AGENTS.md says when to run the browser tests and how to look around with agent-browser.
 
 ## Out of scope
 
