@@ -69,7 +69,6 @@ Highest id used: R36
 |---|---|---|---|
 | R34 | Find outside services that list similar songs well, and link to them from a table row | 20261210-1245-similar-links | done |
 | R35 | Keep playing past the "still listening?" dialog | 20261210-1305-keep-playing | done |
-| R36 | Switch between song and video mode, if possible without getting around Premium | none | not started |
 
 ## 8. Release (always last)
 
@@ -90,6 +89,7 @@ Highest id used: R36
 | R14 | Media keys and the Windows now-playing panel | dropped | dropped |
 | R16 | Install the native app and keep the stream resolver up to date | dropped | dropped |
 | R24 | Block ads in the player | dropped | dropped |
+| R36 | Switch between song and video mode, if possible without getting around Premium | dropped | dropped |
 
 ## Notes
 
@@ -163,4 +163,4 @@ The owner listens to anime songs, where one group of songs is split across many 
 
 ### R36
 
-Set aside: branch loom/20261210-1320-song-video-mode. The app disables and hides its own song/video switch on the browser looked at; the vision rules out forcing it. Drop the row, or retry on a Premium account.
+Dropped for now by the owner on 2026-12-10. The app disables and hides its own song/video switch on the browser looked at, and the vision rules out forcing it. The research is kept on branch loom/20261210-1320-song-video-mode.
