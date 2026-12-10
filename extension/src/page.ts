@@ -284,6 +284,10 @@ export function startPage(): void {
     if (!window.confirm(`Remove the category "${name}" and its ratings of ${count} songs?`)) {
       return;
     }
+    // Another tab may have saved while the question was open, before its storage event arrives.
+    if (store !== null && state.ok) {
+      ({ library: state.library, ok: state.ok } = load(store));
+    }
     state.library = removeCategory(state.library, name);
     try {
       if (store !== null) save(store, state.library, state.ok);

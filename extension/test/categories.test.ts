@@ -59,6 +59,22 @@ test("Remove category asks first", () => {
   }
 });
 
+test("removing keeps what another tab saved while the question was open", () => {
+  const { dom, run, saved, document } = page(library);
+  try {
+    dom.window.localStorage.setItem("fivehearts.category.v1", "fun");
+    dom.window.confirm = () => {
+      dom.window.localStorage.setItem(KEY, JSON.stringify({ ...library, ratings: { ...library.ratings, d: { slow: 5 } } }));
+      return true;
+    };
+    run();
+    document.querySelector<HTMLButtonElement>(".fivehearts-remove-category")!.click();
+    assert.deepEqual(saved()!.ratings, { a: { overall: 2 }, c: { slow: 4 }, d: { slow: 5 } });
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("the suggestion box adds the ticked categories once", () => {
   const { dom, run, saved, document } = page(null);
   try {
