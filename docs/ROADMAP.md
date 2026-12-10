@@ -4,7 +4,7 @@ Optional notes on what may come next. Status follows each row's Work and is writ
 
 The product: a userscript for YouTube Music, later a browser extension, that adds 1-5 heart ratings in several categories, sorting and filtering, and keeps YouTube's own features. The native player of R1 to R11 is history and is no longer developed. The phase order is a proposal.
 
-Highest id used: R26
+Highest id used: R27
 
 ## 1. Remove the main risks
 
@@ -52,6 +52,12 @@ Highest id used: R26
 |---|---|---|---|
 | R12 | Sort by worldwide popularity of all time | deferred | deferred |
 | R17 | Sync ratings between devices | deferred | deferred |
+
+## Orders
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R27 | Move the extension to TypeScript with a build, tests, CI and a Chrome Web Store package and publish workflow | none | not started |
 
 ## Not doing
 
