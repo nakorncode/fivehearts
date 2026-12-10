@@ -7,7 +7,8 @@ These steps need your own accounts, so only you can do them. Facts and their sou
 ## Once
 
 1. Register as a Chrome Web Store developer. There is a one-time fee (check the amount).
-2. Turn on two-step verification for that Google account (check: required to publish).
+2. Turn on two-step verification for that Google account (check: required to publish). In the Developer
+   Dashboard, under Account, verify the publisher contact email (check: required to publish).
 3. Run `npm ci` and `npm run pack` here. In the Developer Dashboard, create a new item and upload
    `dist-zip/fivehearts-<version>.zip` by hand (check: the API cannot create an item).
 4. Fill in the listing: description, at least one screenshot of 1280x800 or 640x400, and the privacy
