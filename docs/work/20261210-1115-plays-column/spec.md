@@ -1,6 +1,6 @@
 ---
 id: 20261210-1115-plays-column
-status: active
+status: done
 created: 2026-12-10T11:15+07:00
 kind: feature
 ---
@@ -24,9 +24,9 @@ Withdrawn: outside play counts.
 
 ## Acceptance
 
-- [ ] "3.7B plays", "988M plays", "1.2K plays" and "1,234 plays" parse to whole numbers; "9.8M views" and empty text give none. Tests.
-- [ ] The column sorts, most first on the first click, with songs without a figure last. Tests.
-- [ ] A queue song shows the figure seen on a list row of the same song. Test on a simulated page.
+- [x] "3.7B plays", "988M plays", "1.2K plays" and "1,234 plays" parse to whole numbers; "9.8M views" and empty text give none. Tests.
+- [x] The column sorts, most first on the first click, with songs without a figure last. Tests.
+- [x] A queue song shows the figure seen on a list row of the same song. Test on a simulated page.
 
 ## Out of scope
 
