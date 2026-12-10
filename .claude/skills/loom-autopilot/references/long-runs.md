@@ -13,7 +13,7 @@ container, a virtual machine or a sandbox runtime.
 
 ## Claude Code
 
-- Keep going: type the goal line of `../SKILL.md` section 0 as `/goal`. A separate model judges the
+- Keep going: optional. Type the goal line of `../SKILL.md` section 0 as `/goal`, if wanted. A separate model judges the
   condition met or impossible. `/goal` also works with `claude -p`. Documented; untried.
 - Permission: for an unattended run use `--permission-mode auto`, or `dontAsk` with an allow list.
   `--permission-prompts none` needs Claude Code 2.1.259 or later. Documented; untried.

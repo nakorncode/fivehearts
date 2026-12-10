@@ -25,6 +25,10 @@ choice to weigh as below, and a settled term is written into the file at once.
 Weigh each choice the user has not made. The rule depends on whether the work item has an
 `interview.md`.
 
+When a choice rests on facts you do not reliably know, such as how an outside tool behaves today or how the
+options compare, run `../loom-research/SKILL.md` for it without being asked, and cite its record as the source of
+the choice, as `../loom-interview/SKILL.md` does.
+
 With an `interview.md`, the owner settles the toss-ups. When you are at least 75 percent sure of your
 recommendation, decide it and give it the source `assistant`; it needs no later review. When you are
 less sure, ask it: put every such choice into one round of plain chat text, in the round format of
@@ -32,10 +36,14 @@ less sure, ask it: put every such choice into one round of plain chat text, in t
 turn and wait. Record each answer with the user's words and the date as its source. Send the user to
 `loom-interview` instead when the choices form a tree.
 
+A choice taken from an unanswered round, one the owner was asked and has not answered, gets a source starting
+with `proposed`, such as `proposed by assistant`, never `assistant`: the owner did not see it decided.
+
 Without an `interview.md`, the interview is optional, and skipping it hands the choices to you. Ask
 nothing. When you are at least 75 percent sure of your recommendation, decide it and give it the
-source `assistant`. When you are less sure, decide it with your recommendation and give it a source
-that starts with `proposed`, such as `proposed by assistant`. Do not send the user to `loom-interview`,
+source `assistant`. When you are less sure, decide it with your recommendation. A choice that binds nothing else, one that no
+other row, task, decision or work item reads, gets a source that starts with `noted`, such as `noted by
+assistant`. Any other gets a source that starts with `proposed`, such as `proposed by assistant`. Do not send the user to `loom-interview`,
 and do not stop: the run goes on. The Why column of a `proposed` row says why the choice was unsure and
 what it costs if it is wrong.
 
@@ -54,6 +62,11 @@ the local time and a short slug, and copy the template into `spec.md`. Done when
 its source, every acceptance item can be checked, and the text holds no code blocks or source paths.
 An acceptance item may name a command inline. The template headings and the word limits (a spec of at
 most 2,500 words, a task 1,200) are advice, not a rule.
+
+Before the tasks are written, the spec names the registration points of the change in its `Registration
+points` section: each place outside the code that the change must also touch. The places are the README
+skill table, the install lines of loom-init, the managed block of the instruction file and its template, the
+copies and lock file from the sync, the CHANGELOG, GLOSSARY.md, and the tests that name skills.
 
 Size the spec to the order. A small order gets a short spec with a few decisions and acceptance items.
 A larger order gets the full spec. Every order still gets a work item folder, with the same files as a
@@ -78,6 +91,7 @@ order gets one task. Tasks run one at a time, as `../loom-implement/SKILL.md` de
 - Name in the task the check to run, taken from the repository's instruction file, and the cases it
   must cover. Write the test first when the task is a fix or a new behaviour.
 - Every spec acceptance item is covered by some task.
+- Every registration point of the spec is owned by some task, or marked not touched with its reason.
 
 ## 4. Decisions that outlive the work item
 
@@ -103,10 +117,11 @@ source starting with `proposed`.
 
 ## Next step
 
-End with one recommended command and at most two alternatives, each on its own line in a code block
-and written for the harness in use: `/name` in Claude Code, `$name` in Codex, `@name` in OpenCode.
-Add the work item id when there is one. Start none of them yourself.
+End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.
+Put each command in a code block under its label, written for the harness in use: `/name` in Claude Code,
+`$name` in Codex, `@name` in OpenCode. Add the work item id when there is one.
+A reply with the letter is the user's order to run that item. Start none until the user picks one.
 
 Unless called from `loom-implement`, recommend `loom-implement <id>`. Alternatives are
 `loom-interview <id>` when a decision should be reopened, and `loom-review-proposed <id>` when the
-spec holds `proposed` rows. Use at most two alternatives in all.
+spec holds `proposed` rows. Use at most two alternatives in all. While a round of questions waits, no menu follows.

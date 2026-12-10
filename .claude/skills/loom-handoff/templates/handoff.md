@@ -2,6 +2,7 @@
 id: <YYYYMMDD-HHmm-slug, equal to the file name>
 created: <ISO 8601 with offset>
 work_item: <work item id, or none>
+target_repository: <name of the repository the next session works in, such as loom; never a path>
 status: active
 superseded_by: none
 ---
@@ -18,7 +19,7 @@ superseded_by: none
 
 ## Recheck
 
-- <a command or a read that shows the State above still holds, one per line>
+- <a command or a read that shows the State above still holds, one per line; for a claim about a loom skill, the path of its SKILL.md>
 
 ## Next step
 

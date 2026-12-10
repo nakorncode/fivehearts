@@ -8,7 +8,9 @@ metadata:
 
 # loom-review-proposed
 
-A `proposed` decision is one that an unattended run chose while it was less than 75 percent sure. It
+A `proposed` decision is one that an unattended run chose while it was less than 75 percent sure and that
+binds something else. A choice that binds nothing else is recorded as `noted` instead, and is not reviewed
+here. It
 stays in the decision table of the work item's `spec.md` as the record. The user confirms, changes or
 reverts it here. Chat in the user's language; every file this skill writes is English.
 
@@ -96,15 +98,19 @@ Revert section lets it resolve.
 
 ## Next step
 
-End with one recommended command and at most two alternatives, each on its own line in a code block
-and written for the harness in use: `/name` in Claude Code, `$name` in Codex, `@name` in OpenCode.
-Add the work item id when there is one. Start none of them yourself.
+End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.
+Put each command in a code block under its label, written for the harness in use: `/name` in Claude Code,
+`$name` in Codex, `@name` in OpenCode. Add the work item id when there is one.
+A reply with the letter is the user's order to run that item. Start none until the user picks one.
 
-While the summary waits for an answer, ask for the reply instead of recommending a command that would
-repeat it. After applying a reply, recommend the first line when this turn wrote a follow-up task
-file, and the second line otherwise:
+While the summary waits for an answer, ask for the reply, with no menu: its letters would collide with
+the answers. After applying a reply, recommend the first command when this turn wrote a follow-up task
+file, and the second one otherwise:
 
 ```
 /loom-implement <id>
+```
+
+```
 /loom-roadmap
 ```

@@ -95,12 +95,22 @@ Without a work item id, print the report in chat only: the verdict, what was che
 
 ## Next step
 
-End with one recommended command and at most two alternatives, each on its own line in a code block and written for the harness in use: `/name` in Claude Code, `$name` in Codex, `@name` in OpenCode. Add the work item id when there is one. Start none of them yourself.
+End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.
+Put each command in a code block under its label, written for the harness in use: `/name` in Claude Code,
+`$name` in Codex, `@name` in OpenCode. Add the work item id when there is one.
+A reply with the letter is the user's order to run that item. Start none until the user picks one.
+When loom-implement called this run, give no menu: return the report, and the caller goes on.
 
-The first line is the recommended command. After a work item review, `loom-implement <id>` closes a passing item. A failing direct run writes no task: `loom-implement <id>` reviews the item again and writes it. After a passing direct run that read uncommitted work, ask the owner about committing those paths and recommend no closing command until they are committed, unless the finish mode is `do-nothing`. The other lines are alternatives.
+A is the first command that applies. After a work item review, `loom-implement <id>` closes a passing item. A failing direct run writes no task: `loom-implement <id>` reviews the item again and writes it. After a passing direct run that read uncommitted work, ask the owner about committing those paths, with no menu, until they are committed, unless the finish mode is `do-nothing`. The other commands are alternatives.
 
 ```
 /loom-implement <id>
+```
+
+```
 /loom-roadmap
+```
+
+```
 /loom-interview
 ```

@@ -120,11 +120,12 @@ The interview is done when the frontier is empty. Post one summary in the chat l
 
 ## Next step
 
-End with one recommended command and at most two alternatives, each on its own line in a code block
-and written for the harness in use: `/name` in Claude Code, `$name` in Codex, `@name` in OpenCode.
-Add the work item id when there is one. Start none of them yourself.
+End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.
+Put each command in a code block under its label, written for the harness in use: `/name` in Claude Code,
+`$name` in Codex, `@name` in OpenCode. Add the work item id when there is one.
+A reply with the letter is the user's order to run that item. Start none until the user picks one.
 
 After the summary recommend `loom-implement <id>`, which writes the spec and does the work.
 The alternatives are `loom-spec <id>` for the spec only and, when the work belongs in a fresh
 session, `loom-handoff`. A reply that corrects or adds an answer updates the record and the summary,
-then recommends again.
+then recommends again. While a round of questions waits, no menu follows.

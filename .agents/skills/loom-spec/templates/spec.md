@@ -31,6 +31,14 @@ Withdrawn: <rejected options, one line each, or "none">.
 
 <Modules, test seams and interfaces in words. Paths and code belong in the task files.>
 
+## Registration points
+
+<Each place outside the code that the change must also touch: the README skill table, the install lines of
+loom-init, the managed block of the instruction file and its template, the copies and lock file from the
+sync, the CHANGELOG, GLOSSARY.md, and the tests that name skills. Each line names the place, and either the
+task whose `owns` holds it, or "not touched" with the reason. Write "none" when the change touches none of
+them.>
+
 ## Risks and unverified facts
 
 - <fact not yet checked, and what would settle it, or "none"; an unanswered question is a line

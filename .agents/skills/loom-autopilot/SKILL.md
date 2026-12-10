@@ -17,8 +17,9 @@ them. The overrides are in section 3, and the set-aside rule is in section 8.
 
 ## 0. Start
 
-Before the first row starts, print this goal line and tell the user to type it, so that the goal judge
-has a condition to read:
+Before the first row starts, print this goal line. It is optional: type it as `/goal` when the harness keeps
+a run going with a goal judge, so that the judge has a condition to read. The run does not need it: a run
+that stops early resumes when the same command runs again, from the files (section 9):
 
 `/goal every named row is done or blocked, or the status line shows a stop, or stop after <N> turns`
 
@@ -59,8 +60,10 @@ Full mode differs in one thing: it marks no decision `proposed`. Every choice ge
 1. The main checkout must be on the default branch, found as `../loom-implement/SKILL.md` section 5
    says. Otherwise stop.
 2. Read `docs/ROADMAP.md` when it exists, and stop when a row's Work names a folder that is missing.
-3. Read the finish mode as `../loom-implement/SKILL.md` section 5 describes. Never change the loom
-   block of the instruction file. A single order or a single id runs under any of the three modes. For
+3. Read the finish mode as `../loom-implement/SKILL.md` section 5 describes. The loom block of the instruction
+   file changes only with consent: an order in plain words names it, or the row's notes hold the line
+   `Consent: the loom block of the instruction file may change.`, written by the owner. Without consent,
+   section 8 sets the task aside. A single order or a single id runs under any of the three modes. For
    several ids the mode must be `commit-branch-merge`. Otherwise name the mode and ask the user for a
    merging mode for this run, or for one id at a time. An unknown mode stops the run and asks, as
    loom-implement says.
@@ -102,7 +105,10 @@ depend on a set-aside row (section 8).
    - Every choice is a row of the decision table, with the reason in the Why column. The spec never gets
      an `undecided:` line, because `loom-implement` stops on that line.
    - In the default mode, a choice the run is at least 75 percent sure of gets the source `assistant`.
-     A less sure one, a real toss-up between options, gets a source starting with `proposed`.
+     A less sure one, a real toss-up between options, gets a source starting with `proposed`, or a source starting
+     with `noted` when it binds nothing else.
+   - In the default mode, a choice from an unanswered round gets a source starting with `proposed`, whatever
+     the run's certainty.
    - In full mode, every choice gets the source `assistant`.
    - The finish mode is the one checked in section 2. The run does not rebase a moved default branch,
      except as section 9 allows.
@@ -177,7 +183,8 @@ Run-ending stops end the run in both modes. Report the state and start no furthe
 - a question that `../loom-implement/SKILL.md` asks the user and this skill does not decide.
 
 Set aside. A blocked item does not end the run. This covers a task blocked after two failed attempts, and
-a task that needs a change outside its owned paths, which the run marks blocked instead of asking. Then:
+a task that needs a change outside its owned paths, which the run marks blocked instead of asking. A task that needs the loom block of the instruction
+file without consent is set aside in the same way, with its reason in its notes. Then:
 
 1. On the work branch `loom/<id>`, commit the task file with its status `blocked` and its notes under
    `## Notes`. Partial work may be committed there as a work-in-progress commit. Keep the branch, switch
@@ -263,11 +270,15 @@ the user's yes.
 
 ## Next step
 
-End with one recommended command and at most two alternatives, each on its own line in a code block and
-written for the harness in use. Recommend `/loom-review-proposed` first when any `proposed` row waits, and
-`/loom-roadmap` when none does. Start none of them yourself.
+End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.
+Put each command in a code block under its label, written for the harness in use: `/name` in Claude Code,
+`$name` in Codex, `@name` in OpenCode.
+A reply with the letter is the user's order to run that item. Start none until the user picks one.
 
 ```
 /loom-review-proposed
+```
+
+```
 /loom-roadmap
 ```

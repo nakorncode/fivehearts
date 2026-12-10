@@ -13,11 +13,14 @@ English.
 
 Adapted from mattpocock/skills (MIT).
 
-1. Write `docs/handoff/<YYYYMMDD-HHmm-slug>.md` from `templates/handoff.md` beside this file.
+1. Write `docs/handoff/<YYYYMMDD-HHmm-slug>.md` from `templates/handoff.md` beside this file. Set its
+   `target_repository` to the folder name of the repository the next session works in, such as `loom`,
+   never a path.
 2. Link to specs, tasks, decisions and commits instead of retelling them. Record what exists nowhere
    else: where things stand, what was tried, what was checked and how, and the next action.
 3. Fill `## Recheck` with the commands or reads that show the State still holds, one per line: the
-   branch and its last commit, the check command, the file a claim rests on. The reader runs them first.
+   branch and its last commit, the check command, the file a claim rests on. A claim about what a loom
+   skill does names the path of its `SKILL.md` on a line of its own. The reader runs them first.
 4. Leave out secrets, personal data and paths that exist only on this machine; the file is committed.
 5. Delete earlier `active` records for the same work in the same commit, after copying what still holds
    into this one; never leave a `superseded` record behind.
@@ -25,15 +28,20 @@ Adapted from mattpocock/skills (MIT).
 
 ## Picking a record up
 
-Given the path of a record, read it, then run its Recheck lines before anything else. Say what differs from
-the State, such as a moved branch, a missing commit or a failing check. Start from the Next step only when
-nothing differs, or when the owner agrees to the state as it now is; with no owner present, stop and report the differences.
+Given the path of a record, read it and compare its `target_repository` with the folder name of this
+checkout; when they differ, stop before any Recheck line runs and name the repository the record is for.
+Otherwise, run its Recheck lines before anything else. The reader also reads each loom skill file a claim
+names as it is now, before it trusts the claim; a claim the file no longer supports is a difference like any
+other. Say what differs from the State, such as a moved branch, a missing commit, a failing check or a changed
+skill. Start from the Next step only when nothing differs, or when the owner agrees to the state as it now
+is; with no owner present, stop and report the differences.
 
 ## Next step
 
-End with one recommended command and at most two alternatives, each on its own line in a code block
-and written for the harness in use: `/name` in Claude Code, `$name` in Codex, `@name` in OpenCode.
-Add the work item id when there is one. Start none of them yourself.
+End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.
+Put each command in a code block under its label, written for the harness in use: `/name` in Claude Code,
+`$name` in Codex, `@name` in OpenCode. Add the work item id when there is one.
+A reply with the letter is the user's order to run that item. Start none until the user picks one.
 
 Recommend what to type in the next session, with the record's path, for example
 `loom-implement <id>`.

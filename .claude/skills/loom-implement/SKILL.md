@@ -79,9 +79,11 @@ blocker resolved first.
    When the work needs more, say so and ask before widening `owns`. Weigh a choice of your own as
    section 1 of `../loom-spec/SKILL.md` does: at least 75 percent sure, record it as a row with the
    source `assistant` in the spec's decision table; less sure, and the work item has an `interview.md`,
-   ask it in a plain chat round numbered `S1`, `S2` and wait. Less sure, and there is no
+   ask it in a plain chat round numbered `S1`, `S2` and wait. A choice from an unanswered round, an earlier round the owner has not answered, takes a
+   source starting with `proposed`, not `assistant`. Less sure, and there is no
    `interview.md`: record it as a row with a source starting with `proposed` in the same table, and go
-   on, unless it is a serious matter of section 1, which stops the run. Editing that table is always
+   on, unless it is a serious matter of section 1, which stops the run. A choice that binds nothing else may take a source starting with `noted` instead, as the
+   spec skill says. Editing that table is always
    allowed. A change outside every task, such as a documentation pass, is not part of this run: ask
    whether to make it a task, or record it under `## Notes` of the work item.
 3. Run the checks that the repository's instruction file names for the paths you changed, the narrowest
@@ -114,8 +116,9 @@ verdict:
   1. Write `docs/work/<id>/report.md` from `templates/report.md` beside this file, in plain words for an
      owner who does not read the code. The Checked list copies the review's labels.
   2. When the spec holds a decision row with a source starting with `proposed`, write
-     `docs/work/<id>/questions.md`: one line for each such row with its decision, and the line
-     `Commits:` followed by the commits of this work item from `git log`.
+     `docs/work/<id>/questions.md` as one table with the columns `Decision | Work | Status`, one row for
+     each such decision with the status `open`, and the line `Commits:` followed by the commits of this
+     work item from `git log`.
   3. Set the spec `status: done`, and when `docs/ROADMAP.md` has a row for this work item set the row's
      Work and Status by hand.
   4. Delete the interview, the task files and the review file. Git history keeps them.
@@ -181,12 +184,13 @@ effort setting suits such a task, and the owner sets it.
 
 ## Next step
 
-End with one recommended command and at most two alternatives, each on its own line in a code block
-and written for the harness in use: `/name` in Claude Code, `$name` in Codex, `@name` in OpenCode.
-Add the work item id when there is one. Start none of them yourself.
+End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.
+Put each command in a code block under its label, written for the harness in use: `/name` in Claude Code,
+`$name` in Codex, `@name` in OpenCode. Add the work item id when there is one.
+A reply with the letter is the user's order to run that item. Start none until the user picks one.
 
 After closing, recommend what remains: `loom-roadmap` when `docs/ROADMAP.md` has items left, otherwise
 `loom-interview` for the next piece of work. After a stop that waits for a decision only the user can
-make, name that decision as the question instead of a command: a command that continues would stop at
+make, name that decision as the question, with no menu: a command that continues would stop at
 the same point. Recommend the continuing command, such as `loom-implement <id>`, only when it can
 proceed without that decision.
