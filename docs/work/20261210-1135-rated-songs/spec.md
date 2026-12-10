@@ -1,6 +1,6 @@
 ---
 id: 20261210-1135-rated-songs
-status: active
+status: done
 created: 2026-12-10T11:35+07:00
 kind: feature
 ---
@@ -26,10 +26,10 @@ Withdrawn: adding details into the ratings object.
 
 ## Acceptance
 
-- [ ] Rating a listed song stores its details; removing its last rating drops them. Test.
-- [ ] A later sighting without a value does not erase a known value. Test.
-- [ ] The Rated source lists rated songs, known or not, and can be sorted and filtered. Test.
-- [ ] Corrupt stored details are not overwritten, and ratings still work. Test.
+- [x] Rating a listed song stores its details; removing its last rating drops them. Test.
+- [x] A later sighting without a value does not erase a known value. Test.
+- [x] The Rated source lists rated songs, known or not, and can be sorted and filtered. Test.
+- [x] Corrupt stored details are not overwritten, and ratings still work. Test.
 
 ## Out of scope
 
