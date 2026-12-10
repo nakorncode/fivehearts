@@ -17,12 +17,14 @@ These steps need your own accounts, so only you can do them. Facts and their sou
    this first version for review in the Dashboard (check: needed before the API can publish updates).
 5. Note the publisher id and the item id from the Dashboard.
 6. In Google Cloud Console, create or pick a project, enable the Chrome Web Store API, create a service
-   account with no roles, and create a JSON key for it.
+   account with no roles, and create a JSON key for it (check: the API must be enabled and no role is
+   needed).
 7. In the Developer Dashboard, under Account, add the service account email.
 8. Put the repository on GitHub. Under its settings, create the environment `chrome-web-store` with:
    - secret `CWS_SERVICE_ACCOUNT_KEY`: the whole JSON key file;
    - variables `CWS_PUBLISHER_ID` and `CWS_EXTENSION_ID`.
-   Add yourself as a required reviewer of the environment if you want to approve each release.
+   Add yourself as a required reviewer of the environment if you want to approve each release
+   (check: may be unavailable for a private repository on a free plan).
 9. Delete the local key file after it is stored. Never commit it.
 
 ## Each release
@@ -31,7 +33,7 @@ These steps need your own accounts, so only you can do them. Facts and their sou
 2. Tag the commit `v<version>` and push the commit and the tag. The publish workflow checks, packs,
    uploads and submits for review.
 
-The store reviews each submission before users get it.
+The store reviews each submission before users get it (check).
 
 ## Without GitHub
 
