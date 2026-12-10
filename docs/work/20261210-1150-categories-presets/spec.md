@@ -1,6 +1,6 @@
 ---
 id: 20261210-1150-categories-presets
-status: active
+status: done
 created: 2026-12-10T11:50+07:00
 kind: feature
 ---
@@ -23,9 +23,9 @@ Withdrawn: adding presets without asking.
 
 ## Acceptance
 
-- [ ] Removing a category drops its ratings and keeps the others. Test.
-- [ ] The Remove button asks first, and refusing changes nothing. Test.
-- [ ] The box adds the ticked suggestions and does not appear again. Test.
+- [x] Removing a category drops its ratings and keeps the others. Test.
+- [x] The Remove button asks first, and refusing changes nothing. Test.
+- [x] The box adds the ticked suggestions and does not appear again. Test.
 
 ## Out of scope
 
