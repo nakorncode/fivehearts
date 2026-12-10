@@ -1,5 +1,6 @@
 // The compact view: a Classic/Compact switch and a song table over the page.
 import { EMPTY, FILLED, FILTER_CHOICES, QUEUE_TAG, ROW_TAG, type StorageLike } from "./library.ts";
+import { emptyDetails, loadDetails, mergeDetails, saveDetails, type Details, type DetailsById } from "./details.ts";
 import { formatDuration, formatPlays, songFromListData, songFromQueueData, type Album, type Song } from "./songs.ts";
 import { filterRows, nextSort, sortRows, type Row, type Sort, type SortKey } from "./table.ts";
 
@@ -11,12 +12,14 @@ export type CompactHost = {
   hearts: (videoId: string) => number;
   rate: (videoId: string, level: number) => void;
   playingId: () => string | null;
+  // Every song with a rating in any category.
+  ratedIds: () => string[];
 };
 
-type Source = "queue" | "page";
-type Facts = Pick<Song, "plays" | "year">;
-type PageSong = Song & { element: Element };
-type PageRow = Row & { element: Element };
+type Source = "queue" | "page" | "rated";
+// element is null for a rated song that this page does not list.
+type PageSong = Song & { element: Element | null };
+type PageRow = Row & { element: Element | null };
 
 const COLUMNS: ReadonlyArray<readonly [SortKey, string]> = [
   ["index", "#"],
@@ -66,7 +69,7 @@ function pageElements(): Element[] {
   return Array.from(document.querySelectorAll(ROW_TAG)).filter((row) => !row.closest("[hidden]"));
 }
 
-function songsFrom(source: Source): PageSong[] {
+function songsFrom(source: "queue" | "page"): PageSong[] {
   const read = source === "queue" ? songFromQueueData : songFromListData;
   const songs: PageSong[] = [];
   for (const node of source === "queue" ? queueElements() : pageElements()) {
@@ -78,24 +81,24 @@ function songsFrom(source: Source): PageSong[] {
   return songs;
 }
 
-// Opens an album inside the app, so that the music keeps playing.
-function openAlbum(album: Album): void {
+// Navigates inside the app, so that the page does not reload.
+function navigate(endpoint: object): void {
   document.querySelector("ytmusic-app")?.dispatchEvent(
     new CustomEvent("yt-navigate", {
       bubbles: true,
       composed: true,
-      detail: {
-        endpoint: {
-          browseEndpoint: {
-            browseId: album.browseId,
-            browseEndpointContextSupportedConfigs: {
-              browseEndpointContextMusicConfig: { pageType: "MUSIC_PAGE_TYPE_ALBUM" },
-            },
-          },
-        },
-      },
+      detail: { endpoint },
     }),
   );
+}
+
+function openAlbum(album: Album): void {
+  navigate({
+    browseEndpoint: {
+      browseId: album.browseId,
+      browseEndpointContextSupportedConfigs: { browseEndpointContextMusicConfig: { pageType: "MUSIC_PAGE_TYPE_ALBUM" } },
+    },
+  });
 }
 
 export function createCompactView(host: CompactHost): { refresh: () => void } {
@@ -105,11 +108,15 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
   let query = "";
   let heartFilter = "all";
   let drawn = "";
-  // Lists print plays and the queue prints the year, so both are remembered while the page is open.
-  const seen = new Map<string, Facts>();
+  // What this page has shown, by video id; lists print plays and the queue prints the year.
+  const seen = new Map<string, Details>();
   const read = new WeakMap<Element, unknown>();
+  // The details kept for rated songs, and what they were last built from.
+  let kept: DetailsById = host.storage ? loadDetails(host.storage).songs : {};
+  let keptFor = "";
 
   function remember(): void {
+    let changed = false;
     for (const node of document.querySelectorAll(`${ROW_TAG}, ${QUEUE_TAG}`)) {
       const data = (node as Element & { data?: unknown }).data;
       if (read.get(node) === data) {
@@ -118,12 +125,30 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
       read.set(node, data);
       const song = node.localName === QUEUE_TAG ? songFromQueueData(data) : songFromListData(data);
       if (song) {
-        const old = seen.get(song.videoId);
-        seen.set(song.videoId, { plays: song.plays ?? old?.plays ?? null, year: song.year ?? old?.year ?? null });
+        const { videoId, ...details } = song;
+        seen.set(videoId, mergeDetails(seen.get(videoId), details));
+        changed = true;
       }
     }
+    const ratedIds = host.ratedIds();
+    const wanted = ratedIds.join(" ");
+    if (host.storage && (changed || wanted !== keptFor)) {
+      keptFor = wanted;
+      kept = saveDetails(host.storage, ratedIds, seen);
+    }
   }
-  let drawnElements: Element[] = [];
+
+  // Everything known about a song: stored, then seen, then what this row says.
+  function complete(song: PageSong): PageSong {
+    const { videoId, element, ...own } = song;
+    const known = mergeDetails(kept[videoId], seen.get(videoId) ?? emptyDetails());
+    return { videoId, element, ...mergeDetails(known, own) };
+  }
+
+  function rated(): PageSong[] {
+    return host.ratedIds().map((videoId) => ({ ...emptyDetails(), videoId, element: null }));
+  }
+  let drawnElements: (Element | null)[] = [];
 
   const style = element("style", STYLE);
   const views = element("div");
@@ -136,7 +161,7 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
   panel.id = "fivehearts-compact";
   const sourceSelect = element("select");
   sourceSelect.setAttribute("aria-label", "Table source");
-  for (const [value, label] of [["queue", "Queue"], ["page", "This page"]] as const) {
+  for (const [value, label] of [["queue", "Queue"], ["page", "This page"], ["rated", "Rated"]] as const) {
     const option = element("option", label);
     option.value = value;
     sourceSelect.append(option);
@@ -210,9 +235,16 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
 
   function titleCell(row: PageRow): HTMLTableCellElement {
     const cell = element("td");
-    const play = button("▶", () => row.element.querySelector<HTMLElement>("ytmusic-play-button-renderer")?.click());
-    play.setAttribute("aria-label", `Play ${row.title}`);
-    cell.append(play, ` ${row.title}`);
+    const play = button("▶", () => {
+      if (row.element) {
+        row.element.querySelector<HTMLElement>("ytmusic-play-button-renderer")?.click();
+      } else {
+        navigate({ watchEndpoint: { videoId: row.videoId } });
+      }
+    });
+    const title = row.title || row.videoId;
+    play.setAttribute("aria-label", `Play ${title}`);
+    cell.append(play, ` ${title}`);
     return cell;
   }
 
@@ -274,7 +306,8 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
       return;
     }
     const current: Source = source ?? (queueElements().length > 0 ? "queue" : "page");
-    const all: PageRow[] = songsFrom(current).map((song, index) => ({ ...song, index, plays: song.plays ?? seen.get(song.videoId)?.plays ?? null, year: song.year ?? seen.get(song.videoId)?.year ?? null, hearts: host.hearts(song.videoId) }));
+    const songs = current === "rated" ? rated() : songsFrom(current);
+    const all: PageRow[] = songs.map((song, index) => ({ ...complete(song), index, hearts: host.hearts(song.videoId) }));
     const rows = sortRows(filterRows(all, query, heartFilter), sort);
     const playing = host.playingId();
     const category = host.category();

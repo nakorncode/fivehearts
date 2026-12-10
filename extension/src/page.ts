@@ -669,6 +669,7 @@ export function startPage(): void {
     hearts: (songId) => getHearts(state.library, songId, state.category),
     rate,
     playingId: readSongId,
+    ratedIds: () => Object.keys(state.library.ratings),
   });
 
   function refreshAll(): void {

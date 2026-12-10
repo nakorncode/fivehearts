@@ -106,3 +106,34 @@ test("a queue song shows the plays seen on a list row of the same song", () => {
     dom.window.close();
   }
 });
+
+test("rating stores details, and Rated lists known and unknown songs", () => {
+  const dom = new JSDOM(
+    "<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar><ytmusic-player-queue-item></ytmusic-player-queue-item></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    const { document, localStorage } = dom.window;
+    localStorage.setItem("fivehearts.library.v1", JSON.stringify({ version: 1, categories: [], ratings: { old: { overall: 5 } } }));
+    Object.assign(document.querySelector("ytmusic-player-queue-item")!, { data: queueData("one", "First", "A", "X", "1:00") });
+    dom.window.eval(fs.readFileSync(path.join(outDir, "content.js"), "utf8"));
+    document.querySelectorAll<HTMLButtonElement>("#fivehearts-views button")[1]!.click();
+    const panel = document.querySelector<HTMLElement>("#fivehearts-compact")!;
+    const star = (level: number) => panel.querySelector<HTMLButtonElement>(`tr[data-song="one"] button[data-hearts="${level}"]`)!;
+    star(3).click();
+    assert.match(localStorage.getItem("fivehearts.songs.v1")!, /"title":"First"/);
+
+    const source = panel.querySelector<HTMLSelectElement>('select[aria-label="Table source"]')!;
+    source.value = "rated";
+    source.dispatchEvent(new dom.window.Event("change"));
+    const rows = () => Array.from(panel.querySelectorAll<HTMLElement>("tbody tr"), (line) => line.dataset.song);
+    assert.deepEqual(rows(), ["old", "one"]);
+    assert.match(panel.querySelector('tr[data-song="old"]')!.textContent ?? "", /old/);
+
+    star(3).click();
+    assert.deepEqual(rows(), ["old"]);
+    assert.equal(localStorage.getItem("fivehearts.songs.v1"), "{}");
+  } finally {
+    dom.window.close();
+  }
+});
