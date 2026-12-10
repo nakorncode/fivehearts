@@ -1,6 +1,6 @@
 ---
 id: 20261210-1245-similar-links
-status: active
+status: done
 created: 2026-12-10T12:45+07:00
 kind: feature
 ---
@@ -24,8 +24,8 @@ Withdrawn: reading similar songs from any service.
 
 ## Acceptance
 
-- [ ] The three addresses encode names safely, including Japanese and `&`. Test.
-- [ ] A row without a title or artist has no links. Test.
+- [x] The three addresses encode names safely, including Japanese and `&`. Test.
+- [x] A row without a title or artist has no links. Test.
 
 ## Out of scope
 
