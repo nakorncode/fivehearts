@@ -34,7 +34,13 @@ before(async () => {
     // The full Chromium; the headless shell cannot load extensions.
     channel: "chromium",
     viewport: { width: 1280, height: 720 },
-    args: [`--disable-extensions-except=${extension}`, `--load-extension=${extension}`],
+    args: [
+      `--disable-extensions-except=${extension}`,
+      `--load-extension=${extension}`,
+      // Routing does not see the browser's own requests, such as autofill; these stop them.
+      "--host-resolver-rules=MAP * ~NOTFOUND",
+      "--no-proxy-server",
+    ],
   });
   await context.route(/^https?:/, (route) =>
     route.request().url().startsWith("https://music.youtube.com/")
