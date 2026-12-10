@@ -30,6 +30,7 @@ import {
   type Library,
   type StorageLike,
 } from "./library.ts";
+import { createCompactView } from "./compact.ts";
 
 declare global {
   interface Window {
@@ -662,10 +663,19 @@ export function startPage(): void {
     }
   }
 
+  const compactView = createCompactView({
+    storage: store,
+    category: () => state.category,
+    hearts: (songId) => getHearts(state.library, songId, state.category),
+    rate,
+    playingId: readSongId,
+  });
+
   function refreshAll(): void {
     sync();
     syncListElements();
     applyListView();
+    compactView.refresh();
   }
 
   // Another tab changed the library or the category, or cleared the storage (key null): read them again.

@@ -1,0 +1,55 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { JSDOM } from "jsdom";
+import { build } from "../build.ts";
+import { queueData } from "./fixtures.ts";
+
+const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-compact-"));
+
+before(async () => {
+  await build(outDir);
+});
+
+after(() => {
+  fs.rmSync(outDir, { recursive: true, force: true });
+});
+
+test("the compact tab lists the queue, stores a rating and hides again", async () => {
+  const dom = new JSDOM(
+    "<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar>" +
+      "<ytmusic-player-queue-item></ytmusic-player-queue-item><ytmusic-player-queue-item></ytmusic-player-queue-item></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    const { document } = dom.window;
+    const items = document.querySelectorAll("ytmusic-player-queue-item");
+    Object.assign(items[0]!, { data: queueData("one", "First", "A", "X", "1:00") });
+    Object.assign(items[1]!, { data: queueData("two", "Second", "B", "Y", "2:00") });
+    dom.window.eval(fs.readFileSync(path.join(outDir, "content.js"), "utf8"));
+
+    const panel = document.querySelector<HTMLElement>("#fivehearts-compact")!;
+    assert.equal(panel.hidden, true);
+    const [classic, compact] = document.querySelectorAll<HTMLButtonElement>("#fivehearts-views button");
+    compact!.click();
+    assert.equal(panel.hidden, false);
+    assert.equal(panel.querySelectorAll("tbody tr").length, 2);
+
+    panel.querySelector<HTMLButtonElement>('tr[data-song="two"] button[data-hearts="3"]')!.click();
+    const stored = JSON.parse(dom.window.localStorage.getItem("fivehearts.library.v1")!) as { ratings: unknown };
+    assert.deepEqual(stored.ratings, { two: { overall: 3 } });
+    assert.equal(panel.querySelector('tr[data-song="two"] button[data-hearts="3"]')!.textContent, "♥");
+
+    // The page observer must settle instead of redrawing for ever.
+    const first = panel.querySelector("tbody tr");
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    assert.equal(panel.querySelector("tbody tr"), first);
+
+    classic!.click();
+    assert.equal(panel.hidden, true);
+  } finally {
+    dom.window.close();
+  }
+});

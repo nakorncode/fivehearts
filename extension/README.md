@@ -38,4 +38,7 @@ The version is the one in `package.json`.
 
 - `src/library.ts`: ratings, categories, filters, import and export, with no page access.
 - `src/page.ts`: the controls on the YouTube Music page.
+- `src/songs.ts`: reads songs from the data of the page's elements.
+- `src/table.ts`: sorting and filtering of the compact table.
+- `src/compact.ts`: the Classic and Compact switch and the song table.
 - `src/content.ts`: the entry point.

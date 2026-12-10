@@ -1,0 +1,282 @@
+// The compact view: a Classic/Compact switch and a song table over the page.
+import { EMPTY, FILLED, FILTER_CHOICES, QUEUE_TAG, ROW_TAG, type StorageLike } from "./library.ts";
+import { formatDuration, songFromListData, songFromQueueData, type Album, type Song } from "./songs.ts";
+import { filterRows, nextSort, sortRows, type Row, type Sort, type SortKey } from "./table.ts";
+
+export const VIEW_KEY = "fivehearts.view.v1";
+
+export type CompactHost = {
+  storage: StorageLike | null;
+  category: () => string;
+  hearts: (videoId: string) => number;
+  rate: (videoId: string, level: number) => void;
+  playingId: () => string | null;
+};
+
+type Source = "queue" | "page";
+type PageSong = Song & { element: Element };
+type PageRow = Row & { element: Element };
+
+const COLUMNS: ReadonlyArray<readonly [SortKey, string]> = [
+  ["index", "#"],
+  ["title", "Title"],
+  ["artist", "Artist"],
+  ["album", "Album"],
+  ["duration", "Time"],
+  ["hearts", "Hearts"],
+];
+
+const STYLE = `
+#fivehearts-views { position: fixed; top: 16px; right: 160px; z-index: 2001; display: flex; gap: 2px; }
+#fivehearts-views button[aria-selected="true"] { font-weight: bold; text-decoration: underline; }
+#fivehearts-compact { position: fixed; top: 64px; bottom: 72px; left: 0; right: 0; z-index: 1900; overflow: auto;
+  background: #0f0f0f; color: #eee; font: 13px/1.4 sans-serif; padding: 8px 12px 56px; }
+#fivehearts-compact[hidden] { display: none; }
+#fivehearts-compact table { width: 100%; border-collapse: collapse; }
+#fivehearts-compact th, #fivehearts-compact td { text-align: left; padding: 2px 8px; border-bottom: 1px solid #2a2a2a; }
+#fivehearts-compact th { position: sticky; top: -8px; background: #0f0f0f; }
+#fivehearts-compact a { color: #8ab4f8; }
+#fivehearts-compact tr[data-playing="true"] { font-weight: bold; }
+`;
+
+function element<K extends keyof HTMLElementTagNameMap>(tag: K, textContent = ""): HTMLElementTagNameMap[K] {
+  const node = document.createElement(tag);
+  node.textContent = textContent;
+  return node;
+}
+
+function button(label: string, onClick: () => void): HTMLButtonElement {
+  const node = element("button", label);
+  node.type = "button";
+  node.addEventListener("click", onClick);
+  return node;
+}
+
+function queueElements(): Element[] {
+  // A song with both a song and a video version has a hidden second item.
+  return Array.from(document.querySelectorAll(QUEUE_TAG)).filter((item) => !item.closest("#counterpart-renderer"));
+}
+
+function pageElements(): Element[] {
+  // The app keeps earlier pages in the document, hidden.
+  return Array.from(document.querySelectorAll<HTMLElement>(ROW_TAG)).filter(
+    (row) => row.style.display !== "none" && !row.closest("[hidden]"),
+  );
+}
+
+function songsFrom(source: Source): PageSong[] {
+  const read = source === "queue" ? songFromQueueData : songFromListData;
+  const songs: PageSong[] = [];
+  for (const node of source === "queue" ? queueElements() : pageElements()) {
+    const song = read((node as Element & { data?: unknown }).data);
+    if (song) {
+      songs.push({ ...song, element: node });
+    }
+  }
+  return songs;
+}
+
+// Opens an album inside the app, so that the music keeps playing.
+function openAlbum(album: Album): void {
+  document.querySelector("ytmusic-app")?.dispatchEvent(
+    new CustomEvent("yt-navigate", {
+      bubbles: true,
+      composed: true,
+      detail: {
+        endpoint: {
+          browseEndpoint: {
+            browseId: album.browseId,
+            browseEndpointContextSupportedConfigs: {
+              browseEndpointContextMusicConfig: { pageType: "MUSIC_PAGE_TYPE_ALBUM" },
+            },
+          },
+        },
+      },
+    }),
+  );
+}
+
+export function createCompactView(host: CompactHost): { refresh: () => void } {
+  let compact = readView(host.storage) === "compact";
+  let source: Source | null = null;
+  let sort: Sort = { key: "index", descending: false };
+  let query = "";
+  let heartFilter = "all";
+  let drawn = "";
+
+  const style = element("style", STYLE);
+  const views = element("div");
+  views.id = "fivehearts-views";
+  const classicTab = button("Classic", () => choose(false));
+  const compactTab = button("Compact", () => choose(true));
+  views.append(classicTab, compactTab);
+
+  const panel = element("div");
+  panel.id = "fivehearts-compact";
+  const sourceSelect = element("select");
+  sourceSelect.setAttribute("aria-label", "Table source");
+  for (const [value, label] of [["queue", "Queue"], ["page", "This page"]] as const) {
+    const option = element("option", label);
+    option.value = value;
+    sourceSelect.append(option);
+  }
+  sourceSelect.addEventListener("change", () => {
+    source = sourceSelect.value as Source;
+    refresh();
+  });
+  const search = element("input");
+  search.type = "search";
+  search.placeholder = "Filter title, artist, album";
+  search.addEventListener("input", () => {
+    query = search.value;
+    refresh();
+  });
+  const heartSelect = element("select");
+  heartSelect.setAttribute("aria-label", "Heart filter");
+  for (const [value, label] of FILTER_CHOICES) {
+    const option = element("option", label);
+    option.value = value;
+    heartSelect.append(option);
+  }
+  heartSelect.addEventListener("change", () => {
+    heartFilter = heartSelect.value;
+    refresh();
+  });
+  const count = element("span");
+  const table = element("table");
+  const head = table.createTHead().insertRow();
+  const headers = new Map<SortKey, HTMLButtonElement>();
+  for (const [key, label] of COLUMNS) {
+    const cell = element("th");
+    const control = button(label, () => {
+      sort = nextSort(sort, key);
+      refresh();
+    });
+    headers.set(key, control);
+    cell.append(control);
+    head.append(cell);
+  }
+  const body = table.createTBody();
+  panel.append(sourceSelect, search, heartSelect, count, table);
+
+  // Typing and clicking here must not reach the app's own shortcuts.
+  for (const node of [views, panel]) {
+    for (const type of ["click", "dblclick", "keydown", "keyup", "pointerdown", "mousedown"]) {
+      node.addEventListener(type, (event) => event.stopPropagation());
+    }
+  }
+
+  function choose(next: boolean): void {
+    compact = next;
+    try {
+      host.storage?.setItem(VIEW_KEY, next ? "compact" : "classic");
+    } catch {
+      // Storage was blocked or full; the choice still applies on this page.
+    }
+    refresh();
+  }
+
+  function heartCell(row: PageRow): HTMLTableCellElement {
+    const cell = element("td");
+    for (let level = 1; level <= 5; level += 1) {
+      const control = button(level <= row.hearts ? FILLED : EMPTY, () => host.rate(row.videoId, level));
+      control.dataset.hearts = String(level);
+      control.setAttribute("aria-label", `Rate ${level} of 5 hearts`);
+      cell.append(control);
+    }
+    return cell;
+  }
+
+  function titleCell(row: PageRow): HTMLTableCellElement {
+    const cell = element("td");
+    const play = button("▶", () => row.element.querySelector<HTMLElement>("ytmusic-play-button-renderer")?.click());
+    play.setAttribute("aria-label", `Play ${row.title}`);
+    cell.append(play, ` ${row.title}`);
+    return cell;
+  }
+
+  function albumCell(album: Album | null): HTMLTableCellElement {
+    const cell = element("td");
+    if (album) {
+      const link = element("a", album.name);
+      link.href = `browse/${album.browseId}`;
+      link.addEventListener("click", (event) => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) {
+          return;
+        }
+        event.preventDefault();
+        source = "page";
+        openAlbum(album);
+        refresh();
+      });
+      cell.append(link);
+    }
+    return cell;
+  }
+
+  function draw(rows: PageRow[], playing: string | null): void {
+    body.textContent = "";
+    for (const row of rows) {
+      const line = element("tr");
+      line.dataset.song = row.videoId;
+      line.dataset.playing = String(row.videoId === playing);
+      line.append(
+        element("td", String(row.index + 1)),
+        titleCell(row),
+        element("td", row.artist),
+        albumCell(row.album),
+        element("td", formatDuration(row.duration)),
+        heartCell(row),
+      );
+      body.append(line);
+    }
+  }
+
+  // Runs after every page change, so it writes to the document only when something differs.
+  function refresh(): void {
+    if (!views.isConnected) {
+      document.head.append(style);
+      document.body.append(views, panel);
+    }
+    if (panel.hidden !== !compact) {
+      panel.hidden = !compact;
+    }
+    const selected = String(compact);
+    if (compactTab.getAttribute("aria-selected") !== selected) {
+      compactTab.setAttribute("aria-selected", selected);
+      classicTab.setAttribute("aria-selected", String(!compact));
+    }
+    if (!compact) {
+      return;
+    }
+    const current: Source = source ?? (queueElements().length > 0 ? "queue" : "page");
+    const all: PageRow[] = songsFrom(current).map((song, index) => ({ ...song, index, hearts: host.hearts(song.videoId) }));
+    const rows = sortRows(filterRows(all, query, heartFilter), sort);
+    const playing = host.playingId();
+    const category = host.category();
+    const signature = JSON.stringify([current, category, playing, sort, rows.map(({ element: _, ...row }) => row), all.length]);
+    // Elements may be replaced while their data stays the same; the play button needs the current one.
+    const same = signature === drawn && rows.every((row) => row.element.isConnected);
+    if (same) {
+      return;
+    }
+    drawn = signature;
+    sourceSelect.value = current;
+    count.textContent = ` ${rows.length} of ${all.length} songs`;
+    for (const [key, label] of COLUMNS) {
+      const arrow = sort.key === key ? (sort.descending ? " ↓" : " ↑") : "";
+      headers.get(key)!.textContent = (key === "hearts" ? `${label} (${category})` : label) + arrow;
+    }
+    draw(rows, playing);
+  }
+
+  return { refresh };
+}
+
+function readView(storage: StorageLike | null): string {
+  try {
+    return storage?.getItem(VIEW_KEY) ?? "classic";
+  } catch {
+    return "classic";
+  }
+}

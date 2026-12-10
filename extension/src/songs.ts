@@ -1,0 +1,119 @@
+// Reads songs from the data of YouTube Music's own elements. Pure: no page access.
+
+export type Album = { name: string; browseId: string };
+
+export type Song = {
+  videoId: string;
+  title: string;
+  artist: string;
+  album: Album | null;
+  duration: number | null;
+};
+
+type Run = { text: string; pageType: string; browseId: string };
+
+const ALBUM_PAGE = "MUSIC_PAGE_TYPE_ALBUM";
+
+function at(value: unknown, ...keys: string[]): unknown {
+  let current = value;
+  for (const key of keys) {
+    if (current === null || typeof current !== "object") {
+      return undefined;
+    }
+    current = (current as Record<string, unknown>)[key];
+  }
+  return current;
+}
+
+function text(value: unknown): string {
+  return typeof value === "string" ? value : "";
+}
+
+function runsOf(value: unknown): Run[] {
+  const runs = at(value, "runs");
+  if (!Array.isArray(runs)) {
+    return [];
+  }
+  return runs.map((run: unknown) => {
+    const endpoint = at(run, "navigationEndpoint", "browseEndpoint");
+    return {
+      text: text(at(run, "text")),
+      pageType: text(at(endpoint, "browseEndpointContextSupportedConfigs", "browseEndpointContextMusicConfig", "pageType")),
+      browseId: text(at(endpoint, "browseId")),
+    };
+  });
+}
+
+function joined(runs: Run[]): string {
+  return runs.map((run) => run.text).join("");
+}
+
+// "4:26" or "1:02:03" as seconds; anything else is null.
+export function parseDuration(value: string): number | null {
+  const match = /^(?:(\d+):)?(\d{1,2}):(\d{2})$/.exec(value.trim());
+  if (!match) {
+    return null;
+  }
+  return Number(match[1] ?? 0) * 3600 + Number(match[2]) * 60 + Number(match[3]);
+}
+
+export function formatDuration(seconds: number | null): string {
+  if (seconds === null) {
+    return "";
+  }
+  const hours = Math.floor(seconds / 3600);
+  const minutes = Math.floor((seconds % 3600) / 60);
+  const rest = String(seconds % 60).padStart(2, "0");
+  return hours > 0 ? `${hours}:${String(minutes).padStart(2, "0")}:${rest}` : `${minutes}:${rest}`;
+}
+
+function albumIn(runs: Run[]): Album | null {
+  const run = runs.find((candidate) => candidate.pageType === ALBUM_PAGE && candidate.browseId !== "");
+  return run ? { name: run.text, browseId: run.browseId } : null;
+}
+
+// The part of a byline before the first " • " names the artists.
+function firstPart(runs: Run[]): string {
+  return joined(runs).split(" • ")[0]?.trim() ?? "";
+}
+
+export function songFromQueueData(data: unknown): Song | null {
+  const videoId = text(at(data, "videoId"));
+  if (videoId === "") {
+    return null;
+  }
+  const byline = runsOf(at(data, "longBylineText"));
+  return {
+    videoId,
+    title: joined(runsOf(at(data, "title"))),
+    artist: firstPart(byline),
+    album: albumIn(byline),
+    duration: parseDuration(joined(runsOf(at(data, "lengthText")))),
+  };
+}
+
+function columns(data: unknown, key: string, renderer: string): Run[][] {
+  const list = at(data, key);
+  return Array.isArray(list) ? list.map((column: unknown) => runsOf(at(column, renderer, "text"))) : [];
+}
+
+export function songFromListData(data: unknown): Song | null {
+  const videoId = text(at(data, "playlistItemData", "videoId"));
+  if (videoId === "") {
+    return null;
+  }
+  const flex = columns(data, "flexColumns", "musicResponsiveListItemFlexColumnRenderer");
+  const fixed = columns(data, "fixedColumns", "musicResponsiveListItemFixedColumnRenderer");
+  // Search rows start the second column with the kind ("Song • Artist • 5M plays").
+  let parts = joined(flex[1] ?? []).split(" • ");
+  if (parts.length > 1 && (parts[0] === "Song" || parts[0] === "Video")) {
+    parts = parts.slice(1);
+  }
+  return {
+    videoId,
+    title: joined(flex[0] ?? []),
+    artist: parts[0]?.trim() ?? "",
+    album: albumIn(flex.flat()),
+    duration: parseDuration(joined(fixed[0] ?? [])),
+  };
+}
