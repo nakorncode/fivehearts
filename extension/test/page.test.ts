@@ -1,0 +1,48 @@
+import { after, before, test } from "node:test";
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { JSDOM } from "jsdom";
+import { build } from "../build.ts";
+
+const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-page-"));
+
+before(async () => {
+  await build(outDir);
+});
+
+after(() => {
+  fs.rmSync(outDir, { recursive: true, force: true });
+});
+
+test("the built script adds five hearts to a song row and stores a click", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar>' +
+      '<ytmusic-responsive-list-item-renderer><a href="watch?v=abc123">Song</a>' +
+      "</ytmusic-responsive-list-item-renderer></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    dom.window.eval(bundle);
+    const { document } = dom.window;
+
+    const row = document.querySelector<HTMLElement>("ytmusic-responsive-list-item-renderer");
+    assert.ok(row);
+    assert.equal(row.querySelectorAll("button[data-hearts]").length, 5);
+
+    assert.ok(document.querySelector("ytmusic-player-bar #fivehearts-hearts"));
+
+    const fourth = row.querySelector<HTMLButtonElement>('button[data-hearts="4"]');
+    assert.ok(fourth);
+    fourth.click();
+
+    const stored = dom.window.localStorage.getItem("fivehearts.library.v1");
+    assert.ok(stored !== null);
+    const library = JSON.parse(stored) as { ratings: unknown };
+    assert.deepEqual(library.ratings, { abc123: { overall: 4 } });
+  } finally {
+    dom.window.close();
+  }
+});

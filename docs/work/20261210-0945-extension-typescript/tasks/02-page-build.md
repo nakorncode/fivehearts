@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/page.ts, extension/src/content.ts, extension/build.ts, extension/manifest.json, extension/icons, extension/test/page.test.ts, extension/test/build.test.ts, extension/fivehearts.js, extension/build.js, extension/test/extension.test.js, userscript]
 ---
@@ -13,9 +13,9 @@ owns: [extension/src/page.ts, extension/src/content.ts, extension/build.ts, exte
 
 ## Acceptance
 
-- [ ] `npm --prefix extension run check` passes.
-- [ ] `extension/dist` holds `manifest.json`, `content.js` and `icons/16.png`, `48.png`, `128.png`.
-- [ ] `userscript/`, `extension/fivehearts.js`, `extension/build.js` and `extension/test/extension.test.js` are deleted.
+- [x] `npm --prefix extension run check` passes.
+- [x] `extension/dist` holds `manifest.json`, `content.js` and `icons/16.png`, `48.png`, `128.png`.
+- [x] `userscript/`, `extension/fivehearts.js`, `extension/build.js` and `extension/test/extension.test.js` are deleted.
 
 ## Notes
 
@@ -39,3 +39,4 @@ owns: [extension/src/page.ts, extension/src/content.ts, extension/build.ts, exte
   Assert the row gets five `button[data-hearts]`, clicking the fourth stores
   `{"abc123":{"overall":4}}` under `fivehearts.library.v1`, and the bar gets `#fivehearts-hearts`.
 - Write both tests first and see them fail.
+- Done: page code is typed copy of lines 353-979 (only annotations and casts; `finishImport` also refuses a null library, `store` null paths are guarded). `extension/README.md` is outside `owns` and still describes the removed `fivehearts.js` copy; `AGENTS.md` still names `userscript/test/fivehearts.test.js`. Both need a follow-up task.
