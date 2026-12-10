@@ -154,3 +154,42 @@ test("unreadable ratings leave the stored details alone", () => {
     dom.window.close();
   }
 });
+
+test("Rated sorts and filters with unreadable details, and rating still works", () => {
+  const dom = new JSDOM("<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar></body></html>", {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { document, localStorage } = dom.window;
+    const ratings = { constructor: { overall: 2 }, other: { overall: 4 } };
+    localStorage.setItem("fivehearts.library.v1", JSON.stringify({ version: 1, categories: [], ratings }));
+    localStorage.setItem("fivehearts.songs.v1", "{broken");
+    dom.window.eval(fs.readFileSync(path.join(outDir, "content.js"), "utf8"));
+    document.querySelectorAll<HTMLButtonElement>("#fivehearts-views button")[1]!.click();
+    const panel = document.querySelector<HTMLElement>("#fivehearts-compact")!;
+    const source = panel.querySelector<HTMLSelectElement>('select[aria-label="Table source"]')!;
+    source.value = "rated";
+    source.dispatchEvent(new dom.window.Event("change"));
+    const rows = () => Array.from(panel.querySelectorAll<HTMLElement>("tbody tr"), (line) => line.dataset.song);
+    Array.from(panel.querySelectorAll<HTMLButtonElement>("th button")).at(-1)!.click();
+    assert.deepEqual(rows(), ["other", "constructor"]);
+    assert.doesNotMatch(panel.querySelector("tbody")!.textContent ?? "", /undefined/);
+
+    const hearts = panel.querySelector<HTMLSelectElement>('select[aria-label="Heart filter"]')!;
+    hearts.value = "three";
+    hearts.dispatchEvent(new dom.window.Event("change"));
+    assert.deepEqual(rows(), ["other"]);
+
+    panel.querySelector<HTMLButtonElement>('tr[data-song="other"] button[data-hearts="5"]')!.click();
+    assert.match(localStorage.getItem("fivehearts.library.v1")!, /"other":\{"overall":5\}/);
+    assert.equal(localStorage.getItem("fivehearts.songs.v1"), "{broken");
+
+    const search = panel.querySelector<HTMLInputElement>('input[type="search"]')!;
+    search.value = "nothing";
+    search.dispatchEvent(new dom.window.Event("input"));
+    assert.deepEqual(rows(), []);
+  } finally {
+    dom.window.close();
+  }
+});

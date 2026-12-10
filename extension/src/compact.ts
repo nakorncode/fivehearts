@@ -143,7 +143,9 @@ export function createCompactView(host: CompactHost): { refresh: () => void } {
   // Everything known about a song: stored, then seen, then what this row says.
   function complete(song: PageSong): PageSong {
     const { videoId, element, ...own } = song;
-    const known = mergeDetails(kept[videoId], seen.get(videoId) ?? emptyDetails());
+    // An id such as "constructor" must not read an inherited property.
+    const stored = Object.hasOwn(kept, videoId) ? kept[videoId] : undefined;
+    const known = mergeDetails(stored, seen.get(videoId) ?? emptyDetails());
     return { videoId, element, ...mergeDetails(known, own) };
   }
 
