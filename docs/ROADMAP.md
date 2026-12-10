@@ -50,7 +50,7 @@ Highest id used: R36
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R28 | Find where each table column can come from (plays, release year or date, album link): what the queue, playlist, search and album pages show, and which outside sources could fill the gaps | 20261210-1050-column-sources | in progress |
+| R28 | Find where each table column can come from (plays, release year or date, album link): what the queue, playlist, search and album pages show, and which outside sources could fill the gaps | 20261210-1050-column-sources | done |
 | R29 | Classic and compact tabs, with a table of the current queue or playlist: title, artist, album link, duration and hearts, with sort, filter and play | none | not started |
 | R12 | Plays column, and sort by it | none | not started |
 | R30 | Release year or date column | none | not started |

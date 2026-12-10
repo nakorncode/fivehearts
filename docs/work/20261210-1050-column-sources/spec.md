@@ -1,6 +1,6 @@
 ---
 id: 20261210-1050-column-sources
-status: active
+status: done
 created: 2026-12-10T10:50+07:00
 kind: chore
 ---
@@ -23,7 +23,7 @@ Withdrawn: an API key shipped inside the extension.
 
 ## Acceptance
 
-- [ ] A research record names the source of each column per page, with what is verified.
+- [x] A research record names the source of each column per page, with what is verified.
 
 ## Out of scope
 
