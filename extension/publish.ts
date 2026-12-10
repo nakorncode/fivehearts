@@ -57,7 +57,10 @@ export async function publish(
     { method: "POST", headers: auth },
     "publish",
   );
-  const state = stateText(published.state);
+  const state = published.state;
+  if (typeof state !== "string") {
+    throw new Error("publish response has no state");
+  }
   if (state === "REJECTED" || state === "CANCELLED") {
     throw new Error(`publish ended in state ${state}`);
   }

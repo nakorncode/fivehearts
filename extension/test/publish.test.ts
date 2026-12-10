@@ -202,6 +202,16 @@ test("publish fails when the publish state is REJECTED", async () => {
   await assert.rejects(publish(validEnv(), ZIP, fetchFn, fakeSleep().sleep), /REJECTED/);
 });
 
+test("publish fails when the publish response has no state", async () => {
+  const { fetchFn } = fakeStore((call) => {
+    if (call.url === TOKEN_URL) return tokenReply();
+    if (call.url === UPLOAD_URL) return { json: { uploadState: "SUCCEEDED" } };
+    if (call.url === PUBLISH_URL) return { json: {} };
+    throw new Error(`unexpected request ${call.method} ${call.url}`);
+  });
+  await assert.rejects(publish(validEnv(), ZIP, fetchFn, fakeSleep().sleep), /publish response has no state/);
+});
+
 test("publish gives up after 30 status checks that are still IN_PROGRESS", async () => {
   const { fetchFn } = fakeStore((call) => {
     if (call.url === TOKEN_URL) return tokenReply();
