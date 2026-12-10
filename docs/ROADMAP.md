@@ -160,3 +160,7 @@ Not urgent. It waits until the other work is finished (owner, 2026-12-10). New r
 ### R34
 
 The owner listens to anime songs, where one group of songs is split across many singer units, and YouTube Music lists miss some. The extension only links out.
+
+### R36
+
+Set aside: branch loom/20261210-1320-song-video-mode. The app disables and hides its own song/video switch on the browser looked at; the vision rules out forcing it. Drop the row, or retry on a Premium account.
