@@ -1,6 +1,6 @@
 ---
 id: 01
-status: claimed
+status: done
 blocked_by: []
 owns: [extension]
 ---
@@ -13,6 +13,6 @@ The acceptance items of the spec.
 
 ## Acceptance
 
-- [ ] Check passes.
+- [x] Check passes.
 
 ## Notes

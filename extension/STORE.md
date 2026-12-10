@@ -12,7 +12,8 @@ These steps need your own accounts, so only you can do them. Facts and their sou
 3. Run `npm ci` and `npm run pack` here. In the Developer Dashboard, create a new item and upload
    `dist-zip/fivehearts-<version>.zip` by hand (check: the API cannot create an item).
 4. Fill in the listing: description, at least one screenshot of 1280x800 or 640x400, and the privacy
-   practices tab. The extension keeps ratings in the browser and sends nothing. A privacy policy link
+   practices tab. The extension keeps ratings in the browser. When the user turns sync on, hearts and categories go to
+   their own browser account through the `storage` permission; nothing goes to the developer. A privacy policy link
    may be required (check). Replace the placeholder icons in `icons/` if you want your own. Then submit
    this first version for review in the Dashboard (check: needed before the API can publish updates).
 5. Note the publisher id and the item id from the Dashboard.

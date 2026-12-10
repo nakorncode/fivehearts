@@ -34,6 +34,7 @@ import {
 } from "./library.ts";
 import { createCompactView } from "./compact.ts";
 import { offerPresets } from "./presets.ts";
+import { createSyncer, relayTransport } from "./syncer.ts";
 
 declare global {
   interface Window {
@@ -136,6 +137,66 @@ export function startPage(): void {
     }
   }
 
+  // Saves the library and lets the synced copy follow.
+  function persist(): void {
+    if (store !== null && save(store, state.library, state.ok)) {
+      syncSoon();
+    }
+  }
+
+  let syncTimer: ReturnType<typeof setTimeout> | undefined;
+  // Several clicks in a row become one write; the sync store limits writes.
+  function syncSoon(): void {
+    if (syncer?.enabled()) {
+      clearTimeout(syncTimer);
+      syncTimer = setTimeout(() => void syncer.run(), 2000);
+    }
+  }
+
+  function reload(): void {
+    if (store === null) {
+      return;
+    }
+    const reloaded = load(store);
+    state.library = reloaded.library;
+    state.ok = reloaded.ok;
+    state.category = readCategory(store, state.library);
+    state.drawnId = undefined;
+    refreshAll();
+  }
+
+  let syncStatus = "";
+  const syncer =
+    store === null
+      ? null
+      : createSyncer({
+          storage: store,
+          transport: relayTransport(() => void syncer?.run()),
+          applied: reload,
+          status: (text) => {
+            syncStatus = text;
+            const shown = document.querySelector(".fivehearts-sync-status");
+            if (shown && shown.textContent !== text) {
+              shown.textContent = text;
+            }
+          },
+        });
+
+  function appendSync(more: HTMLElement): void {
+    const label = document.createElement("label");
+    const check = document.createElement("input");
+    check.type = "checkbox";
+    check.className = "fivehearts-sync";
+    check.checked = syncer?.enabled() ?? false;
+    check.disabled = syncer === null;
+    check.addEventListener("change", () => void syncer?.enable(check.checked));
+    label.append(check, " Sync with browser account");
+    const status = document.createElement("span");
+    status.className = "fivehearts-sync-status";
+    status.textContent = syncStatus;
+    more.append(label, status);
+  }
+
   function draw(control: HTMLElement, songId: string | null): void {
     const hearts = songId ? getHearts(state.library, songId, state.category) : 0;
     const buttons = control.querySelectorAll<HTMLButtonElement>("button[data-hearts]");
@@ -151,7 +212,7 @@ export function startPage(): void {
     const current = getHearts(state.library, songId, state.category);
     state.library = setHearts(state.library, songId, state.category, nextHearts(current, clicked));
     try {
-      if (store !== null) save(store, state.library, state.ok);
+      persist();
     } catch (error) {
       // Storage was blocked or full; the in-memory rating still shows.
     }
@@ -210,6 +271,7 @@ export function startPage(): void {
     control.appendChild(more);
     appendViewSelects(more);
     appendTransfer(more);
+    appendSync(more);
     appendQueueButton(more);
     bar.appendChild(control);
     return { control, created: true };
@@ -244,7 +306,7 @@ export function startPage(): void {
     }
     state.library = result.library;
     try {
-      if (store !== null) save(store, state.library, state.ok);
+      persist();
     } catch (error) {
       // Storage was blocked or full; the category still shows in memory.
     }
@@ -290,7 +352,7 @@ export function startPage(): void {
     }
     state.library = removeCategory(state.library, name);
     try {
-      if (store !== null) save(store, state.library, state.ok);
+      persist();
     } catch (error) {
       // Storage was blocked or full; the removal still shows in memory.
     }
@@ -302,7 +364,7 @@ export function startPage(): void {
       state.library = addCategory(state.library, name).library;
     }
     try {
-      if (store !== null) save(store, state.library, state.ok);
+      persist();
     } catch (error) {
       // Storage was blocked or full; the categories still show in memory.
     }
@@ -387,7 +449,7 @@ export function startPage(): void {
     }
     state.library = mergeLibrary(state.library, result.library).library;
     try {
-      if (store !== null) save(store, state.library, state.ok);
+      persist();
     } catch (error) {
       // Storage was blocked or full; the imported ratings still show in memory.
     }
@@ -737,15 +799,11 @@ export function startPage(): void {
     if (event.key !== STORAGE_KEY && event.key !== CATEGORY_KEY && event.key !== null) {
       return;
     }
-    const reloaded = load(store);
-    state.library = reloaded.library;
-    state.ok = reloaded.ok;
-    state.category = readCategory(store, state.library);
-    state.drawnId = undefined;
-    refreshAll();
+    reload();
   }
 
   window.addEventListener("storage", onStorage);
+  void syncer?.run();
   if (store !== null && state.ok && state.library.categories.length === 0) {
     offerPresets(store, addPresets);
   }

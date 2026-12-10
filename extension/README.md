@@ -43,4 +43,6 @@ The version is the one in `package.json`.
 - `src/details.ts`: what is kept about rated songs beside their ratings.
 - `src/compact.ts`: the Classic and Compact switch and the song table.
 - `src/presets.ts`: the one-time suggestion of heart categories.
+- `src/sync.ts`, `src/syncer.ts`: merging and the sync with the browser account.
+- `src/bridge.ts`, `src/relay.ts`: the isolated script that reaches the browser's sync store.
 - `src/content.ts`: the entry point.
