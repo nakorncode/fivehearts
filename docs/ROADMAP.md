@@ -4,7 +4,7 @@ Optional notes on what may come next. Status follows each row's Work and is writ
 
 The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the vision](VISION.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by R37. The release phase stays last.
 
-Highest id used: R43
+Highest id used: R44
 
 ## 1. Remove the main risks
 
@@ -81,6 +81,7 @@ Highest id used: R43
 | R41 | Plainer labels: Browse becomes Play by hearts; Overall shown with a capital; Between and Exactly tabs for hearts; sort by Shuffle (default), Song name A–Z, Album name A–Z, Artist name A–Z or Recently loved first; the active category shown on the floating button | 20261211-0920-plain-labels | done |
 | R42 | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details | done |
 | R43 | Song table in a near full-screen dialog: hearts per category, row checkboxes, Play selected (N) or Play all matching (N) | 20261211-0926-song-table | done |
+| R44 | Handle a full localStorage when saving | none | not started |
 
 ## 9. Release (always last)
 
@@ -204,3 +205,7 @@ Open: store on this device only, or fetch the details when the table opens. Prop
 ### R43
 
 Waits for R42. A library can hold over 1,000 songs, so the table needs paging or virtual scrolling.
+
+### R44
+
+Found in the interview of R42 (plan step 2). The saves in `extension/src/library.ts` and `extension/src/details.ts` call `localStorage.setItem` without a quota handler, and the callers were not read. How the owner is told of a failed save is not decided yet. Detail belongs in the item's interview.
