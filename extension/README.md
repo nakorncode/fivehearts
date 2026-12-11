@@ -40,6 +40,7 @@ The version is the one in `package.json`.
 - `src/library.ts`: ratings, categories, import and export, with no page access.
 - `src/page.ts`: the hearts on the YouTube Music page and what the menu does.
 - `src/menu.ts`: the floating hearts, the logo button and its menu.
+- `src/play.ts`: fetches chosen songs and puts them in the app's own queue.
 - `src/songs.ts`: reads songs from the data of the page's elements.
 - `src/sync.ts`, `src/syncer.ts`: merging and the sync with the browser account.
 - `src/bridge.ts`, `src/relay.ts`: the isolated script that reaches the browser's sync store.

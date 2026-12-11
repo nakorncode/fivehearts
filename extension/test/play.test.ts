@@ -1,0 +1,80 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { setHearts, setLoved, emptyLibrary, selectSongs } from "../src/library.ts";
+import { fetchEntries, playChoices, playEntries, sortEntries, type AppQueue } from "../src/play.ts";
+import { queueData } from "./fixtures.ts";
+
+const choice = (videoId: string, loved?: number) => ({ videoId, loved });
+
+function fakeApp(bad: string[] = [], existing: string[] = []) {
+  let items = existing.slice();
+  let selected = existing.length - 1;
+  const app: AppQueue = {
+    fetch: async (ids) => {
+      if (ids.some((id) => bad.includes(id))) {
+        throw new Error("bad id");
+      }
+      return ids.map((id) => ({ playlistPanelVideoRenderer: queueData(id, `T ${id}`, "A", "X", "1:00") }));
+    },
+    start: (id) => {
+      items = [...existing, id, "radio"];
+      selected = existing.length;
+    },
+    state: () => ({ ids: items, selected, suggestions: 1, nextItemId: 9 }),
+    dispatch: ({ type, payload }) => {
+      if (type === "REMOVE_ITEM") {
+        const index = payload as number;
+        items.splice(index, 1);
+        selected -= index < selected ? 1 : 0;
+      } else {
+        const add = payload as { index: number; items: Array<{ playlistPanelVideoRenderer: { videoId: string } }> };
+        items.splice(add.index, 0, ...add.items.map((item) => item.playlistPanelVideoRenderer.videoId));
+      }
+    },
+  };
+  return { app, queue: () => items };
+}
+
+test("the selection holds the category's songs within the hearts range", () => {
+  let library = emptyLibrary();
+  for (const [id, hearts] of [["a", 1], ["b", 3], ["c", 5]] as const) {
+    library = setHearts(library, id, "overall", hearts);
+  }
+  library = setLoved(setHearts(library, "d", "slow", 3), "d", "slow", 7);
+  assert.deepEqual(selectSongs(library, "overall", 2, 4).map((song) => song.videoId), ["b"]);
+  assert.deepEqual(selectSongs(library, "overall", 3, 5).map((song) => song.videoId), ["b", "c"]);
+  assert.deepEqual(selectSongs(library, "slow", 1, 5), [choice("d", 7)]);
+  assert.deepEqual(selectSongs(library, "overall", 5, 1), []);
+});
+
+test("each sort order is applied, with empty names and missing dates last", () => {
+  const song = (videoId: string, title: string, artist: string, album: string, loved?: number) => ({ videoId, title, artist, album, loved });
+  const songs = [song("1", "b", "z", "", 5), song("2", "a", "y", "m"), song("3", "c", "x", "k", 9)];
+  const ids = (order: Parameters<typeof sortEntries>[1]) => sortEntries(songs, order).map((entry) => entry.videoId).join("");
+  assert.equal(ids("title"), "213");
+  assert.equal(ids("artist"), "321");
+  assert.equal(ids("album"), "321");
+  assert.equal(ids("loved"), "312");
+  assert.equal(sortEntries(songs, "shuffle", () => 0).map((entry) => entry.videoId).join(""), "231");
+});
+
+test("a bad id is skipped and counted", async () => {
+  const { app } = fakeApp(["b"]);
+  const { entries, missing } = await fetchEntries(app, ["a", "b", "c"].map((id) => choice(id)));
+  assert.deepEqual(entries.map((entry) => entry.videoId), ["a", "c"]);
+  assert.equal(missing, 1);
+});
+
+test("the songs replace an existing queue, in order", async () => {
+  const { app, queue } = fakeApp([], ["old1", "old2"]);
+  const { entries } = await fetchEntries(app, ["a", "b", "c"].map((id) => choice(id)));
+  await playEntries(app, entries, async () => {});
+  assert.deepEqual(queue(), ["a", "b", "c"]);
+});
+
+test("a total failure changes nothing and says so", async () => {
+  const { app, queue } = fakeApp(["a"], ["old"]);
+  assert.equal(await playChoices(app, [choice("a")], "title"), "None of these songs could be loaded.");
+  assert.deepEqual(queue(), ["old"]);
+  assert.match(await playChoices(null, [choice("a")], "title"), /changed/);
+});

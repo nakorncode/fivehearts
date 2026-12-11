@@ -17,10 +17,26 @@ const SONGS = [
   queueData("ccccccccccc", "เพลงทดสอบ", "A & B", "X", "3:00"),
 ];
 const FIXTURE = `<!doctype html><meta charset="utf-8"><body style="background:#030303;color:#fff">
-<ytmusic-app></ytmusic-app><ytmusic-player-bar></ytmusic-player-bar>
+<ytmusic-app></ytmusic-app><ytmusic-player-bar></ytmusic-player-bar><ytmusic-player-queue id="queue"></ytmusic-player-queue>
 ${SONGS.map(() => "<ytmusic-player-queue-item></ytmusic-player-queue-item>").join("")}
 <script>const songs=${JSON.stringify(SONGS).replaceAll("<", "\\u003c")};
-document.querySelectorAll("ytmusic-player-queue-item").forEach((node, index) => (node.data = songs[index]));</script>`;
+document.querySelectorAll("ytmusic-player-queue-item").forEach((node, index) => (node.data = songs[index]));
+// Stand-ins for the app's own queue.
+const entry = (data) => ({ playlistPanelVideoRenderer: data });
+const state = { items: [], selectedItemIndex: -1, automixItems: [], nextQueueItemId: 1 };
+const app = document.querySelector("ytmusic-app");
+app.networkManager = { fetch: async (_path, { videoIds }) => ({ queueDatas: videoIds.map((id) => ({ content: entry(songs.find((song) => song.videoId === id)) })) }) };
+app.addEventListener("yt-navigate", (event) => {
+  const id = event.detail.endpoint.watchEndpoint.videoId;
+  Object.assign(state, { items: [entry(songs.find((song) => song.videoId === id))], selectedItemIndex: 0, automixItems: [{}] });
+});
+const queue = document.getElementById("queue");
+queue.queue = { store: { store: { getState: () => ({ queue: state }) } } };
+queue.dispatch = ({ type, payload }) => {
+  if (type === "REMOVE_ITEM") state.items.splice(payload, 1);
+  if (type === "ADD_ITEMS") state.items.splice(payload.index, 0, ...payload.items);
+};
+window.queuedIds = () => state.items.map((item) => item.playlistPanelVideoRenderer.videoId);</script>`;
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-e2e-"));
 const extension = path.join(temp, "extension");
@@ -72,6 +88,20 @@ test("the logo button opens the menu, where a category can be created", async ()
   await page.locator(".fivehearts-create").click();
   await page.getByRole("button", { name: "Rename slow" }).waitFor();
   await page.screenshot({ path: path.join(SHOTS, "menu.png") });
+});
+
+test("Browse fetches the rated songs and makes them the queue in order", async () => {
+  await page.getByRole("button", { name: "overall", exact: true }).click();
+  await page.getByRole("button", { name: "Rate 2 of 5 hearts: 前前前世" }).click();
+  // Rating outside the menu closed it.
+  await page.getByRole("button", { name: "fivehearts menu" }).click();
+  await page.locator(".fivehearts-open-browse").click();
+  await page.locator("select.fivehearts-from").selectOption("overall");
+  await page.locator(".fivehearts-count", { hasText: "2 songs" }).waitFor();
+  await page.screenshot({ path: path.join(SHOTS, "browse.png") });
+  await page.locator(".fivehearts-play").click();
+  await page.locator(".fivehearts-result", { hasText: "Playing 2 songs" }).waitFor();
+  assert.deepEqual(await page.evaluate("window.queuedIds()"), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
 });
 
 test("ratings come back from the browser's sync store after the site data is cleared", async () => {

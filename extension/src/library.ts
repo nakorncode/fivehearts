@@ -241,6 +241,16 @@ export function addCategory(library: Library, name: unknown): { library: Library
   return { library: Object.assign({}, library, { categories }), error: null };
 }
 
+// The songs whose hearts in the category lie within lowest and highest, with their dates.
+export function selectSongs(library: Library, category: string, lowest: number, highest: number): Array<{ videoId: string; loved: number | undefined }> {
+  return Object.keys(library.ratings)
+    .filter((videoId) => {
+      const hearts = getHearts(library, videoId, category);
+      return hearts > 0 && hearts >= lowest && hearts <= highest;
+    })
+    .map((videoId) => ({ videoId, loved: getLoved(library, videoId, category) }));
+}
+
 // How many songs have hearts in this category.
 export function ratedCount(library: Library, category: string): number {
   return Object.keys(library.ratings).filter((songId) => getHearts(library, songId, category) > 0).length;

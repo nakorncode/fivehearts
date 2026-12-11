@@ -23,6 +23,7 @@ import {
   removeCategory,
   renameCategory,
   save,
+  selectSongs,
   setHearts,
   setLoved,
   songIdFromHrefs,
@@ -30,6 +31,7 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { createMenu } from "./menu.ts";
+import { appQueue, playChoices } from "./play.ts";
 import { songFromQueueData, titleFromListData } from "./songs.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
 
@@ -251,6 +253,9 @@ export function startPage(): void {
     remove,
     exportRatings,
     importText,
+    count: (category, lowest, highest) => selectSongs(state.library, category, lowest, highest).length,
+    play: (category, lowest, highest, order) =>
+      playChoices(appQueue(document), selectSongs(state.library, category, lowest, highest), order),
     sync: syncer && { enabled: syncer.enabled, enable: (on) => void syncer.enable(on) },
   });
   appendButtons(menu.current, (_button, level) => {

@@ -1,5 +1,6 @@
 // The floating group: the playing song's hearts, the logo button and its menu.
 import { CATEGORY, CONTROL_ID } from "./library.ts";
+import { ORDERS, type Order } from "./play.ts";
 
 export type MenuHost = {
   categories: () => string[];
@@ -10,6 +11,9 @@ export type MenuHost = {
   remove: (name: string) => void;
   exportRatings: () => void;
   importText: (text: unknown) => void;
+  count: (category: string, lowest: number, highest: number) => number;
+  // Resolves with the message to show.
+  play: (category: string, lowest: number, highest: number, order: Order) => Promise<string>;
   // null when the browser blocks storage.
   sync: { enabled: () => boolean; enable: (on: boolean) => void } | null;
 };
@@ -42,7 +46,11 @@ ${ROOT} .fivehearts-pick, ${ROOT} .fivehearts-item { flex: 1; width: 100%; text-
 ${ROOT} .fivehearts-pick[aria-pressed="true"] { font-weight: bold; color: #ff6b81; }
 ${ROOT} hr { border: 0; border-top: 1px solid #383838; margin: 6px 0; }
 ${ROOT} label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
-${ROOT} .fivehearts-sync-status { display: block; padding: 0 8px; color: #aaa; }
+${ROOT} .fivehearts-field { justify-content: space-between; }
+${ROOT} select { font: inherit; color: #eee; background: #303030; border: 1px solid #505050; border-radius: 6px; max-width: 140px; }
+${ROOT} button.fivehearts-play { width: 100%; background: #e0245e; }
+${ROOT} button.fivehearts-play:hover:not(:disabled) { background: #c81e52; }
+${ROOT} .fivehearts-sync-status, ${ROOT} .fivehearts-count, ${ROOT} .fivehearts-result { display: block; padding: 0 8px; color: #aaa; }
 `;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -99,7 +107,64 @@ export function createMenu(host: MenuHost): Menu {
   label.append(check, "Sync with browser account");
   const syncStatus = element("span", "fivehearts-sync-status");
 
-  panel.append(
+  const home = element("div");
+  const browse = element("div", "fivehearts-browse");
+  browse.hidden = true;
+
+  function field(name: string, className: string, options: ReadonlyArray<readonly [string, string]>): HTMLSelectElement {
+    const row = element("label", "fivehearts-field", name);
+    const select = element("select", className);
+    for (const [value, text] of options) {
+      const option = element("option", "", text);
+      option.value = value;
+      select.append(option);
+    }
+    select.addEventListener("change", () => refresh());
+    row.append(select);
+    browse.append(row);
+    return select;
+  }
+
+  browse.append(button("fivehearts-item fivehearts-back", "‹ Browse", () => page(false)));
+  const levels = ["1", "2", "3", "4", "5"].map((level) => [level, `${level} ♥`] as const);
+  const category = field("Category", "fivehearts-from", []);
+  const lowest = field("Lowest", "fivehearts-lowest", levels);
+  const highest = field("Highest", "fivehearts-highest", levels);
+  highest.value = "5";
+  const order = field("Sort by", "fivehearts-order", ORDERS);
+  const found = element("span", "fivehearts-count");
+  let busy = false;
+  const play = button("fivehearts-play", "Fetch and play", () => {
+    busy = true;
+    result.textContent = "Fetching…";
+    refresh();
+    void host
+      .play(category.value, Number(lowest.value), Number(highest.value), order.value as Order)
+      .then((message) => (result.textContent = message))
+      .finally(() => {
+        busy = false;
+        refresh();
+      });
+  });
+  const result = element("span", "fivehearts-result");
+  browse.append(found, play, result);
+
+  function page(browsing: boolean): void {
+    home.hidden = browsing;
+    browse.hidden = !browsing;
+    if (browsing) {
+      category.textContent = "";
+      result.textContent = "";
+      category.dataset.names = "";
+      refresh();
+      category.value = host.active();
+    }
+    refresh();
+  }
+
+  home.append(
+    button("fivehearts-item fivehearts-open-browse", "Browse ›", () => page(true)),
+    element("hr"),
     element("div", "fivehearts-title", "Categories"),
     list,
     create,
@@ -110,6 +175,7 @@ export function createMenu(host: MenuHost): Menu {
     label,
     syncStatus,
   );
+  panel.append(home, browse);
   root.append(current, logo, panel);
 
   // Clicks and keys here must not reach the app's own handlers and shortcuts.
@@ -141,7 +207,8 @@ export function createMenu(host: MenuHost): Menu {
     panel.hidden = !open;
     logo.setAttribute("aria-expanded", String(open));
     if (open) {
-      refresh();
+      // The menu always opens on its first page.
+      page(false);
     }
   }
 
@@ -172,9 +239,36 @@ export function createMenu(host: MenuHost): Menu {
         list.append(line);
       }
     }
+    if (!browse.hidden) {
+      refreshBrowse(names);
+    }
     const synced = host.sync?.enabled() ?? false;
     if (check.checked !== synced) {
       check.checked = synced;
+    }
+  }
+
+  function refreshBrowse(names: string[]): void {
+    const wanted = JSON.stringify(names);
+    if (category.dataset.names !== wanted) {
+      const chosen = category.value;
+      category.dataset.names = wanted;
+      category.textContent = "";
+      for (const name of names) {
+        const option = element("option", "", name);
+        option.value = name;
+        category.append(option);
+      }
+      category.value = names.includes(chosen) ? chosen : host.active();
+    }
+    const count = host.count(category.value, Number(lowest.value), Number(highest.value));
+    const text = `${count} songs`;
+    if (found.textContent !== text) {
+      found.textContent = text;
+    }
+    const disabled = busy || count === 0;
+    if (play.disabled !== disabled) {
+      play.disabled = disabled;
     }
   }
 
