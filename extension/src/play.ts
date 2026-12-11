@@ -70,11 +70,13 @@ export async function fetchEntries(app: AppQueue, choices: Choice[]): Promise<{ 
       return;
     }
     let found = 0;
-    for (const content of contents) {
+    for (const [index, content] of contents.entries()) {
       const song = songFromQueueData(renderer(content));
       if (song) {
         found += 1;
-        entries.push({ ...song, content, loved: loved.get(song.videoId) });
+        // The app may answer with another version of the song; with one entry per id, the place tells which was asked.
+        const asked = loved.has(song.videoId) || contents.length !== ids.length ? song.videoId : ids[index]!;
+        entries.push({ ...song, content, loved: loved.get(asked) });
       }
     }
     missing += Math.max(0, ids.length - found);

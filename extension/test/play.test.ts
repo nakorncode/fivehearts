@@ -113,3 +113,9 @@ test("many gone songs in a large selection do not stop the rest, but no answer a
   const silent: AppQueue = { ...fakeApp().app, fetch: async () => Promise.reject(new Error("offline")) };
   await assert.rejects(fetchEntries(silent, choices), /did not answer/);
 });
+
+test("an entry answered under another id keeps the date of the song asked for", async () => {
+  const app: AppQueue = { ...fakeApp().app, fetch: async () => [{ playlistPanelVideoRenderer: queueData("other", "T", "A", "X", "1:00") }] };
+  const { entries } = await fetchEntries(app, [choice("asked", 7)]);
+  assert.equal(entries[0]?.loved, 7);
+});
