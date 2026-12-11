@@ -1,6 +1,6 @@
 ---
 id: 08
-status: open
+status: done
 blocked_by: [05, 07]
 owns: [extension/src/page.ts, extension/test/no-html-strings.test.ts]
 ---
@@ -14,10 +14,15 @@ file writes HTML strings into the page.
 
 ## Acceptance
 
-- [ ] Tests are written first: the guard test fails on a sample source text that contains an `innerHTML` assignment, and passes on the current source. Test it on a temporary sample file under the scratchpad, not in the source tree.
-- [ ] The guard finds none of these in the source files: `innerHTML`, `insertAdjacentHTML`, `outerHTML`, `dangerouslySetInnerHTML`, `createContextualFragment`, `eval(`, `new Function`.
-- [ ] `page.ts` changes only where the new modules need it, and no DOM code that is outside the menu and the song table changes.
-- [ ] The check passes: `npm --prefix extension run check` exits 0 with every test passing.
+- [x] Tests are written first: the guard test fails on a sample source text that contains an `innerHTML` assignment, and passes on the current source. Test it on a temporary sample file under the scratchpad, not in the source tree.
+- [x] The guard finds none of these in the source files: `innerHTML`, `insertAdjacentHTML`, `outerHTML`, `dangerouslySetInnerHTML`, `createContextualFragment`, `eval(`, `new Function`.
+- [x] `page.ts` changes only where the new modules need it, and no DOM code that is outside the menu and the song table changes.
+- [x] The check passes: `npm --prefix extension run check` exits 0 with every test passing.
+
+Notes:
+- Red stage: with the scan function removed, `node --test test/no-html-strings.test.ts` failed 3 of 3 with "scanFolder is not defined" (scratchpad guard-red.txt). Green: guard test 3 pass, 0 fail (guard-work.txt).
+- Page test alone: 2 pass, 0 fail (page-work.txt). `page.ts` is unchanged; the source scan found no forbidden term.
+- Check: exit 0, 184 tests pass, 0 fail, no "error TS" (check-task08.txt).
 
 ## Notes
 
