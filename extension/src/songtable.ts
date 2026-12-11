@@ -66,6 +66,45 @@ export function setAll(selected: Set<string>, videoIds: string[], on: boolean): 
   return next;
 }
 
+export type TableSort = { column: string; direction: "asc" | "desc" };
+
+const TEXT_COLUMNS = new Set(["title", "artist", "album"]);
+
+function textOf(row: SongRow, column: string): string {
+  if (column === "title") return row.title;
+  if (column === "artist") return row.artist;
+  return row.album;
+}
+
+// Compares one column. Empty text sorts last in both directions; a missing category value counts as 0.
+function compareColumn(a: SongRow, b: SongRow, column: string, sign: number): number {
+  if (TEXT_COLUMNS.has(column)) {
+    const x = textOf(a, column);
+    const y = textOf(b, column);
+    if (x === "" || y === "") {
+      if (x === y) return 0;
+      return x === "" ? 1 : -1;
+    }
+    return sign * x.localeCompare(y);
+  }
+  const x = Object.hasOwn(a.hearts, column) ? a.hearts[column] : undefined;
+  const y = Object.hasOwn(b.hearts, column) ? b.hearts[column] : undefined;
+  return sign * ((x ?? 0) - (y ?? 0));
+}
+
+// Returns a new array sorted by the column and direction; the argument is not changed.
+// Ties fall back to title ascending, then video id ascending, whatever the direction.
+export function sortRows(rows: SongRow[], sort: TableSort): SongRow[] {
+  const sign = sort.direction === "desc" ? -1 : 1;
+  return [...rows].sort((a, b) => {
+    const byColumn = compareColumn(a, b, sort.column, sign);
+    if (byColumn !== 0) return byColumn;
+    const byTitle = a.title.localeCompare(b.title);
+    if (byTitle !== 0) return byTitle;
+    return a.videoId < b.videoId ? -1 : a.videoId > b.videoId ? 1 : 0;
+  });
+}
+
 // The rows whose title is missing, so that the page can ask for their details.
 export function untitled(rows: SongRow[]): string[] {
   return rows.filter((row) => row.title === "").map((row) => row.videoId);

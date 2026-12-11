@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pageOf, setAll, tableRows, toggle, untitled, type SongRow } from "../src/songtable.ts";
+import { pageOf, setAll, sortRows, tableRows, toggle, untitled, type SongRow } from "../src/songtable.ts";
 import { emptyLibrary, setHearts, setLoved, type Library } from "../src/library.ts";
 import type { DetailsMap } from "../src/details.ts";
 
@@ -119,4 +119,82 @@ test("untitled lists only the rows with an empty title", () => {
   ];
   assert.deepEqual(untitled(rows), ["b", "c"]);
   assert.deepEqual(untitled([]), []);
+});
+
+function sortRow(videoId: string, title: string, artist: string, album: string, hearts: Record<string, number> = {}): SongRow {
+  return { videoId, title, artist, album, loved: undefined, hearts };
+}
+
+function idsOf(rows: SongRow[]): string[] {
+  return rows.map((row) => row.videoId);
+}
+
+test("sortRows sorts the text columns ascending and descending", () => {
+  const rows = [
+    sortRow("a", "Beta", "Zed", "Mid"),
+    sortRow("b", "Alpha", "Mid", "Zed"),
+    sortRow("c", "Gamma", "Ann", "Ann"),
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "title", direction: "asc" })), ["b", "a", "c"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "title", direction: "desc" })), ["c", "a", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "artist", direction: "asc" })), ["c", "b", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "artist", direction: "desc" })), ["a", "b", "c"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "album", direction: "asc" })), ["c", "a", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "album", direction: "desc" })), ["b", "a", "c"]);
+});
+
+test("sortRows sorts a category column by hearts ascending and descending", () => {
+  const rows = [
+    sortRow("a", "A", "", "", { overall: 4, Sad: 1 }),
+    sortRow("b", "B", "", "", { overall: 2, Sad: 5 }),
+    sortRow("c", "C", "", "", { overall: 3, Sad: 5 }),
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "overall", direction: "asc" })), ["b", "c", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "overall", direction: "desc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "asc" })), ["a", "b", "c"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "desc" })), ["b", "c", "a"]);
+});
+
+test("sortRows puts empty text last in both directions", () => {
+  const rows = [
+    sortRow("x", "", "", ""),
+    sortRow("y", "Beta", "", ""),
+    sortRow("z", "Alpha", "", ""),
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "title", direction: "asc" })), ["z", "y", "x"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "title", direction: "desc" })), ["y", "z", "x"]);
+});
+
+test("sortRows breaks ties by title, then video id, and the direction does not reverse them", () => {
+  const rows = [
+    sortRow("b", "Two", "", ""),
+    sortRow("c", "One", "", ""),
+    sortRow("a", "One", "", ""),
+  ];
+  // All hearts are equal, so the category order is a tie.
+  const tied = rows.map((row) => ({ ...row, hearts: { overall: 1 } }));
+  assert.deepEqual(idsOf(sortRows(tied, { column: "overall", direction: "asc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(tied, { column: "overall", direction: "desc" })), ["a", "c", "b"]);
+  // Equal titles fall back to video id ascending, in both directions.
+  const same = [sortRow("c", "Same", "", ""), sortRow("a", "Same", "", ""), sortRow("b", "Same", "", "")];
+  assert.deepEqual(idsOf(sortRows(same, { column: "title", direction: "asc" })), ["a", "b", "c"]);
+  assert.deepEqual(idsOf(sortRows(same, { column: "title", direction: "desc" })), ["a", "b", "c"]);
+});
+
+test("sortRows counts a missing category value as zero", () => {
+  const rows = [
+    sortRow("a", "A", "", "", { overall: 2 }),
+    sortRow("b", "B", "", "", {}),
+    sortRow("c", "C", "", "", { Sad: 1 }),
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "asc" })), ["a", "b", "c"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "desc" })), ["c", "a", "b"]);
+});
+
+test("sortRows returns a new array and leaves the input unchanged", () => {
+  const rows = [sortRow("b", "Beta", "", ""), sortRow("a", "Alpha", "", "")];
+  const result = sortRows(rows, { column: "title", direction: "asc" });
+  assert.notEqual(result, rows);
+  assert.deepEqual(idsOf(result), ["a", "b"]);
+  assert.deepEqual(idsOf(rows), ["b", "a"]);
 });
