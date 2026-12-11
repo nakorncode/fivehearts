@@ -1,5 +1,5 @@
 // Merging two libraries and storing one in the browser's sync store. Pure.
-import { emptyLibrary, getHearts, parseImport, setHearts, type Library } from "./library.ts";
+import { emptyLibrary, getHearts, getLoved, parseImport, setHearts, setLoved, type Library } from "./library.ts";
 
 // chrome.storage.sync: 102400 bytes in all, 8192 per item.
 const TOTAL_LIMIT = 102_400;
@@ -46,7 +46,10 @@ export function mergeSync(base: Library, local: Library, remote: Library, remove
     const changed = here !== getHearts(base, songId, name);
     const hearts = changed ? here : there > 0 ? there : gone.has(key) ? 0 : here;
     if (hearts > 0) {
-      merged = setHearts(merged, songId, name, hearts);
+      const mine = getLoved(local, songId, name);
+      const theirs = getLoved(remote, songId, name);
+      const when = changed ? (mine ?? theirs) : (theirs ?? mine);
+      merged = setLoved(setHearts(merged, songId, name, hearts), songId, name, when);
       gone.delete(key);
     } else {
       gone.add(key);
@@ -59,7 +62,7 @@ export function mergeSync(base: Library, local: Library, remote: Library, remove
 export function sameLibrary(a: Library, b: Library): boolean {
   const key = (library: Library) => JSON.stringify([library.categories.slice().sort(), ratingKeys(library).sort().map((id) => {
     const [songId, name] = JSON.parse(id) as Removal;
-    return [id, getHearts(library, songId, name)];
+    return [id, getHearts(library, songId, name), getLoved(library, songId, name)];
   })]);
   return key(a) === key(b);
 }
@@ -77,7 +80,7 @@ const size = (value: unknown) => new TextEncoder().encode(JSON.stringify(value))
 
 // Throws when the library does not fit.
 export function toItems(library: Library, removed: Removal[] = []): Items {
-  const text = JSON.stringify({ version: 1, categories: library.categories, ratings: library.ratings, removed });
+  const text = JSON.stringify({ version: 1, categories: library.categories, ratings: library.ratings, loved: library.loved, removed });
   const chunks: string[] = [];
   let chunk = "";
   let bytes = 0;

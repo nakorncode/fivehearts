@@ -24,6 +24,7 @@ import {
   renameCategory,
   save,
   setHearts,
+  setLoved,
   songIdFromHrefs,
   type Library,
   type StorageLike,
@@ -158,6 +159,9 @@ export function startPage(): void {
   function rate(songId: string, clicked: number): void {
     const current = getHearts(state.library, songId, state.category);
     state.library = setHearts(state.library, songId, state.category, nextHearts(current, clicked));
+    if (current === 0) {
+      state.library = setLoved(state.library, songId, state.category, Math.floor(Date.now() / 1000));
+    }
     persist();
     refreshAll();
   }
