@@ -1,6 +1,6 @@
 ---
 id: 20261211-1734-ui-framework
-status: active
+status: done
 created: 2026-12-11T17:45+07:00
 kind: chore
 ---
@@ -33,14 +33,14 @@ menu (Q4=B and Q4=C); JSX syntax (see D4).
 
 ## Acceptance
 
-- [ ] The check passes: the project's check command exits 0, with every unit test passing.
-- [ ] The end-to-end tests pass, and the menu and table screenshots are viewed.
-- [ ] The menu shows Show songs, the category list, create, export, import, the sync checkbox and the rating chip, as before. Proven by the end-to-end tests and the menu screenshot.
-- [ ] The song table sorts by a header click, filters by category and hearts, and plays selected, all matching and shuffled, as before. Proven by the unit tests and the end-to-end tests.
-- [ ] No source file writes HTML strings into the page. Proven by the guard test.
-- [ ] The two framework packages are runtime dependencies at the versions in D2. Proven by reading the package file.
-- [ ] The successor stack record exists, the old record is deleted, and the instruction file links the successor. Proven by listing the decision records and reading the link.
-- [ ] The content script's gzipped size before and after is recorded in the report. It is not a pass or fail gate.
+- [x] The check passes: the project's check command exits 0, with every unit test passing.
+- [x] The end-to-end tests pass, and the menu and table screenshots are viewed.
+- [x] The menu shows Show songs, the category list, create, export, import, the sync checkbox and the rating chip, as before. Proven by the end-to-end tests and the menu screenshot.
+- [x] The song table sorts by a header click, filters by category and hearts, and plays selected, all matching and shuffled, as before. Proven by the unit tests and the end-to-end tests.
+- [x] No source file writes HTML strings into the page. Proven by the guard test.
+- [x] The two framework packages are runtime dependencies at the versions in D2. Proven by reading the package file.
+- [x] The successor stack record exists, the old record is deleted, and the instruction file links the successor. Proven by listing the decision records and reading the link.
+- [x] The content script's gzipped size before and after is recorded in the report. It is not a pass or fail gate.
 
 ## Out of scope
 
