@@ -1,5 +1,10 @@
 // The floating group: the playing song's hearts, the logo button and its menu.
+// The chip and the panel are drawn with Preact, each into its own container; the current-hearts element,
+// the logo and the import input stay plain elements, because page.ts fills the current element from outside.
+import { signal } from "@preact/signals";
+import { h, render, type VNode } from "preact";
 import { CATEGORY, CONTROL_ID } from "./library.ts";
+import { menuPanel } from "./menu-panel.ts";
 
 export type MenuHost = {
   categories: () => string[];
@@ -27,6 +32,7 @@ const ROOT = `#${CONTROL_ID}`;
 const STYLE = `
 ${ROOT} { position: fixed; right: 16px; bottom: 84px; z-index: 2000; display: flex; align-items: center; gap: 8px;
   font: 13px/1.4 Roboto, sans-serif; color: #eee; }
+${ROOT} .fivehearts-chip-host, ${ROOT} .fivehearts-menu-host { display: contents; }
 ${ROOT} button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
 ${ROOT} button:hover:not(:disabled) { background: #3a3a3a; }
 ${ROOT} button:disabled { opacity: 0.4; cursor: default; }
@@ -76,14 +82,25 @@ export function createMenu(host: MenuHost): Menu {
   root.id = CONTROL_ID;
   const style = element("style", "", STYLE);
   const current = element("div", "fivehearts-current");
-  const chip = element("span", "fivehearts-chip");
-  const panel = element("div", "fivehearts-menu");
-  panel.hidden = true;
-  const logo = button("fivehearts-logo", "♥5", () => show(Boolean(panel.hidden)), "fivehearts menu");
+  // Each Preact-drawn piece gets its own container; the containers show their children as flex items.
+  const chipHost = element("div", "fivehearts-chip-host");
+  const panelHost = element("div", "fivehearts-menu-host");
+
+  // The state of this menu. refresh writes the category and sync signals, and only when they change.
+  const isOpen = signal(false);
+  const statusText = signal("");
+  const activeName = signal("");
+  const categoryPairs = signal<Array<[string, string]>>([]);
+  // null when the browser blocks storage, which disables the checkbox.
+  const syncOn = signal<boolean | null>(host.sync === null ? null : false);
+
+  const logo = button("fivehearts-logo", "♥5", () => show(!isOpen.value), "fivehearts menu");
   logo.setAttribute("aria-expanded", "false");
 
-  const list = element("div");
-  const create = button("fivehearts-item fivehearts-create", "+ Create category", () => host.create());
+  // The rating chip: the active category's name, shown next to the logo.
+  function Chip(): VNode<any> {
+    return h("span", { className: "fivehearts-chip" }, displayName(activeName.value));
+  }
 
   const file = element("input", "fivehearts-import-file");
   file.type = "file";
@@ -100,30 +117,27 @@ export function createMenu(host: MenuHost): Menu {
     }
   });
 
-  const label = element("label");
-  const check = element("input", "fivehearts-sync");
-  check.type = "checkbox";
-  check.disabled = host.sync === null;
-  check.addEventListener("change", () => host.sync?.enable(check.checked));
-  label.append(check, "Sync with browser account");
-  const syncStatus = element("span", "fivehearts-sync-status");
+  // The whole panel. It reads the signals while it renders, so a change of any of them draws it again.
+  function View(): VNode<any> {
+    const panel = menuPanel({
+      categories: categoryPairs.value,
+      active: activeName.value,
+      status: statusText.value,
+      sync: syncOn.value,
+      onShowSongs: () => host.showSongs(),
+      onChoose: (name) => host.choose(name),
+      onCreate: () => host.create(),
+      onRename: (name) => host.rename(name),
+      onRemove: (name) => host.remove(name),
+      onExport: () => host.exportRatings(),
+      onImport: () => file.click(),
+      onSync: (on) => host.sync?.enable(on),
+      hidden: !isOpen.value,
+    });
+    return panel;
+  }
 
-  const songs = button("fivehearts-item fivehearts-show-songs", "Show songs ›", () => host.showSongs());
-
-  panel.append(
-    songs,
-    element("hr"),
-    element("div", "fivehearts-title", "Categories"),
-    list,
-    create,
-    element("hr"),
-    button("fivehearts-item fivehearts-export", "Export ratings", () => host.exportRatings()),
-    button("fivehearts-item fivehearts-import", "Import ratings", () => file.click()),
-    file,
-    label,
-    syncStatus,
-  );
-  root.append(current, chip, logo, panel);
+  root.append(current, chipHost, logo, panelHost, file);
 
   // Clicks and keys here must not reach the app's own handlers and shortcuts.
   for (const type of ["click", "dblclick", "pointerdown", "mousedown", "keydown", "keyup"]) {
@@ -150,12 +164,20 @@ export function createMenu(host: MenuHost): Menu {
     }
   });
 
+  // Preact renders in a later turn, so the menu draws synchronously here: the page and the tests read the DOM
+  // right after a change.
+  function paint(): void {
+    render(h(Chip, null), chipHost);
+    render(h(View, null), panelHost);
+  }
+
   function show(open: boolean): void {
-    panel.hidden = !open;
+    isOpen.value = open;
     logo.setAttribute("aria-expanded", String(open));
     if (open) {
       refresh();
     }
+    paint();
   }
 
   let drawn = "";
@@ -167,40 +189,33 @@ export function createMenu(host: MenuHost): Menu {
     }
     const names = host.categories();
     const active = host.active();
-    const chipText = displayName(active);
-    if (chip.textContent !== chipText) {
-      chip.textContent = chipText;
-    }
+    const synced = host.sync === null ? null : host.sync.enabled();
+    let changed = false;
     const signature = JSON.stringify([names, active]);
     if (signature !== drawn) {
       drawn = signature;
-      list.textContent = "";
-      for (const name of names) {
-        const line = element("div", "fivehearts-line");
-        const pick = button("fivehearts-pick", displayName(name), () => host.choose(name));
-        pick.setAttribute("aria-pressed", String(name === active));
-        line.append(pick);
-        if (name !== CATEGORY) {
-          line.append(
-            button("fivehearts-rename", "✎", () => host.rename(name), `Rename ${name}`),
-            button("fivehearts-delete", "✕", () => host.remove(name), `Delete ${name}`),
-          );
-        }
-        list.append(line);
-      }
+      categoryPairs.value = names.map((name): [string, string] => [name, displayName(name)]);
+      activeName.value = active;
+      changed = true;
     }
-    const synced = host.sync?.enabled() ?? false;
-    if (check.checked !== synced) {
-      check.checked = synced;
+    if (syncOn.value !== synced) {
+      syncOn.value = synced;
+      changed = true;
+    }
+    if (changed) {
+      paint();
     }
   }
+
+  paint();
 
   return {
     current,
     refresh,
     status: (text) => {
-      if (syncStatus.textContent !== text) {
-        syncStatus.textContent = text;
+      if (statusText.value !== text) {
+        statusText.value = text;
+        paint();
       }
     },
   };

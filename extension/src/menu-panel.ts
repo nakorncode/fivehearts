@@ -12,6 +12,8 @@ export type MenuPanelProps = {
   status: string;
   // Whether sync is on; null when the browser blocks storage, which disables the checkbox.
   sync: boolean | null;
+  // Whether the panel is hidden; the controller sets it from the open state.
+  hidden?: boolean;
   onShowSongs: () => void;
   onChoose: (name: string) => void;
   onCreate: () => void;
@@ -69,7 +71,7 @@ function categoryLine(props: MenuPanelProps, name: string, displayName: string):
 export function menuPanel(props: MenuPanelProps): VNode<any> {
   return h(
     "div",
-    { className: "fivehearts-menu" },
+    { className: "fivehearts-menu", hidden: props.hidden },
     h(
       "button",
       { type: "button", className: "fivehearts-item fivehearts-show-songs", onClick: () => props.onShowSongs() },
