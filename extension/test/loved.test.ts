@@ -51,3 +51,14 @@ test("a library without dates is unchanged by export and sync", () => {
   const stored = fromItems(toItems(plain));
   assert.deepEqual(stored.state === "ok" && stored.library, plain);
 });
+
+test("hearts cleared and given again before a sync keep their new date", () => {
+  const again = setLoved(dated(), "a", "fun", 300);
+  assert.equal(getLoved(mergeSync(dated(), again, dated(), []).library, "a", "fun"), 300);
+  const removed = mergeSync(dated(), again, { ...emptyLibrary(), categories: ["fun"] }, [["a", "fun"]]);
+  assert.equal(getLoved(removed.library, "a", "fun"), 300);
+  assert.deepEqual(removed.removed, []);
+  // The other device then takes the new date, and nothing is left to send.
+  const other = mergeSync(dated(), dated(), again, []).library;
+  assert.equal(sameLibrary(other, again), true);
+});

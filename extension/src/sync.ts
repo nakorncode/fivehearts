@@ -43,10 +43,13 @@ export function mergeSync(base: Library, local: Library, remote: Library, remove
     const [songId, name] = JSON.parse(key) as Removal;
     const here = getHearts(local, songId, name);
     const there = getHearts(remote, songId, name);
-    const changed = here !== getHearts(base, songId, name);
+    const mine = getLoved(local, songId, name);
+    const was = getLoved(base, songId, name);
+    // A new date over an old one means the hearts were cleared and given again, even at the same number.
+    // A date only filled in or missing is no change.
+    const changed = here !== getHearts(base, songId, name) || (mine !== undefined && was !== undefined && mine !== was);
     const hearts = changed ? here : there > 0 ? there : gone.has(key) ? 0 : here;
     if (hearts > 0) {
-      const mine = getLoved(local, songId, name);
       const theirs = getLoved(remote, songId, name);
       const when = changed ? (mine ?? theirs) : (theirs ?? mine);
       merged = setLoved(setHearts(merged, songId, name, hearts), songId, name, when);
