@@ -40,8 +40,20 @@ test("the built script adds five hearts to a song row and stores a click", () =>
 
     const stored = dom.window.localStorage.getItem("fivehearts.library.v1");
     assert.ok(stored !== null);
-    const library = JSON.parse(stored) as { ratings: unknown };
+    const library = JSON.parse(stored) as { ratings: unknown; loved: { abc123: { overall: number } } };
     assert.deepEqual(library.ratings, { abc123: { overall: 4 } });
+    const first = library.loved.abc123.overall;
+    assert.ok(Math.abs(first - Date.now() / 1000) < 60);
+
+    // A change of hearts keeps the first date.
+    const kept = { ...library, loved: { abc123: { overall: 100 } } };
+    dom.window.localStorage.setItem("fivehearts.library.v1", JSON.stringify(kept));
+    dom.window.dispatchEvent(new dom.window.StorageEvent("storage", { key: "fivehearts.library.v1" }));
+    row.querySelector<HTMLButtonElement>('button[data-hearts="2"]')?.click();
+    assert.deepEqual(JSON.parse(dom.window.localStorage.getItem("fivehearts.library.v1") ?? ""), {
+      ...kept,
+      ratings: { abc123: { overall: 2 } },
+    });
   } finally {
     dom.window.close();
   }
