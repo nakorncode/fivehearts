@@ -154,7 +154,7 @@ export function createMenu(host: MenuHost): Menu {
     browse.hidden = !browsing;
     if (browsing) {
       category.textContent = "";
-      result.textContent = "";
+      result.textContent = busy ? "Fetching…" : "";
       category.dataset.names = "";
       refresh();
       category.value = host.active();
