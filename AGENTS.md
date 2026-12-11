@@ -49,7 +49,7 @@ English.
 
 ## Stack
 
-Read [the stack decision](docs/decisions/20261210-0935-stack.md) before planning or changing code.
+Read [the stack decision](docs/decisions/20261211-1734-stack.md) before planning or changing code.
 
 ## Checks
 
