@@ -144,3 +144,16 @@ test("an entry answered under another id keeps the date of the song asked for", 
   const { entries } = await fetchEntries(app, [choice("asked", 7)]);
   assert.equal(entries[0]?.loved, 7);
 });
+
+test("the given order plays the songs in the order they were chosen", async () => {
+  const { app, queue } = fakeApp();
+  assert.equal(await playChoices(app, ["c", "a", "b"].map((id) => choice(id)), "given"), "Playing 3 songs");
+  assert.deepEqual(queue(), ["c", "a", "b"]);
+});
+
+test("the given order keeps the chosen order when a batch fails and is split in halves", async () => {
+  const { app, queue } = fakeApp(["b"]);
+  const message = await playChoices(app, ["c", "a", "b"].map((id) => choice(id)), "given");
+  assert.equal(message, "Playing 2 songs, 1 could not be loaded");
+  assert.deepEqual(queue(), ["c", "a"]);
+});

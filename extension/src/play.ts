@@ -2,7 +2,7 @@
 import { songFromQueueData, type Song } from "./songs.ts";
 
 export type Choice = { videoId: string; loved: number | undefined };
-export type Order = "title" | "album" | "artist" | "loved" | "shuffle";
+export type Order = "title" | "album" | "artist" | "loved" | "shuffle" | "given";
 
 export const ORDERS: ReadonlyArray<readonly [Order, string]> = [
   ["shuffle", "Shuffle"],
@@ -90,6 +90,10 @@ export async function fetchEntries(app: AppQueue, choices: Choice[]): Promise<{ 
 
 export function sortEntries<T extends Song & { loved: number | undefined }>(entries: T[], order: Order, random = Math.random): T[] {
   const result = entries.slice();
+  // The caller's order is kept as it is: the entries come in the order they were asked for.
+  if (order === "given") {
+    return result;
+  }
   if (order === "shuffle") {
     for (let index = result.length - 1; index > 0; index -= 1) {
       const other = Math.floor(random() * (index + 1));

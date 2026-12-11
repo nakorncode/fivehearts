@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/play.ts, extension/test/play.test.ts]
 ---
@@ -14,12 +14,12 @@ working until the menu no longer uses them.
 
 ## Acceptance
 
-- [ ] A test is written first and fails before the change: `playChoices` with the choices c, a, b and the order "given"
+- [x] A test is written first and fails before the change: `playChoices` with the choices c, a, b and the order "given"
       plays them in that order, using a fake app whose fetch answers in the order asked.
-- [ ] A test shows that "given" does not reorder when a batch fails and is split in halves: the songs that load come out
+- [x] A test shows that "given" does not reorder when a batch fails and is split in halves: the songs that load come out
       in the order asked.
-- [ ] The order type accepts "given", and the existing order tests still pass.
-- [ ] `npm --prefix extension run check` passes.
+- [x] The order type accepts "given", and the existing order tests still pass.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 
@@ -29,3 +29,6 @@ working until the menu no longer uses them.
 - Tests go in `extension/test/play.test.ts`. Follow the fake app used by the tests already in that file.
 - Run the test file alone while working. Send each run's output to a file in the scratchpad and read the totals from the
   file. At the end run `npm --prefix extension run check` once, in the foreground, and read its totals from a file.
+- Before the change `node --test test/play.test.ts`: 12 tests, 10 pass, 2 fail (the two new "given" tests, on reading
+  `localeCompare` of undefined). After: 12 pass, 0 fail.
+- `npm --prefix extension run check`: 140 tests, 140 pass, 0 fail.
