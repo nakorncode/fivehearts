@@ -27,7 +27,7 @@ export type AppQueue = {
 type Entry = Song & { content: unknown; loved: number | undefined };
 
 const BATCH = 100;
-// Enough to find a few gone songs; more failures mean something else is wrong.
+// Finding one gone song takes about 8 failures; this many with no success between means something else is wrong.
 const FAILURES_ALLOWED = 60;
 
 function at(value: unknown, ...keys: string[]): unknown {
@@ -54,6 +54,7 @@ export async function fetchEntries(app: AppQueue, choices: Choice[]): Promise<{ 
     let contents: unknown[];
     try {
       contents = await app.fetch(ids);
+      failures = 0;
     } catch {
       failures += 1;
       if (failures > FAILURES_ALLOWED) {

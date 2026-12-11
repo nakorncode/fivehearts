@@ -103,3 +103,13 @@ test("a total failure changes nothing and says so", async () => {
   assert.deepEqual(queue(), ["old"]);
   assert.match(await playChoices(null, [choice("a")], "title"), /changed/);
 });
+
+test("many gone songs in a large selection do not stop the rest, but no answer at all does", async () => {
+  const choices = Array.from({ length: 1500 }, (_, index) => choice(`s${index}`));
+  const gone = Array.from({ length: 15 }, (_, index) => `s${index * 100}`);
+  const { entries, missing } = await fetchEntries(fakeApp(gone).app, choices);
+  assert.equal(entries.length, 1485);
+  assert.equal(missing, 15);
+  const silent: AppQueue = { ...fakeApp().app, fetch: async () => Promise.reject(new Error("offline")) };
+  await assert.rejects(fetchEntries(silent, choices), /did not answer/);
+});
