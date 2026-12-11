@@ -13,8 +13,6 @@ import {
   queueSongId,
   categoryNames,
   addCategory,
-  matchesFilter,
-  orderSongs,
   exportText,
   parseImport,
   mergeLibrary,
@@ -232,66 +230,6 @@ function song(songId: string, title: string, artist: string, hearts: number, ind
 function idsOf(items: { songId: string }[]) {
   return items.map((item) => item.songId);
 }
-
-test("matchesFilter keeps the rows that each filter key names", () => {
-  assert.equal(matchesFilter(0, "all"), true);
-  assert.equal(matchesFilter(5, "all"), true);
-  assert.equal(matchesFilter(0, "unrated"), true);
-  assert.equal(matchesFilter(1, "unrated"), false);
-  assert.equal(matchesFilter(1, "rated"), true);
-  assert.equal(matchesFilter(0, "rated"), false);
-  assert.equal(matchesFilter(3, "three"), true);
-  assert.equal(matchesFilter(5, "three"), true);
-  assert.equal(matchesFilter(2, "three"), false);
-  assert.equal(matchesFilter(5, "five"), true);
-  assert.equal(matchesFilter(4, "five"), false);
-  assert.equal(matchesFilter(0, "unknown"), true);
-});
-
-test("orderSongs playlist order sorts by index", () => {
-  const items = [song("a", "A", "x", 0, 2), song("b", "B", "x", 5, 0), song("c", "C", "x", 1, 1)];
-  assert.deepEqual(idsOf(orderSongs(items, "playlist")), ["b", "c", "a"]);
-});
-
-test("orderSongs hearts-high puts higher hearts first and keeps playlist order on ties", () => {
-  const items = [
-    song("a", "A", "x", 2, 0),
-    song("b", "B", "x", 3, 2),
-    song("c", "C", "x", 5, 3),
-    song("d", "D", "x", 3, 1),
-  ];
-  assert.deepEqual(idsOf(orderSongs(items, "hearts-high")), ["c", "d", "b", "a"]);
-});
-
-test("orderSongs hearts-low puts unrated first and keeps playlist order on ties", () => {
-  const items = [song("a", "A", "x", 2, 0), song("b", "B", "x", 0, 1), song("c", "C", "x", 5, 2), song("d", "D", "x", 0, 3)];
-  assert.deepEqual(idsOf(orderSongs(items, "hearts-low")), ["b", "d", "a", "c"]);
-});
-
-test("orderSongs title ignores case", () => {
-  const items = [song("b", "Banana", "x", 0, 0), song("a", "apple", "x", 0, 1), song("c", "Cherry", "x", 0, 2)];
-  assert.deepEqual(idsOf(orderSongs(items, "title")), ["a", "b", "c"]);
-});
-
-test("orderSongs artist sorts by artist text", () => {
-  const items = [song("a", "A", "Mika", 0, 0), song("b", "B", "adele", 0, 1), song("c", "C", "Zed", 0, 2)];
-  assert.deepEqual(idsOf(orderSongs(items, "artist")), ["b", "a", "c"]);
-});
-
-test("orderSongs does not change the argument or its items", () => {
-  const items = [song("a", "Beta", "x", 2, 0), song("b", "Alpha", "y", 5, 1)];
-  const before = JSON.stringify(items);
-  for (const key of ["playlist", "hearts-high", "hearts-low", "title", "artist"]) {
-    const result = orderSongs(items, key);
-    assert.notEqual(result, items);
-    assert.equal(JSON.stringify(items), before, key);
-  }
-});
-
-test("orderSongs treats a missing title as an empty string", () => {
-  const items = [song("b", "B", "x", 0, 1), { songId: "n", artist: "x", hearts: 0, index: 2 }];
-  assert.deepEqual(idsOf(orderSongs(items, "title")), ["n", "b"]);
-});
 
 test("exportText writes version, categories and ratings, and parseImport reads them back", () => {
   const library = { version: 1, categories: ["Calm"], ratings: { abc: { overall: 3, Calm: 5 } } };

@@ -37,15 +37,9 @@ The version is the one in `package.json`.
 
 ## Layout
 
-- `src/library.ts`: ratings, categories, filters, import and export, with no page access.
+- `src/library.ts`: ratings, categories, import and export, with no page access.
 - `src/page.ts`: the controls on the YouTube Music page.
 - `src/songs.ts`: reads songs from the data of the page's elements.
-- `src/table.ts`: sorting and filtering of the compact table.
-- `src/details.ts`: what is kept about rated songs beside their ratings.
-- `src/similar.ts`: links to outside sites about similar songs.
-- `src/keepplaying.ts`: answers the "still listening?" dialog when the user turns that on.
-- `src/compact.ts`: the Classic and Compact switch and the song table.
-- `src/presets.ts`: the one-time suggestion of heart categories.
 - `src/sync.ts`, `src/syncer.ts`: merging and the sync with the browser account.
 - `src/bridge.ts`, `src/relay.ts`: the isolated script that reaches the browser's sync store.
 - `src/content.ts`: the entry point.

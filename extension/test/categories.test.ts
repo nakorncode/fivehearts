@@ -74,30 +74,3 @@ test("removing keeps what another tab saved while the question was open", () => 
     dom.window.close();
   }
 });
-
-test("the suggestion box leaves when another tab adds a category", () => {
-  const { dom, run, document } = page(null);
-  try {
-    run();
-    dom.window.localStorage.setItem(KEY, JSON.stringify(library));
-    dom.window.dispatchEvent(new dom.window.StorageEvent("storage", { key: KEY }));
-    assert.equal(document.querySelector("#fivehearts-presets"), null);
-  } finally {
-    dom.window.close();
-  }
-});
-
-test("the suggestion box adds the ticked categories once", () => {
-  const { dom, run, saved, document } = page(null);
-  try {
-    run();
-    const box = document.querySelector("#fivehearts-presets")!;
-    box.querySelector<HTMLInputElement>('input[value="slow"]')!.checked = false;
-    box.querySelector("button")!.click();
-    assert.deepEqual(saved()!.categories, ["fun", "deep meaning", "focus"]);
-    assert.equal(document.querySelector("#fivehearts-presets"), null);
-    assert.equal(dom.window.localStorage.getItem("fivehearts.presets.v1"), "answered");
-  } finally {
-    dom.window.close();
-  }
-});

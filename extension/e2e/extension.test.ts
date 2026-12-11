@@ -50,7 +50,7 @@ before(async () => {
   page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
   await page.goto("https://music.youtube.com/");
-  await page.locator("#fivehearts-views").waitFor();
+  await page.locator("#fivehearts-hearts").waitFor({ state: "attached" });
 });
 
 after(async () => {
@@ -60,16 +60,10 @@ after(async () => {
 
 const library = () => page.evaluate(() => JSON.parse(localStorage.getItem("fivehearts.library.v1") ?? "null"));
 
-test("a new user is offered categories, and can rate in the compact table", async () => {
-  await page.locator("#fivehearts-presets button", { hasText: "Add" }).click();
-  await page.locator("#fivehearts-views button", { hasText: "Compact" }).click();
-  // The same name is on the control in the app's own queue, behind the table.
-  assert.equal(await page.getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle" }).count(), 2);
-  await page.locator("#fivehearts-compact").getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle" }).click();
-  assert.equal(await page.locator("#fivehearts-compact tbody tr").count(), 3);
-  assert.equal(await page.locator("#fivehearts-compact tbody a", { hasText: "Your Name" }).count(), 2);
+test("a song in the queue can be rated", async () => {
+  await page.getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle" }).click();
   assert.deepEqual((await library()).ratings, { aaaaaaaaaaa: { overall: 4 } });
-  await page.screenshot({ path: path.join(SHOTS, "compact.png") });
+  await page.screenshot({ path: path.join(SHOTS, "hearts.png") });
 });
 
 test("ratings come back from the browser's sync store after the site data is cleared", async () => {

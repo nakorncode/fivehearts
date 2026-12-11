@@ -1,4 +1,4 @@
-// Pure functions of the fivehearts library: storage, ratings, categories, filters, and import/export.
+// Pure functions of the fivehearts library: storage, ratings, categories, and import/export.
 
 export type Library = {
   version: number;
@@ -11,8 +11,6 @@ export type StorageLike = {
   setItem(key: string, value: string): void;
 };
 
-type SongRow = { index: number; hearts: number; title?: unknown; artist?: unknown };
-
 export const STORAGE_KEY = "fivehearts.library.v1";
 export const CATEGORY_KEY = "fivehearts.category.v1";
 export const CATEGORY = "overall";
@@ -24,21 +22,6 @@ export const CONTROL_ID = "fivehearts-hearts";
 export const ROW_CLASS = "fivehearts-row";
 export const FILLED = "♥";
 export const EMPTY = "♡";
-export const SORT_CHOICES: ReadonlyArray<readonly [string, string]> = [
-  ["playlist", "Playlist order"],
-  ["hearts-high", "Hearts, high first"],
-  ["hearts-low", "Hearts, low first"],
-  ["title", "Title A to Z"],
-  ["artist", "Artist A to Z"],
-];
-export const FILTER_CHOICES: ReadonlyArray<readonly [string, string]> = [
-  ["all", "All songs"],
-  ["unrated", "Not rated"],
-  ["rated", "Rated"],
-  ["three", "3 hearts or more"],
-  ["five", "5 hearts only"],
-];
-
 export function emptyLibrary(): Library {
   return { version: 1, categories: [], ratings: {} };
 }
@@ -228,50 +211,6 @@ export function removeCategory(library: Library, name: string): Library {
     }
   }
   return Object.assign({}, next, { categories: next.categories.filter((category) => category !== name) });
-}
-
-// Hearts are 0 to 5, and 0 means not rated. An unknown key keeps every row.
-export function matchesFilter(hearts: number, key: string): boolean {
-  if (key === "unrated") {
-    return hearts === 0;
-  }
-  if (key === "rated") {
-    return hearts >= 1;
-  }
-  if (key === "three") {
-    return hearts >= 3;
-  }
-  if (key === "five") {
-    return hearts === 5;
-  }
-  return true;
-}
-
-export function textOf(value: unknown): string {
-  return String(value ?? "");
-}
-
-export function byPlaylist(a: SongRow, b: SongRow): number {
-  return a.index - b.index;
-}
-
-export function byText(field: "title" | "artist"): (a: SongRow, b: SongRow) => number {
-  return (a, b) => textOf(a[field]).localeCompare(textOf(b[field]), undefined, { sensitivity: "base" }) || byPlaylist(a, b);
-}
-
-// Returns a new array; the argument and its items are not changed. Ties keep the playlist order.
-export function orderSongs<T extends SongRow>(items: T[], key: string): T[] {
-  let compare: (a: SongRow, b: SongRow) => number = byPlaylist;
-  if (key === "hearts-high") {
-    compare = (a, b) => b.hearts - a.hearts || byPlaylist(a, b);
-  } else if (key === "hearts-low") {
-    compare = (a, b) => a.hearts - b.hearts || byPlaylist(a, b);
-  } else if (key === "title") {
-    compare = byText("title");
-  } else if (key === "artist") {
-    compare = byText("artist");
-  }
-  return items.slice().sort(compare);
 }
 
 // The stored shape, as JSON text for the export file.

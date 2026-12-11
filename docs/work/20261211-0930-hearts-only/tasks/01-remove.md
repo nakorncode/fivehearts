@@ -1,6 +1,6 @@
 ---
 id: 01
-status: claimed
+status: done
 blocked_by: []
 owns: [extension, src, ui, examples, spikes, scripts, Cargo.toml, Cargo.lock, build.rs, README.md, AGENTS.md]
 ---
@@ -13,6 +13,6 @@ The acceptance items of the spec.
 
 ## Acceptance
 
-- [ ] `check` and `e2e` pass.
+- [x] `check` and `e2e` pass.
 
 ## Notes

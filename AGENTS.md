@@ -47,16 +47,13 @@ English.
 
 ## Stack
 
-Read [the stack decision](docs/decisions/20261210-0935-stack.md) before planning or changing code. The
-Rust code is the earlier native player and is no longer developed.
+Read [the stack decision](docs/decisions/20261210-0935-stack.md) before planning or changing code.
 
 ## Checks
 
-- `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings` and `cargo test` must pass.
 - `npm --prefix extension run check` must pass (run `npm --prefix extension ci` first).
 - After a change to the page, the manifest or sync, `npm --prefix extension run e2e` must pass too, and
   look at `extension/e2e/screenshots`. It needs `npx playwright install chromium` once.
-- `cargo run --release --example smoke` and `pwsh scripts/measure.ps1` need the network and the helper programs in `.tools`.
 
 ## Looking around in a browser
 

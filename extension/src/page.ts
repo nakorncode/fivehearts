@@ -5,11 +5,9 @@ import {
   CONTROL_ID,
   EMPTY,
   FILLED,
-  FILTER_CHOICES,
   QUEUE_TAG,
   ROW_CLASS,
   ROW_TAG,
-  SORT_CHOICES,
   STORAGE_KEY,
   addCategory,
   categoryNames,
@@ -18,10 +16,8 @@ import {
   exportText,
   getHearts,
   load,
-  matchesFilter,
   mergeLibrary,
   nextHearts,
-  orderSongs,
   parseImport,
   queueSongId,
   ratedCount,
@@ -32,21 +28,11 @@ import {
   type Library,
   type StorageLike,
 } from "./library.ts";
-import { createCompactView } from "./compact.ts";
-import { songFromListData, songFromQueueData } from "./songs.ts";
-import { KEEP_KEY, checkStillThere, keepPlayingOn } from "./keepplaying.ts";
-import { offerPresets } from "./presets.ts";
+import { songFromQueueData, titleFromListData } from "./songs.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
-
-declare global {
-  interface Window {
-    fiveheartsQueueLog?: string[];
-  }
-}
 
 type MoviePlayer = HTMLElement & {
   getVideoData?: () => { video_id?: unknown } | null | undefined;
-  getPlayerState?: () => number;
 };
 
 type QueueItem = Element & { data?: unknown };
@@ -56,17 +42,6 @@ type PageState = {
   ok: boolean;
   drawnId: string | null | undefined;
   category: string;
-  sort: string;
-  filter: string;
-};
-
-type ListItem = {
-  songId: string;
-  title: string;
-  artist: string;
-  hearts: number;
-  index: number;
-  row: HTMLElement;
 };
 
 function storageOrNull(): StorageLike | null {
@@ -127,8 +102,7 @@ export function startPage(): void {
       loaded = { library: emptyLibrary(), ok: false };
     }
   }
-  // sort and filter are kept in memory only.
-  const state: PageState = { library: loaded.library, ok: loaded.ok, drawnId: undefined, category: "overall", sort: "playlist", filter: "all" };
+  const state: PageState = { library: loaded.library, ok: loaded.ok, drawnId: undefined, category: "overall" };
   state.category = readCategory(store, state.library);
 
   function persistCategory() {
@@ -197,24 +171,6 @@ export function startPage(): void {
     status.className = "fivehearts-sync-status";
     status.textContent = syncStatus;
     more.append(label, status);
-  }
-
-  function appendKeepPlaying(more: HTMLElement): void {
-    const label = document.createElement("label");
-    const check = document.createElement("input");
-    check.type = "checkbox";
-    check.className = "fivehearts-keep";
-    check.checked = keepPlayingOn(store);
-    check.disabled = store === null;
-    check.addEventListener("change", () => {
-      try {
-        store?.setItem(KEEP_KEY, check.checked ? "on" : "off");
-      } catch (error) {
-        // Storage was blocked or full; the setting is not kept.
-      }
-    });
-    label.append(check, " Keep playing");
-    more.append(label);
   }
 
   function draw(control: HTMLElement, songId: string | null): void {
@@ -289,11 +245,8 @@ export function startPage(): void {
     });
     control.appendChild(toggle);
     control.appendChild(more);
-    appendViewSelects(more);
     appendTransfer(more);
     appendSync(more);
-    appendKeepPlaying(more);
-    appendQueueButton(more);
     bar.appendChild(control);
     return { control, created: true };
   }
@@ -386,19 +339,6 @@ export function startPage(): void {
     chooseCategory("overall");
   }
 
-  function addPresets(names: string[]): void {
-    for (const name of names) {
-      state.library = addCategory(state.library, name).library;
-    }
-    try {
-      persist();
-    } catch (error) {
-      // Storage was blocked or full; the categories still show in memory.
-    }
-    state.drawnId = undefined;
-    refreshAll();
-  }
-
   // Rebuilds the options only when they differ from the library, so the observer does not loop.
   function syncChooser(bar: HTMLElement): void {
     const select = bar.querySelector<HTMLSelectElement>("#" + CONTROL_ID + " select.fivehearts-category");
@@ -412,46 +352,6 @@ export function startPage(): void {
       fillOptions(select);
     }
     select.value = state.category;
-  }
-
-  function buildSelect(className: string, label: string, choices: ReadonlyArray<readonly [string, string]>): HTMLSelectElement {
-    const select = document.createElement("select");
-    select.className = className;
-    select.setAttribute("aria-label", label);
-    for (const [value, text] of choices) {
-      const option = document.createElement("option");
-      option.value = value;
-      option.textContent = text;
-      select.appendChild(option);
-    }
-    return select;
-  }
-
-  function appendViewSelects(more: HTMLElement): void {
-    const sortSelect = buildSelect("fivehearts-sort", "Sort songs", SORT_CHOICES);
-    sortSelect.addEventListener("change", () => {
-      state.sort = sortSelect.value;
-      refreshAll();
-    });
-    more.appendChild(sortSelect);
-    const filterSelect = buildSelect("fivehearts-filter", "Filter songs", FILTER_CHOICES);
-    filterSelect.addEventListener("change", () => {
-      state.filter = filterSelect.value;
-      refreshAll();
-    });
-    more.appendChild(filterSelect);
-  }
-
-  // The options are fixed, so only the selected values are set here.
-  function syncViewSelects(bar: HTMLElement): void {
-    const sortSelect = bar.querySelector<HTMLSelectElement>("#" + CONTROL_ID + " select.fivehearts-sort");
-    if (sortSelect) {
-      sortSelect.value = state.sort;
-    }
-    const filterSelect = bar.querySelector<HTMLSelectElement>("#" + CONTROL_ID + " select.fivehearts-filter");
-    if (filterSelect) {
-      filterSelect.value = state.filter;
-    }
   }
 
   // Saves the library as one file through a Blob link; the browser saves the download.
@@ -526,134 +426,6 @@ export function startPage(): void {
     more.appendChild(fileInput);
   }
 
-  // The only menu item this code clicks. Like, Dislike and Add to queue are never looked up.
-  const PLAY_NEXT = "Play next";
-  // Player states 1, 2 and 3 mean a song is playing, paused or buffering.
-  const PLAYING_STATES = [1, 2, 3];
-  let queueBusy = false;
-
-  function wait(ms: number): Promise<void> {
-    return new Promise<void>((resolve) => {
-      setTimeout(resolve, ms);
-    });
-  }
-
-  function normalizedText(el: Element): string {
-    return (el.textContent ?? "").replace(/\s+/g, " ").trim();
-  }
-
-  function playerStateNow(): number {
-    const player = document.getElementById("movie_player") as MoviePlayer | null;
-    return player && typeof player.getPlayerState === "function" ? player.getPlayerState() : -1;
-  }
-
-  // The open menu's "Play next" item, taken as the deepest match so that the click lands on the item itself.
-  function openPlayNext(): HTMLElement | null {
-    for (const dropdown of document.querySelectorAll("tp-yt-iron-dropdown")) {
-      if (dropdown.getClientRects().length === 0) {
-        continue;
-      }
-      const matches = Array.from(dropdown.querySelectorAll<HTMLElement>("*")).filter((el) => normalizedText(el) === PLAY_NEXT);
-      if (matches.length > 0) {
-        return matches[matches.length - 1];
-      }
-    }
-    return null;
-  }
-
-  async function findPlayNext(timeoutMs: number): Promise<HTMLElement | null> {
-    const deadline = Date.now() + timeoutMs;
-    for (;;) {
-      const item = openPlayNext();
-      if (item) {
-        return item;
-      }
-      if (Date.now() >= deadline) {
-        return null;
-      }
-      await wait(50);
-    }
-  }
-
-  function pressEscape() {
-    document.body.dispatchEvent(new KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
-  }
-
-  // Clicks the item only when its label is exactly "Play next"; returns false otherwise.
-  function clickPlayNext(item: HTMLElement): boolean {
-    if (normalizedText(item) !== PLAY_NEXT) {
-      return false;
-    }
-    if (!Array.isArray(window.fiveheartsQueueLog)) {
-      window.fiveheartsQueueLog = [];
-    }
-    window.fiveheartsQueueLog.push(PLAY_NEXT);
-    item.click();
-    return true;
-  }
-
-  // Returns true when the row was queued. A missing menu or item counts as a failure.
-  async function queueRow(row: HTMLElement): Promise<boolean> {
-    const menu = row.querySelector<HTMLButtonElement>('button[aria-label="Action menu"]');
-    if (!menu) {
-      return false;
-    }
-    menu.click();
-    const item = await findPlayNext(2000);
-    if (!item || !clickPlayNext(item)) {
-      pressEscape();
-      return false;
-    }
-    await wait(400);
-    return true;
-  }
-
-  // Rows the owner can see, in page order, without the song that plays.
-  function shownRowsToQueue(): HTMLElement[] {
-    const playing = playingVideoId();
-    return songRows().filter((row) => row.style.display !== "none" && songIdOf(row) !== playing);
-  }
-
-  async function queueShown(button: HTMLButtonElement): Promise<void> {
-    if (queueBusy) {
-      return;
-    }
-    if (!PLAYING_STATES.includes(playerStateNow())) {
-      button.textContent = "Play a song first";
-      return;
-    }
-    // Reverse order: each "Play next" goes ahead of the one before, so the first shown row plays first.
-    const rows = shownRowsToQueue().reverse();
-    queueBusy = true;
-    button.textContent = "Queueing…";
-    let added = 0;
-    let failed = 0;
-    try {
-      for (const row of rows) {
-        if (await queueRow(row)) {
-          added += 1;
-        } else {
-          failed += 1;
-        }
-      }
-    } finally {
-      queueBusy = false;
-    }
-    button.textContent = "Queued " + added + ", failed " + failed;
-  }
-
-  function appendQueueButton(more: HTMLElement): void {
-    const button = document.createElement("button");
-    button.type = "button";
-    button.className = "fivehearts-queue-shown";
-    button.textContent = "Queue shown";
-    button.addEventListener("click", (event) => {
-      event.stopPropagation();
-      queueShown(button);
-    });
-    more.appendChild(button);
-  }
-
   function sync(): void {
     const bar = document.querySelector<HTMLElement>(BAR_TAG);
     if (!bar) {
@@ -661,7 +433,6 @@ export function startPage(): void {
     }
     const { control, created } = ensureControl(bar);
     syncChooser(bar);
-    syncViewSelects(bar);
     const songId = readSongId();
     if (!created && songId === state.drawnId) {
       return;
@@ -727,8 +498,8 @@ export function startPage(): void {
   // The song's name for the heart buttons: from the element's data, else from what the row prints.
   function listTitle(el: HTMLElement): string {
     const data = (el as HTMLElement & { data?: unknown }).data;
-    const song = el.localName === QUEUE_TAG ? songFromQueueData(data) : songFromListData(data);
-    return song?.title || titleOf(el);
+    const title = el.localName === QUEUE_TAG ? songFromQueueData(data)?.title : titleFromListData(data);
+    return title || textFrom(el, ".title-column yt-formatted-string");
   }
 
   function syncListElements(): void {
@@ -742,94 +513,9 @@ export function startPage(): void {
     return el ? (el.textContent ?? "").trim() : "";
   }
 
-  function titleOf(row: HTMLElement): string {
-    return textFrom(row, ".title-column yt-formatted-string");
-  }
-
-  function artistOf(row: HTMLElement): string {
-    return textFrom(row, ".secondary-flex-columns yt-formatted-string, .secondary-flex-columns a");
-  }
-
-  // Only song rows are sorted and filtered; queue items are left alone.
-  function songRows(): HTMLElement[] {
-    return Array.from(document.querySelectorAll<HTMLElement>(ROW_TAG)).filter((row) => songIdOf(row) !== null);
-  }
-
-  // A song keeps the index it had at first sight in its list container, so a replaced row goes back to its place.
-  // originalIndex maps container -> Map(songId -> index); nextIndex numbers new songs.
-  const originalIndex = new WeakMap<HTMLElement, Map<string, number>>();
-  let nextIndex = 0;
-
-  function applyListView(): void {
-    const groups = new Map<HTMLElement, ListItem[]>();
-    for (const row of songRows()) {
-      const parent = row.parentElement;
-      if (!parent) {
-        continue;
-      }
-      const songId = songIdOf(row) as string;
-      let indexes = originalIndex.get(parent);
-      if (!indexes) {
-        indexes = new Map();
-        originalIndex.set(parent, indexes);
-      }
-      if (!indexes.has(songId)) {
-        indexes.set(songId, nextIndex);
-        nextIndex += 1;
-      }
-      const item = {
-        songId,
-        title: titleOf(row),
-        artist: artistOf(row),
-        hearts: getHearts(state.library, songId, state.category),
-        index: indexes.get(songId) as number,
-        row,
-      };
-      const shown = matchesFilter(item.hearts, state.filter) ? "" : "none";
-      if (row.style.display !== shown) {
-        row.style.display = shown;
-      }
-      if (!groups.has(parent)) {
-        groups.set(parent, []);
-      }
-      groups.get(parent)!.push(item);
-    }
-    for (const [parent, items] of groups) {
-      const members = new Set<Element>(items.map((item) => item.row));
-      // cursor is the first row of the group that is not yet in its wanted place.
-      let cursor = parent.firstElementChild;
-      for (const item of orderSongs(items, state.sort)) {
-        while (cursor !== null && !members.has(cursor)) {
-          cursor = cursor.nextElementSibling;
-        }
-        if (cursor === item.row) {
-          cursor = cursor.nextElementSibling;
-        } else {
-          parent.insertBefore(item.row, cursor);
-        }
-      }
-    }
-  }
-
-  const compactView = createCompactView({
-    storage: store,
-    category: () => state.category,
-    hearts: (songId) => getHearts(state.library, songId, state.category),
-    rate,
-    playingId: readSongId,
-    ratedIds: () => Object.keys(state.library.ratings),
-    ratingsReadable: () => state.ok,
-  });
-
   function refreshAll(): void {
-    // The suggestions are only for a library without categories, however one was added.
-    if (state.library.categories.length > 0) {
-      document.getElementById("fivehearts-presets")?.remove();
-    }
     sync();
     syncListElements();
-    applyListView();
-    compactView.refresh();
   }
 
   // Another tab changed the library or the category, or cleared the storage (key null): read them again.
@@ -845,10 +531,6 @@ export function startPage(): void {
 
   window.addEventListener("storage", onStorage);
   void syncer?.run();
-  window.setInterval(() => checkStillThere(store, document), 5000);
-  if (store !== null && state.ok && state.library.categories.length === 0) {
-    offerPresets(store, addPresets);
-  }
   const observer = new MutationObserver(refreshAll);
   observer.observe(document.body, { subtree: true, childList: true });
   refreshAll();
