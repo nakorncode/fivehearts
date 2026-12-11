@@ -20,16 +20,18 @@ Browser extension only, for Chrome and Edge, published to the Chrome Web Store.
   "could play it on repeat".
 - `overall` hearts, the default, plus categories the user creates, renames and deletes. The active
   category decides which hearts the whole page shows.
-- A floating logo button on the page with a small menu for categories, browsing and backup.
-- Browsing: choose a category, a lowest and highest number of hearts and a sort order (song, album or
-  artist name, date the song was loved, or shuffle), then fetch the songs and play them at once in
+- A floating logo button on the page with a small menu for categories, the song table and backup.
+- A song table, opened from the menu, that lists the rated songs with their hearts. A click on a column
+  header sorts by that column, and a second click reverses it. The table filters by category and by a
+  lowest and a highest number of hearts. Play selected and play all matching follow the table's sort
+  order; play all matching, shuffled plays the same songs in random order. Songs play at once in
   YouTube Music's own queue.
 - Ratings and settings stored on the user's device, with a file export and import, and sync through
   the user's own browser account.
 
 ## Out of scope
 
-- Table or compact views of the player, extra song columns, links to other sites, and answering the
+- Compact views of the player, extra song columns, links to other sites, and answering the
   "still listening?" dialog.
 - Blocking ads.
 - Unlocking or getting around Premium features.
