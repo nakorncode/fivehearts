@@ -1,6 +1,6 @@
 ---
 id: 20261211-1000-float-menu
-status: active
+status: done
 created: 2026-12-11T10:00+07:00
 kind: feature
 ---
@@ -26,11 +26,11 @@ Withdrawn: a settings page; Shadow DOM.
 
 ## Acceptance
 
-- [ ] Choosing a category changes the hearts shown everywhere. Test.
-- [ ] Renaming moves the hearts and the active choice; a taken or empty name is refused. Test.
-- [ ] Delete asks first and removes only that category's hearts. Test.
-- [ ] The menu opens from the button and closes on Escape or a click outside. Test.
-- [ ] `check` and `e2e` pass, with a screenshot of the open menu.
+- [x] Choosing a category changes the hearts shown everywhere. Test.
+- [x] Renaming moves the hearts and the active choice; a taken or empty name is refused. Test.
+- [x] Delete asks first and removes only that category's hearts. Test.
+- [x] The menu opens from the button and closes on Escape or a click outside. Test.
+- [x] `check` and `e2e` pass, with a screenshot of the open menu.
 
 ## Out of scope
 
