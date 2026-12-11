@@ -1,6 +1,6 @@
 ---
 id: 20261211-0930-hearts-only
-status: active
+status: done
 created: 2026-12-11T09:30+07:00
 kind: refactor
 ---
@@ -24,9 +24,9 @@ Withdrawn: keeping `spikes/` as a record.
 
 ## Acceptance
 
-- [ ] No Rust file or removed feature remains in the tracked sources.
-- [ ] Hearts on the player bar and lists, categories, export, import and sync still work. `check` and `e2e` pass.
-- [ ] README and AGENTS.md describe only what remains.
+- [x] No Rust file or removed feature remains in the tracked sources.
+- [x] Hearts on the player bar and lists, categories, export, import and sync still work. `check` and `e2e` pass.
+- [x] README and AGENTS.md describe only what remains.
 
 ## Out of scope
 
