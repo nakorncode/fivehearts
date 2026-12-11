@@ -1,6 +1,6 @@
 ---
 id: 20261211-0920-plain-labels
-status: active
+status: done
 created: 2026-12-11T09:20+07:00
 kind: change
 ---
@@ -25,11 +25,11 @@ range even when one value is wanted. The default category shows in lower case.
 
 ## Acceptance
 
-- [ ] The menu shows "Play by hearts", "‹ Back", "Overall", the Between and Exactly tabs and the chip, as D1, D2, D3 and D5 say. Test.
-- [ ] The sort options have the labels and order of D4, and Shuffle is the default. Test.
-- [ ] In Exactly mode the count and the play use one value as both bounds. Test.
-- [ ] The stored key `overall` is unchanged, and the existing tests pass.
-- [ ] The browser test passes with the sort set to Song name, and its screenshots show the new labels.
+- [x] The menu shows "Play by hearts", "‹ Back", "Overall", the Between and Exactly tabs and the chip, as D1, D2, D3 and D5 say. Test.
+- [x] The sort options have the labels and order of D4, and Shuffle is the default. Test.
+- [x] In Exactly mode the count and the play use one value as both bounds. Test.
+- [x] The stored key `overall` is unchanged, and the existing tests pass.
+- [x] The browser test passes with the sort set to Song name, and its screenshots show the new labels.
 
 ## Out of scope
 
