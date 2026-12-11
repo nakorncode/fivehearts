@@ -109,6 +109,29 @@ test("Play by hearts fetches the rated songs and makes them the queue in order",
   assert.deepEqual(await page.evaluate("window.queuedIds()"), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
 });
 
+test("the song table lists the chosen songs, and Play selected plays the checked one", async () => {
+  // The test before leaves the menu open on its browse page; go back to the first page first.
+  if (!(await page.locator("#fivehearts-hearts .fivehearts-menu").isVisible())) {
+    await page.getByRole("button", { name: "fivehearts menu" }).click();
+  }
+  if (await page.locator(".fivehearts-back").isVisible()) {
+    await page.locator(".fivehearts-back").click();
+  }
+  await page.locator(".fivehearts-open-browse").click();
+  await page.locator(".fivehearts-show-songs").click();
+  const table = page.getByRole("dialog", { name: "Songs" });
+  await table.waitFor();
+  await page.locator("#fivehearts-table tbody tr", { hasText: "Sparkle" }).waitFor();
+  assert.equal(await page.locator("#fivehearts-table tbody tr").count(), 2);
+  await page.screenshot({ path: path.join(SHOTS, "songs.png") });
+  await page.getByRole("checkbox", { name: "Select Sparkle" }).check();
+  await page.getByRole("button", { name: "Play selected (1)" }).click();
+  await page.locator(".fivehearts-table-result", { hasText: "Playing 1 songs" }).waitFor();
+  assert.deepEqual(await page.evaluate("window.queuedIds()"), ["aaaaaaaaaaa"]);
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#fivehearts-table").count(), 0);
+});
+
 test("ratings come back from the browser's sync store after the site data is cleared", async () => {
   const saved = await library();
   await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());

@@ -1,6 +1,6 @@
 ---
 id: 04
-status: open
+status: done
 blocked_by: [03]
 owns: [extension/e2e/extension.test.ts]
 ---
@@ -21,8 +21,8 @@ other test unchanged.
 
 ## Acceptance
 
-- [ ] `npm --prefix extension run e2e` passes, with one more test than before.
-- [ ] The screenshot extension/e2e/screenshots/songs.png is saved by the run.
+- [x] `npm --prefix extension run e2e` passes, with one more test than before.
+- [x] The screenshot extension/e2e/screenshots/songs.png is saved by the run.
 
 ## Notes
 
