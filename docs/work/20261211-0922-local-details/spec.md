@@ -1,6 +1,6 @@
 ---
 id: 20261211-0922-local-details
-status: active
+status: done
 created: 2026-12-11T10:40+07:00
 kind: feature
 ---
@@ -25,11 +25,11 @@ are stored today, so the table would have to fetch every song each time it opens
 
 ## Acceptance
 
-- [ ] The details are kept under a key that is not the library key, and sync output has no details. Test.
-- [ ] Broken storage, a missing storage and wrong shapes read as empty. Test.
-- [ ] A merge fills and replaces non-empty fields and keeps stored values where the fetch is empty. Test.
-- [ ] Play by hearts stores the details it fetches, and the play itself is unchanged. Test.
-- [ ] `check` and the browser test pass.
+- [x] The details are kept under a key that is not the library key, and sync output has no details. Test.
+- [x] Broken storage, a missing storage and wrong shapes read as empty. Test.
+- [x] A merge fills and replaces non-empty fields and keeps stored values where the fetch is empty. Test.
+- [x] Play by hearts stores the details it fetches, and the play itself is unchanged. Test.
+- [x] `check` and the browser test pass.
 
 ## Out of scope
 

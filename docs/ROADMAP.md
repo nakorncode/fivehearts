@@ -79,7 +79,7 @@ Highest id used: R43
 | R39 | Remember when a song was loved, kept through export, import and sync | 20261211-1030-loved-date | done |
 | R40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | 20261211-1100-browse-and-play | done |
 | R41 | Plainer labels: Browse becomes Play by hearts; Overall shown with a capital; Between and Exactly tabs for hearts; sort by Shuffle (default), Song name A–Z, Album name A–Z, Artist name A–Z or Recently loved first; the active category shown on the floating button | 20261211-0920-plain-labels | done |
-| R42 | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details | in progress |
+| R42 | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details | done |
 | R43 | Song table in a near full-screen dialog: hearts per category, row checkboxes, Play selected (N) or Play all matching (N) | none | not started |
 
 ## 9. Release (always last)
