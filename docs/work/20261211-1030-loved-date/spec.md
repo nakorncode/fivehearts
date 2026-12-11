@@ -1,6 +1,6 @@
 ---
 id: 20261211-1030-loved-date
-status: active
+status: done
 created: 2026-12-11T10:30+07:00
 kind: feature
 ---
@@ -25,9 +25,9 @@ Withdrawn: storing the date inside the rating value.
 
 ## Acceptance
 
-- [ ] First hearts set a date, a change keeps it, clearing removes it. Test.
-- [ ] Rename, delete, export, import and sync keep or drop dates with their hearts. Test.
-- [ ] A library without dates loads and syncs as before. Test.
+- [x] First hearts set a date, a change keeps it, clearing removes it. Test.
+- [x] Rename, delete, export, import and sync keep or drop dates with their hearts. Test.
+- [x] A library without dates loads and syncs as before. Test.
 
 ## Out of scope
 
