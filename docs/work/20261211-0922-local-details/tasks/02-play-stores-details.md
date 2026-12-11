@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/play.ts, extension/src/page.ts, extension/test/play.test.ts]
 ---
@@ -28,9 +28,9 @@ spy once with the entries that carry title, artist and album, and still returns 
 
 ## Acceptance
 
-- [ ] The new test passes, and the existing play tests still pass.
-- [ ] `npm --prefix extension run check` passes.
-- [ ] `npm --prefix extension run e2e` passes.
+- [x] The new test passes, and the existing play tests still pass.
+- [x] `npm --prefix extension run check` passes.
+- [x] `npm --prefix extension run e2e` passes.
 
 ## Notes
 

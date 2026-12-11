@@ -30,9 +30,10 @@ import {
   type Library,
   type StorageLike,
 } from "./library.ts";
+import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
 import { createMenu } from "./menu.ts";
 import { appQueue, playChoices } from "./play.ts";
-import { songFromQueueData, titleFromListData } from "./songs.ts";
+import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
 
 type MoviePlayer = HTMLElement & {
@@ -108,8 +109,20 @@ function appendButtons(control: HTMLElement, onRate: (button: HTMLButtonElement,
 
 export function startPage(): void {
   const store = storageOrNull();
-  const state = { ...(store ? load(store) : { library: emptyLibrary(), ok: false }), category: CATEGORY };
+  // The details use the library's storage, under their own key; with no storage they stay in memory.
+  const detailsStore = store as Storage | null;
+  const state = {
+    ...(store ? load(store) : { library: emptyLibrary(), ok: false }),
+    category: CATEGORY,
+    details: loadDetails(detailsStore),
+  };
   state.category = readCategory(store, state.library);
+
+  // Keeps the title, artist and album of the songs a play fetched, without changing the play itself.
+  function rememberDetails(entries: Song[]): void {
+    state.details = mergeDetails(state.details, entries);
+    saveDetails(detailsStore, state.details);
+  }
 
   // Saves the library and lets the synced copy follow.
   function persist(): void {
@@ -255,7 +268,7 @@ export function startPage(): void {
     importText,
     count: (category, lowest, highest) => selectSongs(state.library, category, lowest, highest).length,
     play: (category, lowest, highest, order) =>
-      playChoices(appQueue(document), selectSongs(state.library, category, lowest, highest), order),
+      playChoices(appQueue(document), selectSongs(state.library, category, lowest, highest), order, rememberDetails),
     sync: syncer && { enabled: syncer.enabled, enable: (on) => void syncer.enable(on) },
   });
   appendButtons(menu.current, (_button, level) => {

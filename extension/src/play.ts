@@ -144,13 +144,19 @@ export async function playEntries(app: AppQueue, entries: Entry[], pause = sleep
   app.dispatch({ type: "SET_INDEX", payload: 0 });
 }
 
-// Returns the message to show.
-export async function playChoices(app: AppQueue | null, choices: Choice[], order: Order): Promise<string> {
+// Returns the message to show. onFetched gets the fetched entries once, before they are sorted and played.
+export async function playChoices(
+  app: AppQueue | null,
+  choices: Choice[],
+  order: Order,
+  onFetched?: (entries: Song[]) => void,
+): Promise<string> {
   if (!app) {
     return "YouTube Music has changed; the queue cannot be built.";
   }
   try {
     const { entries, missing } = await fetchEntries(app, choices);
+    onFetched?.(entries);
     if (entries.length === 0) {
       return "None of these songs could be loaded.";
     }

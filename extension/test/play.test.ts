@@ -124,6 +124,21 @@ test("many gone songs in a large selection do not stop the rest, but no answer a
   await assert.rejects(fetchEntries(silent, choices), /did not answer/);
 });
 
+test("the fetched entries go to onFetched once, and the message is unchanged", async () => {
+  const { app, queue } = fakeApp();
+  const seen: Array<{ videoId: string; title: string; artist: string; album: string }>[] = [];
+  const message = await playChoices(app, [choice("a"), choice("b")], "title", (entries) => {
+    seen.push(entries.map(({ videoId, title, artist, album }) => ({ videoId, title, artist, album })));
+  });
+  assert.equal(message, "Playing 2 songs");
+  assert.deepEqual(queue(), ["a", "b"]);
+  assert.equal(seen.length, 1);
+  assert.deepEqual(seen[0], [
+    { videoId: "a", title: "T a", artist: "A", album: "X" },
+    { videoId: "b", title: "T b", artist: "A", album: "X" },
+  ]);
+});
+
 test("an entry answered under another id keeps the date of the song asked for", async () => {
   const app: AppQueue = { ...fakeApp().app, fetch: async () => [{ playlistPanelVideoRenderer: queueData("other", "T", "A", "X", "1:00") }] };
   const { entries } = await fetchEntries(app, [choice("asked", 7)]);
