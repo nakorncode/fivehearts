@@ -1,7 +1,7 @@
 // The song table dialog. Rows, paging and selection come from songtable.ts; this module draws them.
 import { FILLED } from "./library.ts";
 import type { Order } from "./play.ts";
-import { pageOf, setAll, toggle, untitled, type SongRow } from "./songtable.ts";
+import { pageOf, setAll, sortRows, toggle, untitled, type SongRow, type TableSort } from "./songtable.ts";
 
 export type TableFilter = { category: string; lowest: number; highest: number; order: Order };
 
@@ -30,6 +30,8 @@ const STYLE = `
 #fivehearts-table .fivehearts-table-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #fivehearts-table button { font: inherit; color: inherit; background: #303030; border: 0; border-radius: 6px; padding: 4px 10px; }
 #fivehearts-table button:disabled { opacity: 0.4; }
+#fivehearts-table th button { background: none; padding: 0; font-weight: bold; }
+#fivehearts-table select { font: inherit; color: inherit; background: #303030; border: 0; border-radius: 6px; padding: 2px 6px; }
 `;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -54,6 +56,18 @@ function checkbox(label: string, onChange: (on: boolean) => void): HTMLInputElem
   return node;
 }
 
+// A select with one option per value; the option text is the value itself.
+function select(label: string, values: string[]): HTMLSelectElement {
+  const node = element("select");
+  node.setAttribute("aria-label", label);
+  for (const value of values) {
+    const option = element("option", "", value);
+    option.value = value;
+    node.append(option);
+  }
+  return node;
+}
+
 // One heart per point; a song with no hearts in a category shows a dash.
 function heartsText(count: number | undefined): string {
   return count ? FILLED.repeat(count) : "-";
@@ -70,9 +84,12 @@ export function createTableDialog(host: TableHost): TableDialog {
   // Counts every open and close, so a details answer that arrives later is ignored.
   let session = 0;
   let filter: TableFilter = { category: "", lowest: 1, highest: 5, order: "shuffle" };
+  // The sort lasts as long as this dialog does, so it stays across a close and an open.
+  let sort: TableSort = { column: "title", direction: "asc" };
+  let headers: Array<[string, HTMLTableCellElement]> = [];
   let rows: SongRow[] = [];
   let page = 0;
-  // Selection spans pages; it is cleared on each open.
+  // Selection spans pages; it is cleared on each open and on each filter change.
   let selected = new Set<string>();
   let returnTo: HTMLElement | null = null;
   let rowBoxes: Array<[string, HTMLInputElement]> = [];
@@ -87,8 +104,13 @@ export function createTableDialog(host: TableHost): TableDialog {
     selected = setAll(selected, pageRows().map((row) => row.videoId), on);
     counts();
   });
-  const playSelected = button("", () => playIds(selectedRows().map((row) => row.videoId)));
-  const playAll = button("", () => playIds(rows.map((row) => row.videoId)));
+  const playSelected = button("", () => playIds(selectedRows().map((row) => row.videoId), "given"));
+  const playAll = button("", () => playIds(rows.map((row) => row.videoId), "given"));
+  const playShuffled = button("", () => playIds(rows.map((row) => row.videoId), "shuffle"));
+  const categorySelect = element("select");
+  categorySelect.setAttribute("aria-label", "Category");
+  const lowestSelect = select("Lowest hearts", ["1", "2", "3", "4", "5"]);
+  const highestSelect = select("Highest hearts", ["1", "2", "3", "4", "5"]);
   const thead = element("thead");
   const tbody = element("tbody");
   const table = element("table");
@@ -97,9 +119,18 @@ export function createTableDialog(host: TableHost): TableDialog {
   scroll.append(table);
   const top = element("div", "fivehearts-table-bar");
   top.append(closeButton, previous, pageText, next);
+  const filters = element("div", "fivehearts-table-bar");
+  filters.append(
+    element("span", "", "Category"),
+    categorySelect,
+    element("span", "", "Lowest hearts"),
+    lowestSelect,
+    element("span", "", "Highest hearts"),
+    highestSelect,
+  );
   const footer = element("div", "fivehearts-table-bar");
-  footer.append(summary, playSelected, playAll, result);
-  root.append(element("style", "", STYLE), top, scroll, footer);
+  footer.append(summary, playSelected, playAll, playShuffled, result);
+  root.append(element("style", "", STYLE), top, filters, scroll, footer);
 
   // Clicks and keys in the table must not reach the app's own handlers; Escape closes the table.
   for (const type of ["click", "keydown", "keyup"]) {
@@ -111,6 +142,10 @@ export function createTableDialog(host: TableHost): TableDialog {
     });
   }
 
+  categorySelect.addEventListener("change", () => changeFilter({ ...filter, category: categorySelect.value }));
+  lowestSelect.addEventListener("change", () => changeFilter({ ...filter, lowest: Number(lowestSelect.value) }));
+  highestSelect.addEventListener("change", () => changeFilter({ ...filter, highest: Number(highestSelect.value) }));
+
   const onEscape = (event: KeyboardEvent) => event.key === "Escape" && close();
 
   function pageRows(): SongRow[] {
@@ -121,12 +156,71 @@ export function createTableDialog(host: TableHost): TableDialog {
     return rows.filter((row) => selected.has(row.videoId));
   }
 
+  // One sortable header per column: the three song columns, then one per category.
   function buildHead(): void {
     const first = element("th");
     first.append(selectAll);
-    const texts = ["Song", "Artist", "Album", ...host.categories().map((name) => host.label(name))];
+    const columns: Array<[string, string]> = [
+      ["title", "Song"],
+      ["artist", "Artist"],
+      ["album", "Album"],
+      ...host.categories().map((name): [string, string] => [name, host.label(name)]),
+    ];
+    headers = columns.map(([column, text]): [string, HTMLTableCellElement] => {
+      const cell = element("th");
+      cell.append(button(text, () => sortBy(column)));
+      return [column, cell];
+    });
     thead.replaceChildren(element("tr"));
-    thead.firstElementChild!.append(first, ...texts.map((text) => element("th", "", text)));
+    thead.firstElementChild!.append(first, ...headers.map(([, cell]) => cell));
+    markSort();
+  }
+
+  // aria-sort is "ascending" or "descending" on the sorted column, and "none" on the others.
+  function markSort(): void {
+    for (const [column, cell] of headers) {
+      const direction = column !== sort.column ? "none" : sort.direction === "asc" ? "ascending" : "descending";
+      cell.setAttribute("aria-sort", direction);
+    }
+  }
+
+  // A click on a new column sorts it ascending; a second click on the same column reverses the order.
+  function sortBy(column: string): void {
+    sort =
+      column === sort.column
+        ? { column, direction: sort.direction === "asc" ? "desc" : "asc" }
+        : { column, direction: "asc" };
+    rows = sortRows(rows, sort);
+    markSort();
+    draw();
+  }
+
+  // The filter controls show the filter in use; the category names come from the host.
+  function buildFilters(): void {
+    categorySelect.replaceChildren();
+    for (const name of host.categories()) {
+      const option = element("option", "", host.label(name));
+      option.value = name;
+      categorySelect.append(option);
+    }
+    categorySelect.value = filter.category;
+    lowestSelect.value = String(filter.lowest);
+    highestSelect.value = String(filter.highest);
+  }
+
+  // The matching songs of the filter, in the sort order. Paging happens after this.
+  function fetchRows(): SongRow[] {
+    return sortRows(host.rows(filter), sort);
+  }
+
+  // A filter change narrows the rows, goes back to page 1 and clears the selection.
+  function changeFilter(next: TableFilter): void {
+    filter = next;
+    rows = fetchRows();
+    selected = new Set();
+    page = 0;
+    draw();
+    loadMissing();
   }
 
   // Redraws the rows of the current page; used on open, on a page change and when details arrive.
@@ -160,6 +254,8 @@ export function createTableDialog(host: TableHost): TableDialog {
     playSelected.disabled = picked === 0;
     playAll.textContent = `Play all matching (${rows.length})`;
     playAll.disabled = rows.length === 0;
+    playShuffled.textContent = `Play all matching, shuffled (${rows.length})`;
+    playShuffled.disabled = rows.length === 0;
     pageText.textContent = `Page ${view.page + 1} of ${view.pages}`;
     previous.disabled = view.page === 0;
     next.disabled = view.page >= view.pages - 1;
@@ -185,7 +281,7 @@ export function createTableDialog(host: TableHost): TableDialog {
     host.loadDetails(ids).then(
       () => {
         if (opened && run === session) {
-          rows = host.rows(filter);
+          rows = fetchRows();
           draw();
         }
       },
@@ -194,8 +290,8 @@ export function createTableDialog(host: TableHost): TableDialog {
     );
   }
 
-  function playIds(ids: string[]): void {
-    void host.play(ids, filter.order).then((message) => (result.textContent = message));
+  function playIds(ids: string[], order: Order): void {
+    void host.play(ids, order).then((message) => (result.textContent = message));
   }
 
   function open(next: TableFilter): void {
@@ -208,11 +304,12 @@ export function createTableDialog(host: TableHost): TableDialog {
     opened = true;
     session += 1;
     filter = next;
-    rows = host.rows(next);
+    rows = fetchRows();
     selected = new Set();
     page = 0;
     result.textContent = "";
     buildHead();
+    buildFilters();
     draw();
     closeButton.focus();
     loadMissing();

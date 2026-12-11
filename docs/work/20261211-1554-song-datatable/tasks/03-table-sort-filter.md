@@ -1,6 +1,6 @@
 ---
 id: 03
-status: open
+status: done
 blocked_by: [01, 02]
 owns: [extension/src/table-dialog.ts, extension/test/table-dialog.test.ts]
 ---
@@ -14,15 +14,15 @@ order rules of the spec (D3 to D7 and D10).
 
 ## Acceptance
 
-- [ ] Tests are written first and fail before the change: a header click sorts ascending and a second click on the same
+- [x] Tests are written first and fail before the change: a header click sorts ascending and a second click on the same
       header reverses it; the header reports its sort in its aria-sort attribute; changing the category, Lowest or
       Highest returns to page 1 and clears the selection; sorting keeps the selection.
-- [ ] Play selected (N) passes the checked songs in the table's sort order with the order "given".
-- [ ] Play all matching (N) passes every matching song, on every page, in the table's sort order with "given".
-- [ ] Play all matching, shuffled (N) passes every matching song with the order "shuffle".
-- [ ] The dialog's sort starts on Song ascending each time the dialog is created, and keeps the last sort while the page is
+- [x] Play selected (N) passes the checked songs in the table's sort order with the order "given".
+- [x] Play all matching (N) passes every matching song, on every page, in the table's sort order with "given".
+- [x] Play all matching, shuffled (N) passes every matching song with the order "shuffle".
+- [x] The dialog's sort starts on Song ascending each time the dialog is created, and keeps the last sort while the page is
       open.
-- [ ] `npm --prefix extension run check` passes.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 
@@ -41,3 +41,5 @@ order rules of the spec (D3 to D7 and D10).
 - Tests go in `extension/test/table-dialog.test.ts`. Follow the helpers that file already has.
 - Run the test file alone while working. Send each run's output to a file in the scratchpad and read the totals from the
   file. At the end run `npm --prefix extension run check` once, in the foreground, and read its totals from a file.
+- Before: table-dialog.test.ts had 4 pass and 10 fail (no header sort, no filter selects, no shuffled button). After: 14 pass, 0 fail. `npm --prefix extension run check`: 147 pass, 0 fail, typecheck and build clean.
+- Test changes: songs get overall hearts 1 to 5 so the default filter keeps them all; the test host applies the filter; the paging and loadDetails tests now expect the title sort order.
