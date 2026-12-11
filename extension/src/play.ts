@@ -19,6 +19,8 @@ export type AppQueue = {
   fetch: (videoIds: string[]) => Promise<unknown[]>;
   start: (videoId: string) => void;
   state: () => QueueState;
+  // The video id the player holds.
+  playing: () => string;
   dispatch: (action: { type: string; payload: unknown }) => void;
 };
 
@@ -109,10 +111,12 @@ export async function playEntries(app: AppQueue, entries: Entry[], pause = sleep
   }
   app.start(first.videoId);
   let waited = 0;
-  // The suggestions arrive with the app's own queue; changing it earlier would be undone.
+  // The app's own queue and suggestions may arrive late and would undo an early change. Its selected
+  // index can stay stale, so the song is found by its id.
   for (;;) {
     const state = app.state();
-    if (state.ids[state.selected] === first.videoId && (state.suggestions > 0 || waited >= 5000)) {
+    const arrived = app.playing() === first.videoId && state.ids.includes(first.videoId);
+    if (arrived && waited >= 2000 && (state.suggestions > 0 || waited >= 5000)) {
       break;
     }
     if (waited >= 10000) {
@@ -122,8 +126,9 @@ export async function playEntries(app: AppQueue, entries: Entry[], pause = sleep
     waited += 250;
   }
   const { ids, selected } = app.state();
+  const current = ids[selected] === first.videoId ? selected : ids.indexOf(first.videoId);
   for (let index = ids.length - 1; index >= 0; index -= 1) {
-    if (index !== selected) {
+    if (index !== current) {
       app.dispatch({ type: "REMOVE_ITEM", payload: index });
     }
   }
@@ -133,6 +138,7 @@ export async function playEntries(app: AppQueue, entries: Entry[], pause = sleep
       payload: { nextQueueItemId: app.state().nextItemId, index: 1, items: rest.map((entry) => entry.content), shouldAssignIds: true },
     });
   }
+  app.dispatch({ type: "SET_INDEX", payload: 0 });
 }
 
 // Returns the message to show.
@@ -186,6 +192,10 @@ export function appQueue(document: Document): AppQueue | null {
         suggestions: Array.isArray(suggestions) ? suggestions.length : 0,
         nextItemId: at(state, "nextQueueItemId"),
       };
+    },
+    playing: () => {
+      const player = document.getElementById("movie_player") as (HTMLElement & { getVideoData?: () => unknown }) | null;
+      return String(at(player?.getVideoData?.(), "video_id") ?? "");
     },
     dispatch: (action) => queue.dispatch!(action),
   };

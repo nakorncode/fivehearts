@@ -30,6 +30,8 @@ All live checks ran on 2026-12-11 in the owner's Chrome, with this extension ins
 | `ytmusic-app.networkManager.fetch('music/get_queue', {videoIds})` returns one queue entry per id, in the order asked, for 50, 100 and 200 ids | verified | live page |
 | One id that does not exist makes the whole request fail, so a failed batch must be split to find the bad id | verified for the failure; the split is not tried | live page |
 | `#queue.dispatch` with `REMOVE_ITEM` and `ADD_ITEMS` replaced what follows the current song, and the next button played the second id | verified | live page |
+| With a queue already there, navigating to a new song can leave `selectedItemIndex` pointing past the new one-song queue, also after `CLEAR`; `SET_INDEX` puts it right | verified | live page, 2026-12-11 |
+| Finding the song by id, removing the others, adding the rest and `SET_INDEX` 0 replaced the queue in order in four cases: empty, existing queue, same list while a later song played, and first song already playing | verified | live page, with the module of work item 20261211-1100-browse-and-play |
 | `CLEAR_AUTOMIX_ITEMS` left the 50 suggested songs in place | verified | live page |
 | After the last song of the queue, YouTube Music goes on with its suggestions while its own Autoplay is on | verified | live page, one song queue |
 | Queue entries carry `longBylineText` with artist, album (page type ALBUM) and year; a video has a channel, views and likes, and no album | verified | live page |

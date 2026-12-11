@@ -19,6 +19,7 @@ const SONGS = [
 const FIXTURE = `<!doctype html><meta charset="utf-8"><body style="background:#030303;color:#fff">
 <ytmusic-app></ytmusic-app><ytmusic-player-bar></ytmusic-player-bar><ytmusic-player-queue id="queue"></ytmusic-player-queue>
 ${SONGS.map(() => "<ytmusic-player-queue-item></ytmusic-player-queue-item>").join("")}
+<div id="movie_player"></div>
 <script>const songs=${JSON.stringify(SONGS).replaceAll("<", "\\u003c")};
 document.querySelectorAll("ytmusic-player-queue-item").forEach((node, index) => (node.data = songs[index]));
 // Stand-ins for the app's own queue.
@@ -28,6 +29,7 @@ const app = document.querySelector("ytmusic-app");
 app.networkManager = { fetch: async (_path, { videoIds }) => ({ queueDatas: videoIds.map((id) => ({ content: entry(songs.find((song) => song.videoId === id)) })) }) };
 app.addEventListener("yt-navigate", (event) => {
   const id = event.detail.endpoint.watchEndpoint.videoId;
+  document.getElementById("movie_player").getVideoData = () => ({ video_id: id });
   Object.assign(state, { items: [entry(songs.find((song) => song.videoId === id))], selectedItemIndex: 0, automixItems: [{}] });
 });
 const queue = document.getElementById("queue");
@@ -35,6 +37,7 @@ queue.queue = { store: { store: { getState: () => ({ queue: state }) } } };
 queue.dispatch = ({ type, payload }) => {
   if (type === "REMOVE_ITEM") state.items.splice(payload, 1);
   if (type === "ADD_ITEMS") state.items.splice(payload.index, 0, ...payload.items);
+  if (type === "SET_INDEX") state.selectedItemIndex = payload;
 };
 window.queuedIds = () => state.items.map((item) => item.playlistPanelVideoRenderer.videoId);</script>`;
 

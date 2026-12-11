@@ -9,6 +9,7 @@ const choice = (videoId: string, loved?: number) => ({ videoId, loved });
 function fakeApp(bad: string[] = [], existing: string[] = []) {
   let items = existing.slice();
   let selected = existing.length - 1;
+  let started = "";
   const app: AppQueue = {
     fetch: async (ids) => {
       if (ids.some((id) => bad.includes(id))) {
@@ -17,15 +18,19 @@ function fakeApp(bad: string[] = [], existing: string[] = []) {
       return ids.map((id) => ({ playlistPanelVideoRenderer: queueData(id, `T ${id}`, "A", "X", "1:00") }));
     },
     start: (id) => {
+      started = id;
       items = [...existing, id, "radio"];
       selected = existing.length;
     },
     state: () => ({ ids: items, selected, suggestions: 1, nextItemId: 9 }),
+    playing: () => started,
     dispatch: ({ type, payload }) => {
       if (type === "REMOVE_ITEM") {
         const index = payload as number;
         items.splice(index, 1);
         selected -= index < selected ? 1 : 0;
+      } else if (type === "SET_INDEX") {
+        selected = payload as number;
       } else {
         const add = payload as { index: number; items: Array<{ playlistPanelVideoRenderer: { videoId: string } }> };
         items.splice(add.index, 0, ...add.items.map((item) => item.playlistPanelVideoRenderer.videoId));
@@ -70,6 +75,26 @@ test("the songs replace an existing queue, in order", async () => {
   const { entries } = await fetchEntries(app, ["a", "b", "c"].map((id) => choice(id)));
   await playEntries(app, entries, async () => {});
   assert.deepEqual(queue(), ["a", "b", "c"]);
+});
+
+// Seen on the live site: the app can leave the selected index pointing past its new queue.
+test("a stale selected index does not stop the queue from being built", async () => {
+  const { app, queue } = fakeApp();
+  let selected = 1;
+  const stale: AppQueue = {
+    ...app,
+    state: () => ({ ...app.state(), ids: queue(), selected }),
+    dispatch: (action) => {
+      if (action.type === "SET_INDEX") {
+        selected = action.payload as number;
+      }
+      app.dispatch(action);
+    },
+  };
+  const { entries } = await fetchEntries(app, ["a", "b"].map((id) => choice(id)));
+  await playEntries(stale, entries, async () => {});
+  assert.deepEqual(queue(), ["a", "b"]);
+  assert.equal(selected, 0);
 });
 
 test("a total failure changes nothing and says so", async () => {
