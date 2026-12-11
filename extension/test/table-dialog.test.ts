@@ -23,7 +23,7 @@ function songs(count: number): SongRow[] {
   return Array.from({ length: count }, (_, i) => song(i));
 }
 
-const filter: TableFilter = { category: "overall", lowest: 1, highest: 5, order: "title" };
+const filter: TableFilter = { category: "overall", lowest: 1, highest: 5 };
 const byTitle: TableSort = { column: "title", direction: "asc" };
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 

@@ -3,7 +3,7 @@ import { FILLED } from "./library.ts";
 import type { Order } from "./play.ts";
 import { pageOf, setAll, sortRows, toggle, untitled, type SongRow, type TableSort } from "./songtable.ts";
 
-export type TableFilter = { category: string; lowest: number; highest: number; order: Order };
+export type TableFilter = { category: string; lowest: number; highest: number };
 
 export type TableHost = {
   rows: (filter: TableFilter) => SongRow[];
@@ -83,7 +83,7 @@ export function createTableDialog(host: TableHost): TableDialog {
   let opened = false;
   // Counts every open and close, so a details answer that arrives later is ignored.
   let session = 0;
-  let filter: TableFilter = { category: "", lowest: 1, highest: 5, order: "shuffle" };
+  let filter: TableFilter = { category: "", lowest: 1, highest: 5 };
   // The sort lasts as long as this dialog does, so it stays across a close and an open.
   let sort: TableSort = { column: "title", direction: "asc" };
   let headers: Array<[string, HTMLTableCellElement]> = [];

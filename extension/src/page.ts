@@ -309,7 +309,7 @@ export function startPage(): void {
     // The table opens with no filter from the menu: Overall, 1 to 5, and the table's own sort.
     showSongs: () => {
       tableCategory = CATEGORY;
-      dialog.open({ category: CATEGORY, lowest: 1, highest: 5, order: "shuffle" });
+      dialog.open({ category: CATEGORY, lowest: 1, highest: 5 });
     },
     sync: syncer && { enabled: syncer.enabled, enable: (on) => void syncer.enable(on) },
   });

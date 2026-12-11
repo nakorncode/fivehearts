@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setHearts, setLoved, emptyLibrary, selectSongs } from "../src/library.ts";
-import { fetchEntries, ORDERS, playChoices, playEntries, sortEntries, type AppQueue } from "../src/play.ts";
+import { fetchEntries, playChoices, playEntries, sortEntries, type AppQueue } from "../src/play.ts";
 import { queueData } from "./fixtures.ts";
 
 const choice = (videoId: string, loved?: number) => ({ videoId, loved });
@@ -52,25 +52,16 @@ test("the selection holds the category's songs within the hearts range", () => {
   assert.deepEqual(selectSongs(library, "overall", 5, 1), []);
 });
 
-test("each sort order is applied, with empty names and missing dates last", () => {
-  const song = (videoId: string, title: string, artist: string, album: string, loved?: number) => ({ videoId, title, artist, album, loved });
-  const songs = [song("1", "b", "z", "", 5), song("2", "a", "y", "m"), song("3", "c", "x", "k", 9)];
-  const ids = (order: Parameters<typeof sortEntries>[1]) => sortEntries(songs, order).map((entry) => entry.videoId).join("");
-  assert.equal(ids("title"), "213");
-  assert.equal(ids("artist"), "321");
-  assert.equal(ids("album"), "321");
-  assert.equal(ids("loved"), "312");
+test("the shuffle order plays every song once, in the order the random function gives", () => {
+  const song = (videoId: string) => ({ videoId, title: "", artist: "", album: "" });
+  const songs = [song("1"), song("2"), song("3")];
   assert.equal(sortEntries(songs, "shuffle", () => 0).map((entry) => entry.videoId).join(""), "231");
 });
 
-test("the sort menu lists the five orders in order, with plain labels", () => {
-  assert.deepEqual(ORDERS, [
-    ["shuffle", "Shuffle"],
-    ["title", "Song name A–Z"],
-    ["album", "Album name A–Z"],
-    ["artist", "Artist name A–Z"],
-    ["loved", "Recently loved first"],
-  ]);
+test("the given order returns the songs in the order they were asked for", () => {
+  const song = (videoId: string) => ({ videoId, title: "", artist: "", album: "" });
+  const songs = [song("1"), song("2"), song("3")];
+  assert.equal(sortEntries(songs, "given").map((entry) => entry.videoId).join(""), "123");
 });
 
 test("a bad id is skipped and counted", async () => {
@@ -109,9 +100,9 @@ test("a stale selected index does not stop the queue from being built", async ()
 
 test("a total failure changes nothing and says so", async () => {
   const { app, queue } = fakeApp(["a"], ["old"]);
-  assert.equal(await playChoices(app, [choice("a")], "title"), "None of these songs could be loaded.");
+  assert.equal(await playChoices(app, [choice("a")], "given"), "None of these songs could be loaded.");
   assert.deepEqual(queue(), ["old"]);
-  assert.match(await playChoices(null, [choice("a")], "title"), /changed/);
+  assert.match(await playChoices(null, [choice("a")], "given"), /changed/);
 });
 
 test("many gone songs in a large selection do not stop the rest, but no answer at all does", async () => {
@@ -127,7 +118,7 @@ test("many gone songs in a large selection do not stop the rest, but no answer a
 test("the fetched entries go to onFetched once, and the message is unchanged", async () => {
   const { app, queue } = fakeApp();
   const seen: Array<{ videoId: string; title: string; artist: string; album: string }>[] = [];
-  const message = await playChoices(app, [choice("a"), choice("b")], "title", (entries) => {
+  const message = await playChoices(app, [choice("a"), choice("b")], "given", (entries) => {
     seen.push(entries.map(({ videoId, title, artist, album }) => ({ videoId, title, artist, album })));
   });
   assert.equal(message, "Playing 2 songs");

@@ -2,15 +2,8 @@
 import { songFromQueueData, type Song } from "./songs.ts";
 
 export type Choice = { videoId: string; loved: number | undefined };
-export type Order = "title" | "album" | "artist" | "loved" | "shuffle" | "given";
-
-export const ORDERS: ReadonlyArray<readonly [Order, string]> = [
-  ["shuffle", "Shuffle"],
-  ["title", "Song name A–Z"],
-  ["album", "Album name A–Z"],
-  ["artist", "Artist name A–Z"],
-  ["loved", "Recently loved first"],
-];
+// "given" keeps the order the songs were asked for; "shuffle" puts them in random order.
+export type Order = "given" | "shuffle";
 
 export type QueueState = { ids: string[]; selected: number; suggestions: number; nextItemId: unknown };
 
@@ -88,24 +81,18 @@ export async function fetchEntries(app: AppQueue, choices: Choice[]): Promise<{ 
   return { entries, missing };
 }
 
-export function sortEntries<T extends Song & { loved: number | undefined }>(entries: T[], order: Order, random = Math.random): T[] {
+// The table decides the order; play only keeps it ("given") or shuffles it.
+export function sortEntries<T extends Song>(entries: T[], order: Order, random = Math.random): T[] {
   const result = entries.slice();
   // The caller's order is kept as it is: the entries come in the order they were asked for.
   if (order === "given") {
     return result;
   }
-  if (order === "shuffle") {
-    for (let index = result.length - 1; index > 0; index -= 1) {
-      const other = Math.floor(random() * (index + 1));
-      [result[index], result[other]] = [result[other]!, result[index]!];
-    }
-    return result;
+  for (let index = result.length - 1; index > 0; index -= 1) {
+    const other = Math.floor(random() * (index + 1));
+    [result[index], result[other]] = [result[other]!, result[index]!];
   }
-  const byText = (a: string, b: string) => (a === "" || b === "" ? Number(a === "") - Number(b === "") : a.localeCompare(b, undefined, { sensitivity: "base" }));
-  return result.sort((a, b) => {
-    const first = order === "loved" ? (b.loved ?? 0) - (a.loved ?? 0) : byText(a[order], b[order]);
-    return first || byText(a.title, b.title);
-  });
+  return result;
 }
 
 const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
