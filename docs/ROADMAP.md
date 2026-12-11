@@ -76,7 +76,7 @@ Highest id used: R40
 |---|---|---|---|
 | R37 | Remove everything but hearts, categories, backup and sync: the compact view, song columns, similar links, keep playing, list sort and filter, Queue shown, the preset box and all Rust code | 20261211-0930-hearts-only | done |
 | R38 | A floating logo button with a menu: choose the active category, create, rename and delete categories, export, import and sync | 20261211-1000-float-menu | done |
-| R39 | Remember when a song was loved, kept through export, import and sync | none | not started |
+| R39 | Remember when a song was loved, kept through export, import and sync | 20261211-1030-loved-date | in progress |
 | R40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | none | not started |
 
 ## 9. Release (always last)
