@@ -1,6 +1,6 @@
 ---
 id: 20261211-0926-song-table
-status: active
+status: done
 created: 2026-12-11T11:10+07:00
 kind: feature
 ---
@@ -28,11 +28,11 @@ before playing. Play by hearts can only play what its form selects.
 
 ## Acceptance
 
-- [ ] The rows match the filter, the categories are columns, and the details come from storage. Test.
-- [ ] Paging, select all on a page and selection kept across pages behave as D3 and D4 say. Test.
-- [ ] The dialog renders the table, closes with Close and with Escape, and asks for the details of untitled rows. Test.
-- [ ] Show songs opens the table; Play selected and Play all matching call the same play with the right songs and order. Test.
-- [ ] `check` and the browser test pass, and the screenshot of the table is looked at.
+- [x] The rows match the filter, the categories are columns, and the details come from storage. Test.
+- [x] Paging, select all on a page and selection kept across pages behave as D3 and D4 say. Test.
+- [x] The dialog renders the table, closes with Close and with Escape, and asks for the details of untitled rows. Test.
+- [x] Show songs opens the table; Play selected and Play all matching call the same play with the right songs and order. Test.
+- [x] `check` and the browser test pass, and the screenshot of the table is looked at.
 
 ## Out of scope
 
