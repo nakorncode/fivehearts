@@ -1,6 +1,6 @@
 ---
 id: 20261211-1100-browse-and-play
-status: active
+status: done
 created: 2026-12-11T11:00+07:00
 kind: feature
 ---
@@ -26,11 +26,11 @@ Withdrawn: creating a playlist in the account; the player's loadPlaylist.
 
 ## Acceptance
 
-- [ ] The selection holds exactly the songs of the category within the hearts range. Test.
-- [ ] Each sort order is applied. Test.
-- [ ] A bad id is skipped and reported; a total failure changes nothing. Test.
-- [ ] In Chromium on a local page, Fetch and play leaves the chosen songs as the queue in order. e2e.
-- [ ] `check` passes.
+- [x] The selection holds exactly the songs of the category within the hearts range. Test.
+- [x] Each sort order is applied. Test.
+- [x] A bad id is skipped and reported; a total failure changes nothing. Test.
+- [x] In Chromium on a local page, Fetch and play leaves the chosen songs as the queue in order. e2e.
+- [x] `check` passes.
 
 ## Out of scope
 
