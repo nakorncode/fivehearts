@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/menu.ts, extension/test/menu.test.ts]
 ---
@@ -30,10 +30,10 @@ that extension/test/categories.test.ts uses, with a host stub that records the c
 
 ## Acceptance
 
-- [ ] test/menu.test.ts asserts: the browse entry and back button texts; "Overall" as the pick and option text
+- [x] test/menu.test.ts asserts: the browse entry and back button texts; "Overall" as the pick and option text
       with the value "overall"; the Between default passing 1 and 5; Exactly with 3 passing 3 and 3; the sort
       select starting on "shuffle"; the chip text "Overall" and then the name of a created category.
-- [ ] `npm --prefix extension run check` passes.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 

@@ -47,6 +47,10 @@ ${ROOT} .fivehearts-pick[aria-pressed="true"] { font-weight: bold; color: #ff6b8
 ${ROOT} hr { border: 0; border-top: 1px solid #383838; margin: 6px 0; }
 ${ROOT} label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
 ${ROOT} .fivehearts-field { justify-content: space-between; }
+${ROOT} label[hidden] { display: none; }
+${ROOT} .fivehearts-modes { display: flex; gap: 4px; padding: 0 8px; }
+${ROOT} .fivehearts-mode[aria-pressed="true"] { font-weight: bold; color: #ff6b81; }
+${ROOT} .fivehearts-chip { background: rgba(0, 0, 0, 0.85); border-radius: 12px; padding: 2px 8px; color: #ddd; white-space: nowrap; }
 ${ROOT} select { font: inherit; color: #eee; background: #303030; border: 1px solid #505050; border-radius: 6px; max-width: 140px; }
 ${ROOT} button.fivehearts-play { width: 100%; background: #e0245e; }
 ${ROOT} button.fivehearts-play:hover:not(:disabled) { background: #c81e52; }
@@ -71,11 +75,17 @@ function button(className: string, text: string, onClick: () => void, label?: st
   return node;
 }
 
+// The stored key of the default category stays "overall"; the menu shows its plain name.
+function displayName(name: string): string {
+  return name === CATEGORY ? "Overall" : name;
+}
+
 export function createMenu(host: MenuHost): Menu {
   const root = element("div");
   root.id = CONTROL_ID;
   const style = element("style", "", STYLE);
   const current = element("div", "fivehearts-current");
+  const chip = element("span", "fivehearts-chip");
   const panel = element("div", "fivehearts-menu");
   panel.hidden = true;
   const logo = button("fivehearts-logo", "♥5", () => show(Boolean(panel.hidden)), "fivehearts menu");
@@ -125,21 +135,34 @@ export function createMenu(host: MenuHost): Menu {
     return select;
   }
 
-  browse.append(button("fivehearts-item fivehearts-back", "‹ Browse", () => page(false)));
+  browse.append(button("fivehearts-item fivehearts-back", "‹ Back", () => page(false)));
   const levels = ["1", "2", "3", "4", "5"].map((level) => [level, `${level} ♥`] as const);
   const category = field("Category", "fivehearts-from", []);
+  // Between shows lowest and highest; Exactly shows one value and uses it as both bounds.
+  let exactMode = false;
+  const modes = element("div", "fivehearts-modes");
+  const between = button("fivehearts-mode", "Between", () => setMode(false));
+  const exactly = button("fivehearts-mode", "Exactly", () => setMode(true));
+  modes.append(between, exactly);
+  browse.append(modes);
   const lowest = field("Lowest", "fivehearts-lowest", levels);
   const highest = field("Highest", "fivehearts-highest", levels);
   highest.value = "5";
+  const single = field("Hearts", "fivehearts-exact", levels);
+  single.value = "5";
+  const rangeRows = [lowest, highest].map((select) => select.parentElement as HTMLElement);
+  const singleRow = single.parentElement as HTMLElement;
   const order = field("Sort by", "fivehearts-order", ORDERS);
+  order.value = "shuffle";
   const found = element("span", "fivehearts-count");
   let busy = false;
   const play = button("fivehearts-play", "Fetch and play", () => {
     busy = true;
     result.textContent = "Fetching…";
     refresh();
+    const [low, high] = bounds();
     void host
-      .play(category.value, Number(lowest.value), Number(highest.value), order.value as Order)
+      .play(category.value, low, high, order.value as Order)
       .then((message) => (result.textContent = message))
       .finally(() => {
         busy = false;
@@ -162,8 +185,22 @@ export function createMenu(host: MenuHost): Menu {
     refresh();
   }
 
+  // The hearts the count and the play use: one value as both bounds in Exactly mode.
+  function bounds(): [number, number] {
+    if (exactMode) {
+      const one = Number(single.value);
+      return [one, one];
+    }
+    return [Number(lowest.value), Number(highest.value)];
+  }
+
+  function setMode(exact: boolean): void {
+    exactMode = exact;
+    refresh();
+  }
+
   home.append(
-    button("fivehearts-item fivehearts-open-browse", "Browse ›", () => page(true)),
+    button("fivehearts-item fivehearts-open-browse", "Play by hearts ›", () => page(true)),
     element("hr"),
     element("div", "fivehearts-title", "Categories"),
     list,
@@ -176,7 +213,7 @@ export function createMenu(host: MenuHost): Menu {
     syncStatus,
   );
   panel.append(home, browse);
-  root.append(current, logo, panel);
+  root.append(current, chip, logo, panel);
 
   // Clicks and keys here must not reach the app's own handlers and shortcuts.
   for (const type of ["click", "dblclick", "pointerdown", "mousedown", "keydown", "keyup"]) {
@@ -221,13 +258,17 @@ export function createMenu(host: MenuHost): Menu {
     }
     const names = host.categories();
     const active = host.active();
+    const chipText = displayName(active);
+    if (chip.textContent !== chipText) {
+      chip.textContent = chipText;
+    }
     const signature = JSON.stringify([names, active]);
     if (signature !== drawn) {
       drawn = signature;
       list.textContent = "";
       for (const name of names) {
         const line = element("div", "fivehearts-line");
-        const pick = button("fivehearts-pick", name, () => host.choose(name));
+        const pick = button("fivehearts-pick", displayName(name), () => host.choose(name));
         pick.setAttribute("aria-pressed", String(name === active));
         line.append(pick);
         if (name !== CATEGORY) {
@@ -255,13 +296,20 @@ export function createMenu(host: MenuHost): Menu {
       category.dataset.names = wanted;
       category.textContent = "";
       for (const name of names) {
-        const option = element("option", "", name);
+        const option = element("option", "", displayName(name));
         option.value = name;
         category.append(option);
       }
       category.value = names.includes(chosen) ? chosen : host.active();
     }
-    const count = host.count(category.value, Number(lowest.value), Number(highest.value));
+    for (const row of rangeRows) {
+      row.hidden = exactMode;
+    }
+    singleRow.hidden = !exactMode;
+    between.setAttribute("aria-pressed", String(!exactMode));
+    exactly.setAttribute("aria-pressed", String(exactMode));
+    const [low, high] = bounds();
+    const count = host.count(category.value, low, high);
     const text = `${count} songs`;
     if (found.textContent !== text) {
       found.textContent = text;
