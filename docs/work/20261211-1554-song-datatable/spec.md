@@ -1,6 +1,6 @@
 ---
 id: 20261211-1554-song-datatable
-status: active
+status: done
 created: 2026-12-11T15:54+07:00
 kind: feature
 ---
@@ -24,7 +24,7 @@ its job. The owner wants one song table with sort and filter, and playback that 
 | D5 | Play selected and Play all matching play in the table's current sort order. Play all matching, shuffled plays the matching songs in random order. | The owner asked that play always follow the latest sort. | the owner's words, 2026-12-11 |
 | D6 | Play all matching covers every matching song, not only the page shown. Paging stays at 100 songs a page. | The old form played every matching song; paging is only for display. | assistant |
 | D7 | Changing a filter clears the selection. Sorting keeps it. | A filter change can hide checked songs, and playing a hidden song would surprise the owner. | assistant |
-| D8 | The sort and filter last chosen stay for the open page. They are not saved. | Saving them adds stored data for little gain. | assistant |
+| D8 | The sort lasts while the table's page is open. The filter goes back to Overall, 1 to 5 each time the table opens. Neither is saved. | Saving them adds stored data for little gain. D2 resets the filter on each open. | assistant |
 | D9 | The Recently loved sort and the sort list of the form go with it. Loved dates stay stored, and play no longer uses them. | The form was the only caller. | proposed by assistant |
 | D10 | Play uses the order it is given. Shuffle is the only reordering left in play. | One place decides the order: the table. | assistant |
 
@@ -33,22 +33,22 @@ instead of paging (D6); saving the sort, the filter or the selection between pag
 
 ## Acceptance
 
-- [ ] The menu lists Show songs and no Play by hearts entry, no Back button and no browse panel. Proven by the end-to-end
+- [x] The menu lists Show songs and no Play by hearts entry, no Back button and no browse panel. Proven by the end-to-end
       tests.
-- [ ] Show songs opens the table with the Overall category, Lowest 1, Highest 5, sorted by Song ascending. Proven by an
+- [x] Show songs opens the table with the Overall category, Lowest 1, Highest 5, sorted by Song ascending. Proven by an
       end-to-end test.
-- [ ] A click on a column header sorts the rows by that column, a second click reverses the order, and the header reports
+- [x] A click on a column header sorts the rows by that column, a second click reverses the order, and the header reports
       its sort. Proven by unit tests and an end-to-end test.
-- [ ] Changing the category, Lowest or Highest narrows the rows, returns to page 1 and clears the selection. Proven by
+- [x] Changing the category, Lowest or Highest narrows the rows, returns to page 1 and clears the selection. Proven by
       unit tests.
-- [ ] Play selected plays the checked songs in the current sort order, and the queue on the page shows them in that
+- [x] Play selected plays the checked songs in the current sort order, and the queue on the page shows them in that
       order. Proven by an end-to-end test.
-- [ ] Play all matching plays every matching song in the current sort order, including songs on other pages. Proven by
+- [x] Play all matching plays every matching song in the current sort order, including songs on other pages. Proven by
       a unit test.
-- [ ] Play all matching, shuffled plays every matching song once, in random order. Proven by a unit test with a fixed
+- [x] Play all matching, shuffled plays every matching song once, in random order. Proven by a unit test with a fixed
       random function.
-- [ ] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
-- [ ] The screenshots of the menu and of the table are viewed.
+- [x] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
+- [x] The screenshots of the menu and of the table are viewed.
 
 ## Out of scope
 

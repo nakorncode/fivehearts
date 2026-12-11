@@ -27,7 +27,7 @@ Highest id used: R45
 | R40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | 20261211-1100-browse-and-play | done |
 | R42 | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details | done |
 | R44 | Handle a full localStorage when saving | 20261211-1537-storage-refused | done |
-| R45 | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | 20261211-1554-song-datatable | in progress |
+| R45 | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | 20261211-1554-song-datatable | done |
 
 ## 9. Release (always last)
 
