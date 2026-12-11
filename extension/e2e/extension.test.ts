@@ -93,8 +93,8 @@ test("the logo button opens the menu, where a category can be created", async ()
   await page.screenshot({ path: path.join(SHOTS, "menu.png") });
 });
 
-test("Browse fetches the rated songs and makes them the queue in order", async () => {
-  await page.getByRole("button", { name: "overall", exact: true }).click();
+test("Play by hearts fetches the rated songs and makes them the queue in order", async () => {
+  await page.getByRole("button", { name: "Overall", exact: true }).click();
   await page.getByRole("button", { name: "Rate 2 of 5 hearts: 前前前世" }).click();
   // Rating outside the menu closed it.
   await page.getByRole("button", { name: "fivehearts menu" }).click();
@@ -102,6 +102,8 @@ test("Browse fetches the rated songs and makes them the queue in order", async (
   await page.locator("select.fivehearts-from").selectOption("overall");
   await page.locator(".fivehearts-count", { hasText: "2 songs" }).waitFor();
   await page.screenshot({ path: path.join(SHOTS, "browse.png") });
+  // Shuffle is the default, so the order is set to a fixed one before the check.
+  await page.locator("select.fivehearts-order").selectOption("title");
   await page.locator(".fivehearts-play").click();
   await page.locator(".fivehearts-result", { hasText: "Playing 2 songs" }).waitFor();
   assert.deepEqual(await page.evaluate("window.queuedIds()"), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);

@@ -1,6 +1,6 @@
 ---
 id: 03
-status: open
+status: done
 blocked_by: [02]
 owns: [extension/e2e/extension.test.ts]
 ---
@@ -19,8 +19,8 @@ deterministic. Keep every other assertion.
 
 ## Acceptance
 
-- [ ] `npm --prefix extension run e2e` passes, with the same number of tests as before.
-- [ ] The screenshot of the browse page is saved under extension/e2e/screenshots by that run.
+- [x] `npm --prefix extension run e2e` passes, with the same number of tests as before.
+- [x] The screenshot of the browse page is saved under extension/e2e/screenshots by that run.
 
 ## Notes
 
