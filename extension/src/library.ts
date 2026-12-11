@@ -217,6 +217,10 @@ export function renameCategory(library: Library, from: string, to: unknown): { l
   if (error !== null || name === from) {
     return { library, error };
   }
+  // A sync can leave hearts under a name that is not listed; moving onto them would overwrite them.
+  if (ratedCount(library, name) > 0) {
+    return { library, error: "Hidden hearts are stored under this name. Create that category to see them." };
+  }
   let next: Library = { ...library, categories: library.categories.map((other) => (other === from ? name : other)) };
   for (const songId of Object.keys(library.ratings)) {
     const hearts = getHearts(library, songId, from);

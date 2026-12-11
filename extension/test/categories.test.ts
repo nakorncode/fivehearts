@@ -54,6 +54,19 @@ test("renaming moves the hearts and refuses a taken or empty name", () => {
   assert.deepEqual(renameCategory(library, "fun", "Fun").library.categories, ["Fun", "slow"]);
 });
 
+test("renaming never overwrites hearts stored under an unlisted name", () => {
+  const hidden = { ...library, ratings: { ...library.ratings, a: { overall: 2, fun: 3, old: 5 } } };
+  const result = renameCategory(hidden, "fun", "old");
+  assert.notEqual(result.error, null);
+  assert.deepEqual(result.library, hidden);
+});
+
+test("a name that objects already have works as a category", () => {
+  const named = renameCategory(library, "fun", "constructor");
+  assert.equal(named.error, null);
+  assert.deepEqual(renameCategory(named.library, "constructor", "fun").library.ratings, library.ratings);
+});
+
 test("the rename button keeps the renamed category active", () => {
   const { dom, run, saved, document } = page(library);
   try {
