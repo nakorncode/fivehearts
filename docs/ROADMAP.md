@@ -78,7 +78,7 @@ Highest id used: R43
 | R38 | A floating logo button with a menu: choose the active category, create, rename and delete categories, export, import and sync | 20261211-1000-float-menu | done |
 | R39 | Remember when a song was loved, kept through export, import and sync | 20261211-1030-loved-date | done |
 | R40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | 20261211-1100-browse-and-play | done |
-| R41 | Plainer labels: Browse becomes Play by hearts; Overall shown with a capital; Between and Exactly tabs for hearts; sort by Shuffle (default), Song name A–Z, Album name A–Z, Artist name A–Z or Recently loved first; the active category shown on the floating button | none | not started |
+| R41 | Plainer labels: Browse becomes Play by hearts; Overall shown with a capital; Between and Exactly tabs for hearts; sort by Shuffle (default), Song name A–Z, Album name A–Z, Artist name A–Z or Recently loved first; the active category shown on the floating button | 20261211-0920-plain-labels | in progress |
 | R42 | Keep song title, artist and album on this device only, never synced | none | not started |
 | R43 | Song table in a near full-screen dialog: hearts per category, row checkboxes, Play selected (N) or Play all matching (N) | none | not started |
 
