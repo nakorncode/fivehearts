@@ -1,6 +1,6 @@
 ---
 id: 20261211-1537-storage-refused
-status: active
+status: done
 created: 2026-12-11T15:37+07:00
 kind: fix
 ---
@@ -27,13 +27,13 @@ check before each save (D4).
 
 ## Acceptance
 
-- [ ] When the browser refuses the library save after a heart click, the menu's status line shows the notice of D1,
+- [x] When the browser refuses the library save after a heart click, the menu's status line shows the notice of D1,
       and the heart still shows on the page. Proven by a new end-to-end test that fails before the change and
       passes after it.
-- [ ] After a later save succeeds, the notice is gone. Proven by the same end-to-end test.
-- [ ] A save that succeeds shows no notice. Proven by the existing end-to-end tests still passing.
-- [ ] `npm --prefix extension run check` passes.
-- [ ] `npm --prefix extension run e2e` passes.
+- [x] After a later save succeeds, the notice is gone. Proven by the same end-to-end test.
+- [x] A save that succeeds shows no notice. Proven by the existing end-to-end tests still passing.
+- [x] `npm --prefix extension run check` passes.
+- [x] `npm --prefix extension run e2e` passes.
 
 ## Out of scope
 

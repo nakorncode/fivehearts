@@ -26,7 +26,7 @@ Highest id used: R44
 | R39 | Remember when a song was loved, kept through export, import and sync | 20261211-1030-loved-date | done |
 | R40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | 20261211-1100-browse-and-play | done |
 | R42 | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details | done |
-| R44 | Handle a full localStorage when saving | 20261211-1537-storage-refused | in progress |
+| R44 | Handle a full localStorage when saving | 20261211-1537-storage-refused | done |
 
 ## 9. Release (always last)
 
