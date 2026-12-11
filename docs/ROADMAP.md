@@ -4,7 +4,7 @@ Optional notes on what may come next. Status follows each row's Work and is writ
 
 The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the vision](VISION.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by R37. The release phase stays last.
 
-Highest id used: R40
+Highest id used: R43
 
 ## 1. Remove the main risks
 
@@ -78,6 +78,9 @@ Highest id used: R40
 | R38 | A floating logo button with a menu: choose the active category, create, rename and delete categories, export, import and sync | 20261211-1000-float-menu | done |
 | R39 | Remember when a song was loved, kept through export, import and sync | 20261211-1030-loved-date | done |
 | R40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | 20261211-1100-browse-and-play | done |
+| R41 | Plainer labels: Browse becomes Play by hearts; Overall shown with a capital; Between and Exactly tabs for hearts; sort by Shuffle (default), Song name A–Z, Album name A–Z, Artist name A–Z or Recently loved first; the active category shown on the floating button | none | not started |
+| R42 | Keep song title, artist and album on this device only, never synced | none | not started |
+| R43 | Song table in a near full-screen dialog: hearts per category, row checkboxes, Play selected (N) or Play all matching (N) | none | not started |
 
 ## 9. Release (always last)
 
@@ -189,3 +192,15 @@ Ratings given before this have no date and sort last. Assumed: the date is when 
 ### R40
 
 The route is in [research](research/20261211-0900-play-rated-list.md): it replaces the queue and creates no playlist in the account. Still to check: whether the app's queue entries name the album, and what plays after the last song.
+
+### R41
+
+The stored category stays `overall` in lower case; only the label is capitalised. Exports and synced data keep their key, so nothing splits.
+
+### R42
+
+Open: store on this device only, or fetch the details when the table opens. Proposed: this device only. The sync quota is 100 KB in total, and the details would not fit with the ratings for about 1,000 songs (estimate, not measured).
+
+### R43
+
+Waits for R42. A library can hold over 1,000 songs, so the table needs paging or virtual scrolling.
