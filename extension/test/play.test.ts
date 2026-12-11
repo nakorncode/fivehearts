@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { setHearts, setLoved, emptyLibrary, selectSongs } from "../src/library.ts";
-import { fetchEntries, playChoices, playEntries, sortEntries, type AppQueue } from "../src/play.ts";
+import { fetchEntries, ORDERS, playChoices, playEntries, sortEntries, type AppQueue } from "../src/play.ts";
 import { queueData } from "./fixtures.ts";
 
 const choice = (videoId: string, loved?: number) => ({ videoId, loved });
@@ -61,6 +61,16 @@ test("each sort order is applied, with empty names and missing dates last", () =
   assert.equal(ids("album"), "321");
   assert.equal(ids("loved"), "312");
   assert.equal(sortEntries(songs, "shuffle", () => 0).map((entry) => entry.videoId).join(""), "231");
+});
+
+test("the sort menu lists the five orders in order, with plain labels", () => {
+  assert.deepEqual(ORDERS, [
+    ["shuffle", "Shuffle"],
+    ["title", "Song name A–Z"],
+    ["album", "Album name A–Z"],
+    ["artist", "Artist name A–Z"],
+    ["loved", "Recently loved first"],
+  ]);
 });
 
 test("a bad id is skipped and counted", async () => {

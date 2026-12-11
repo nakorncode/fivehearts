@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/play.ts, extension/test/play.test.ts]
 ---
@@ -20,8 +20,8 @@ file, assert that ORDERS deep-equals the five pairs in that order. The existing 
 
 ## Acceptance
 
-- [ ] ORDERS has the five pairs in the order above, and a test asserts it.
-- [ ] `npm --prefix extension run check` passes.
+- [x] ORDERS has the five pairs in the order above, and a test asserts it.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 

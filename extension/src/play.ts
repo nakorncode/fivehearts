@@ -5,11 +5,11 @@ export type Choice = { videoId: string; loved: number | undefined };
 export type Order = "title" | "album" | "artist" | "loved" | "shuffle";
 
 export const ORDERS: ReadonlyArray<readonly [Order, string]> = [
-  ["title", "Song name"],
-  ["album", "Album name"],
-  ["artist", "Artist name"],
-  ["loved", "Date loved, newest"],
   ["shuffle", "Shuffle"],
+  ["title", "Song name A–Z"],
+  ["album", "Album name A–Z"],
+  ["artist", "Artist name A–Z"],
+  ["loved", "Recently loved first"],
 ];
 
 export type QueueState = { ids: string[]; selected: number; suggestions: number; nextItemId: unknown };
