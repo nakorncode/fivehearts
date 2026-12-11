@@ -31,7 +31,8 @@ All live checks ran on 2026-12-11 in the owner's Chrome, with this extension ins
 | One id that does not exist makes the whole request fail, so a failed batch must be split to find the bad id | verified for the failure; the split is not tried | live page |
 | `#queue.dispatch` with `REMOVE_ITEM` and `ADD_ITEMS` replaced what follows the current song, and the next button played the second id | verified | live page |
 | `CLEAR_AUTOMIX_ITEMS` left the 50 suggested songs in place | verified | live page |
-| What plays after the last listed song, and how to stop suggestions following it | unverified: play a short list to its end | |
+| After the last song of the queue, YouTube Music goes on with its suggestions while its own Autoplay is on | verified | live page, one song queue |
+| Queue entries carry `longBylineText` with artist, album (page type ALBUM) and year; a video has a channel, views and likes, and no album | verified | live page |
 | More than 200 ids in one request | unverified: try with a larger library | |
 | `music.youtube.com/watch_videos?video_ids=...` only leads to the home page | verified | live page |
 | The player's `loadPlaylist` did not switch songs, and adding rows through each row's "Play next" menu needs the rows on screen | verified on 2026-12-08 | git history, work item 20261208-1543-userscript-queue-playback |
