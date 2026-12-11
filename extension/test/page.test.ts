@@ -32,7 +32,7 @@ test("the built script adds five hearts to a song row and stores a click", () =>
     assert.ok(row);
     assert.equal(row.querySelectorAll("button[data-hearts]").length, 5);
 
-    assert.ok(document.querySelector("ytmusic-player-bar #fivehearts-hearts"));
+    assert.ok(document.querySelector("#fivehearts-hearts"));
 
     const fourth = row.querySelector<HTMLButtonElement>('button[data-hearts="4"]');
     assert.ok(fourth);

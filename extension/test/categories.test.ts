@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import { build } from "../build.ts";
-import { ratedCount, removeCategory } from "../src/library.ts";
+import { ratedCount, removeCategory, renameCategory } from "../src/library.ts";
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-categories-"));
 const KEY = "fivehearts.library.v1";
@@ -41,34 +41,93 @@ function page(stored: object | null) {
   return { dom, run, saved, document: dom.window.document };
 }
 
-test("Remove category asks first", () => {
+const press = (document: Document, label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+
+test("renaming moves the hearts and refuses a taken or empty name", () => {
+  const next = renameCategory(library, "fun", " Party ");
+  assert.deepEqual(next.library.categories, ["Party", "slow"]);
+  assert.deepEqual(next.library.ratings, { a: { overall: 2, Party: 3 }, b: { Party: 1 }, c: { slow: 4 } });
+  for (const name of ["", "SLOW", "Overall", "__proto__"]) {
+    assert.notEqual(renameCategory(library, "fun", name).error, null, name);
+  }
+  assert.notEqual(renameCategory(library, "overall", "x").error, null);
+  assert.deepEqual(renameCategory(library, "fun", "Fun").library.categories, ["Fun", "slow"]);
+});
+
+test("the rename button keeps the renamed category active", () => {
   const { dom, run, saved, document } = page(library);
   try {
     dom.window.localStorage.setItem("fivehearts.category.v1", "fun");
+    dom.window.prompt = () => "party";
+    run();
+    press(document, "Rename fun");
+    assert.deepEqual(saved()!.categories, ["party", "slow"]);
+    assert.equal(dom.window.localStorage.getItem("fivehearts.category.v1"), "party");
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("choosing a category changes the hearts shown on the page", () => {
+  const { dom, run, document } = page(library);
+  try {
+    const row = document.createElement("ytmusic-responsive-list-item-renderer");
+    row.innerHTML = '<a href="watch?v=a">A</a>';
+    document.body.append(row);
+    run();
+    const filled = () => Array.from(row.querySelectorAll("button[data-hearts]"), (button) => button.textContent).join("");
+    assert.equal(filled(), "♥♥♡♡♡");
+    Array.from(document.querySelectorAll<HTMLButtonElement>(".fivehearts-pick")).find((pick) => pick.textContent === "fun")!.click();
+    assert.equal(filled(), "♥♥♥♡♡");
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("the menu opens from the logo and closes on Escape or a click outside", () => {
+  const { dom, run, document } = page(library);
+  try {
+    run();
+    const logo = document.querySelector<HTMLButtonElement>(".fivehearts-logo")!;
+    const menu = document.querySelector<HTMLElement>(".fivehearts-menu")!;
+    assert.equal(menu.hidden, true);
+    logo.click();
+    assert.equal(menu.hidden, false);
+    logo.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    assert.equal(menu.hidden, true);
+    logo.click();
+    document.body.click();
+    assert.equal(menu.hidden, true);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("delete asks first and removes only that category", () => {
+  const { dom, run, saved, document } = page(library);
+  try {
     let answer = false;
     dom.window.confirm = () => answer;
     run();
-    const remove = document.querySelector<HTMLButtonElement>(".fivehearts-remove-category")!;
-    remove.click();
+    press(document, "Delete fun");
     assert.deepEqual(saved(), library);
     answer = true;
-    remove.click();
+    press(document, "Delete fun");
     assert.deepEqual(saved()!.categories, ["slow"]);
   } finally {
     dom.window.close();
   }
 });
 
-test("removing keeps what another tab saved while the question was open", () => {
+test("deleting keeps what another tab saved while the question was open", () => {
   const { dom, run, saved, document } = page(library);
   try {
-    dom.window.localStorage.setItem("fivehearts.category.v1", "fun");
     dom.window.confirm = () => {
       dom.window.localStorage.setItem(KEY, JSON.stringify({ ...library, ratings: { ...library.ratings, d: { slow: 5 } } }));
       return true;
     };
     run();
-    document.querySelector<HTMLButtonElement>(".fivehearts-remove-category")!.click();
+    press(document, "Delete fun");
     assert.deepEqual(saved()!.ratings, { a: { overall: 2 }, c: { slow: 4 }, d: { slow: 5 } });
   } finally {
     dom.window.close();

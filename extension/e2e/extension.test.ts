@@ -66,6 +66,14 @@ test("a song in the queue can be rated", async () => {
   await page.screenshot({ path: path.join(SHOTS, "hearts.png") });
 });
 
+test("the logo button opens the menu, where a category can be created", async () => {
+  await page.getByRole("button", { name: "fivehearts menu" }).click();
+  page.once("dialog", (dialog) => void dialog.accept("slow"));
+  await page.locator(".fivehearts-create").click();
+  await page.getByRole("button", { name: "Rename slow" }).waitFor();
+  await page.screenshot({ path: path.join(SHOTS, "menu.png") });
+});
+
 test("ratings come back from the browser's sync store after the site data is cleared", async () => {
   const saved = await library();
   await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());

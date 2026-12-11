@@ -15,7 +15,6 @@ export const STORAGE_KEY = "fivehearts.library.v1";
 export const CATEGORY_KEY = "fivehearts.category.v1";
 export const CATEGORY = "overall";
 export const CATEGORY_NAME_LIMIT = 30;
-export const BAR_TAG = "ytmusic-player-bar";
 export const ROW_TAG = "ytmusic-responsive-list-item-renderer";
 export const QUEUE_TAG = "ytmusic-player-queue-item";
 export const CONTROL_ID = "fivehearts-hearts";
@@ -177,18 +176,26 @@ export function categoryNames(library: Partial<Library> | null | undefined): str
   return names;
 }
 
+function nameError(name: string, taken: string[]): string | null {
+  if (name === "" || name === "__proto__") {
+    return "A category needs a name.";
+  }
+  if ([...name].length > CATEGORY_NAME_LIMIT) {
+    return "A name has at most 30 characters.";
+  }
+  const key = name.toLowerCase();
+  return taken.some((existing) => existing.toLowerCase() === key) ? "There already is a category with this name." : null;
+}
+
 // Returns { library, error }; the argument is not changed.
 export function addCategory(library: Library, name: unknown): { library: Library; error: string | null } {
   if (typeof name !== "string" || name.trim() === "") {
     return { library, error: "A category needs a name." };
   }
   const trimmed = name.trim();
-  if ([...trimmed].length > CATEGORY_NAME_LIMIT) {
-    return { library, error: "A name has at most 30 characters." };
-  }
-  const key = trimmed.toLowerCase();
-  if (categoryNames(library).some((existing) => existing.toLowerCase() === key)) {
-    return { library, error: "There already is a category with this name." };
+  const error = nameError(trimmed, categoryNames(library));
+  if (error !== null) {
+    return { library, error };
   }
   const categories = (Array.isArray(library.categories) ? library.categories : []).concat([trimmed]);
   return { library: Object.assign({}, library, { categories }), error: null };
@@ -197,6 +204,27 @@ export function addCategory(library: Library, name: unknown): { library: Library
 // How many songs have hearts in this category.
 export function ratedCount(library: Library, category: string): number {
   return Object.keys(library.ratings).filter((songId) => getHearts(library, songId, category) > 0).length;
+}
+
+// Moves a category's hearts to a new name, keeping its place. "overall" cannot be renamed.
+export function renameCategory(library: Library, from: string, to: unknown): { library: Library; error: string | null } {
+  if (from === CATEGORY || !library.categories.includes(from)) {
+    return { library, error: "This category cannot be renamed." };
+  }
+  const name = typeof to === "string" ? to.trim() : "";
+  // The old name does not count as taken, so that only the case may change.
+  const error = name === from ? null : nameError(name, categoryNames(library).filter((other) => other !== from));
+  if (error !== null || name === from) {
+    return { library, error };
+  }
+  let next: Library = { ...library, categories: library.categories.map((other) => (other === from ? name : other)) };
+  for (const songId of Object.keys(library.ratings)) {
+    const hearts = getHearts(library, songId, from);
+    if (hearts > 0) {
+      next = setHearts(setHearts(next, songId, from, 0), songId, name, hearts);
+    }
+  }
+  return { library: next, error: null };
 }
 
 // Returns a new library without the category and its ratings. "overall" stays.
