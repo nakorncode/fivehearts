@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyFilter, applySort, createTableState, nextSort } from "../src/table-state.ts";
+import { applyFilter, applySort, createTableState, nextSort, refreshRows } from "../src/table-state.ts";
 import type { SongRow } from "../src/songtable.ts";
 import type { TableFilter } from "../src/table-state.ts";
 
@@ -83,4 +83,30 @@ test("applySort on the same column reverses the rows", () => {
     state.rows.value.map((r) => r.videoId),
     ["b", "a"],
   );
+});
+
+test("refreshRows reads the rows again and keeps the selection, the sort and the page", () => {
+  const state = createTableState();
+  const many = Array.from({ length: 120 }, (_, i) => row(`v${i}`, `T${String(i).padStart(3, "0")}`, "A"));
+  applyFilter(state, FILTER, () => many);
+  applySort(state, "title");
+  state.page.value = 1;
+  state.selected.value = new Set(["v7"]);
+  refreshRows(state, (filter) => {
+    assert.deepEqual(filter, FILTER);
+    return many.map((r) => ({ ...r, title: `X${r.title}` }));
+  });
+  assert.equal(state.rows.value[0].title, "XT119");
+  assert.deepEqual([...state.selected.value], ["v7"]);
+  assert.deepEqual(state.sort.value, { column: "title", direction: "desc" });
+  assert.equal(state.page.value, 1);
+});
+
+test("refreshRows pulls the page back when fewer rows remain", () => {
+  const state = createTableState();
+  const many = Array.from({ length: 120 }, (_, i) => row(`v${i}`, `T${i}`, "A"));
+  applyFilter(state, FILTER, () => many);
+  state.page.value = 2;
+  refreshRows(state, () => [row("a", "Alpha", "Z")]);
+  assert.equal(state.page.value, 0);
 });

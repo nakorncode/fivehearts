@@ -3,10 +3,10 @@
 import { signal } from "@preact/signals";
 import { Fragment, h, render, type VNode } from "preact";
 import type { Order } from "./play.ts";
-import { pageOf, setAll, sortRows, toggle, untitled, type SongRow } from "./songtable.ts";
+import { pageOf, setAll, toggle, untitled, type SongRow } from "./songtable.ts";
 import { tableBars } from "./table-bars.ts";
 import { tableRows } from "./table-rows.ts";
-import { applyFilter, applySort, createTableState, type TableFilter } from "./table-state.ts";
+import { applyFilter, applySort, createTableState, refreshRows, type TableFilter } from "./table-state.ts";
 
 export type { TableFilter } from "./table-state.ts";
 
@@ -153,19 +153,12 @@ export function createTableDialog(host: TableHost): TableDialog {
     host.loadDetails(ids).then(
       () => {
         if (opened && run === session) {
-          refreshRows();
+          refreshRows(state, (filter) => host.rows(filter));
         }
       },
       // A failed load leaves the titles empty; the table still works without them.
       () => {},
     );
-  }
-
-  // Reads the rows again when details arrive. Unlike applyFilter, this keeps the selection and the page; the
-  // rows are sorted by the current sort, as applyFilter does.
-  function refreshRows(): void {
-    state.rows.value = sortRows(host.rows(state.filter.value), state.sort.value);
-    state.page.value = pageOf(state.rows.value, state.page.value).page;
   }
 
   function playIds(ids: string[], order: Order): void {
