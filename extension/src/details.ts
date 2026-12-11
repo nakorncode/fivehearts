@@ -71,7 +71,7 @@ export function mergeDetails(
     if (item.videoId === "" || item.videoId === "__proto__") {
       continue;
     }
-    const stored = merged[item.videoId] ?? { title: "", artist: "", album: "" };
+    const stored = Object.hasOwn(merged, item.videoId) ? merged[item.videoId]! : { title: "", artist: "", album: "" };
     merged[item.videoId] = {
       title: text(item.title) || stored.title,
       artist: text(item.artist) || stored.artist,

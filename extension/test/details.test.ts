@@ -136,3 +136,8 @@ test("a merge returns a new object and does not change its input", () => {
   assert.equal(JSON.stringify(map), before);
   assert.deepEqual(merged.a, { title: "New", artist: "R", album: "L" });
 });
+
+test("a merge treats an id that names an inherited property as a new song", () => {
+  const merged = mergeDetails({}, [{ videoId: "constructor", title: "", artist: "A", album: "" }]);
+  assert.deepEqual(merged["constructor"], { title: "", artist: "A", album: "" });
+});
