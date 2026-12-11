@@ -1,0 +1,148 @@
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { JSDOM } from "jsdom";
+import { h, render } from "preact";
+import { tableRows, type TableRowsProps } from "../src/table-rows.ts";
+import type { SongRow, TableSort } from "../src/songtable.ts";
+
+const COLUMNS: Array<[string, string]> = [
+  ["title", "Song"],
+  ["artist", "Artist"],
+  ["album", "Album"],
+  ["overall", "Label overall"],
+  ["fun", "Label fun"],
+];
+
+// A row with a title; the title is "" for an untitled row.
+function song(i: number, title = `Title ${i}`): SongRow {
+  return {
+    videoId: `s${i}`,
+    title,
+    artist: `Artist ${i}`,
+    album: `Album ${i}`,
+    loved: undefined,
+    hearts: { overall: 3, fun: 0 },
+  };
+}
+
+const byTitle: TableSort = { column: "title", direction: "asc" };
+// Preact renders in the same tick, but the helper waits one turn anyway, as the table tests do.
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
+// Renders the table contents into a fresh jsdom page, runs the check, and always unmounts and closes the page.
+async function withTable(
+  props: Partial<TableRowsProps>,
+  run: (page: { doc: Document; dom: JSDOM; container: Element; calls: Record<string, unknown[]> }) => void | Promise<void>,
+): Promise<void> {
+  const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
+  Object.assign(globalThis, { document: dom.window.document });
+  const doc = dom.window.document;
+  const calls: Record<string, unknown[]> = { sort: [], toggle: [], selectPage: [] };
+  const full: TableRowsProps = {
+    columns: COLUMNS,
+    sort: byTitle,
+    rows: [song(0), song(1), song(2)],
+    selected: new Set<string>(),
+    allOnPage: false,
+    onSort: (column) => calls.sort.push(column),
+    onToggle: (videoId, on) => calls.toggle.push([videoId, on]),
+    onSelectPage: (on) => calls.selectPage.push(on),
+    ...props,
+  };
+  const container = doc.createElement("div");
+  doc.body.append(container);
+  render(h("table", null, tableRows(full)), container);
+  await flush();
+  try {
+    await run({ doc, dom, container, calls });
+  } finally {
+    render(null, container);
+    dom.window.close();
+    Reflect.deleteProperty(globalThis, "document");
+  }
+}
+
+test("the framework renders a table into a jsdom container, and the rows are in the DOM after a flush", async () => {
+  await withTable({}, ({ container }) => {
+    assert.ok(container.querySelector("table thead"));
+    assert.equal(container.querySelectorAll("table tbody tr").length, 3);
+  });
+});
+
+test("the header has one sortable button per column, and aria-sort marks only the sorted column", async () => {
+  await withTable({ sort: { column: "artist", direction: "desc" } }, ({ container }) => {
+    const buttons = Array.from(container.querySelectorAll("thead button"));
+    assert.deepEqual(
+      buttons.map((button) => button.textContent),
+      ["Song", "Artist", "Album", "Label overall", "Label fun"],
+    );
+    const sortOf = (text: string) => buttons.find((button) => button.textContent === text)!.closest("th")!.getAttribute("aria-sort");
+    assert.equal(sortOf("Artist"), "descending");
+    assert.equal(sortOf("Song"), "none");
+    assert.equal(sortOf("Album"), "none");
+    assert.equal(sortOf("Label overall"), "none");
+    assert.equal(sortOf("Label fun"), "none");
+  });
+});
+
+test("the sorted column is ascending when its direction is asc", async () => {
+  await withTable({}, ({ container }) => {
+    const songButton = Array.from(container.querySelectorAll("thead button")).find((button) => button.textContent === "Song")!;
+    assert.equal(songButton.closest("th")!.getAttribute("aria-sort"), "ascending");
+  });
+});
+
+test("a row shows one heart per point in a category, and a dash when the count is zero or missing", async () => {
+  const rows: SongRow[] = [
+    { ...song(0), hearts: { overall: 3, fun: 0 } },
+    { ...song(1), hearts: { overall: 5 } },
+  ];
+  await withTable({ rows }, ({ container }) => {
+    const cells = (index: number) =>
+      Array.from(container.querySelectorAll("tbody tr")[index].querySelectorAll("td")).map((td) => td.textContent);
+    assert.deepEqual(cells(0), ["", "Title 0", "Artist 0", "Album 0", "♥♥♥", "-"]);
+    assert.deepEqual(cells(1), ["", "Title 1", "Artist 1", "Album 1", "♥♥♥♥♥", "-"]);
+  });
+});
+
+test("a row checkbox is labelled with the title, or with the video id when the title is empty", async () => {
+  await withTable({ rows: [song(0), song(1, "")] }, ({ doc, container }) => {
+    assert.ok(doc.querySelector('[aria-label="Select Title 0"]'));
+    assert.ok(container.querySelector('[aria-label="Select s1"]'));
+  });
+});
+
+test("the select-all box is labelled and follows allOnPage", async () => {
+  await withTable({ allOnPage: true }, ({ container }) => {
+    const selectAll = container.querySelector<HTMLInputElement>('thead input[aria-label="Select all on this page"]');
+    assert.ok(selectAll);
+    assert.equal(selectAll.checked, true);
+  });
+});
+
+test("row checkboxes show the selection, and each change reports the video id and the new state", async () => {
+  await withTable({ selected: new Set(["s1"]) }, ({ container, dom, calls }) => {
+    const boxes = Array.from(container.querySelectorAll<HTMLInputElement>("tbody input"));
+    assert.deepEqual(
+      boxes.map((box) => box.checked),
+      [false, true, false],
+    );
+    boxes[0].checked = true;
+    boxes[0].dispatchEvent(new dom.window.Event("change"));
+    assert.deepEqual(calls.toggle, [["s0", true]]);
+  });
+});
+
+test("a header click reports the column, and the select-all change reports the page state", async () => {
+  await withTable({}, ({ container, dom, calls }) => {
+    const artist = Array.from(container.querySelectorAll<HTMLButtonElement>("thead button")).find(
+      (button) => button.textContent === "Artist",
+    )!;
+    artist.click();
+    assert.deepEqual(calls.sort, ["artist"]);
+    const selectAll = container.querySelector<HTMLInputElement>("thead input")!;
+    selectAll.checked = true;
+    selectAll.dispatchEvent(new dom.window.Event("change"));
+    assert.deepEqual(calls.selectPage, [true]);
+  });
+});
