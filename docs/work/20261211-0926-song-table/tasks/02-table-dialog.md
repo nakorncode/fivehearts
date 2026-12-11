@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/table-dialog.ts, extension/test/table-dialog.test.ts]
 ---
@@ -40,8 +40,8 @@ visible page, and Escape closing the dialog.
 
 ## Acceptance
 
-- [ ] Every behaviour above is covered by a test in test/table-dialog.test.ts.
-- [ ] `npm --prefix extension run check` passes.
+- [x] Every behaviour above is covered by a test in test/table-dialog.test.ts.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 
