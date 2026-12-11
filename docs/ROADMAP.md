@@ -2,9 +2,9 @@
 
 Optional notes on what may come next. Status follows each row's Work and is written by hand.
 
-The product: a browser extension for YouTube Music with a compact song table and 1-5 heart ratings in several categories, as [the vision](VISION.md) says. The native player of R1 to R11 is history and is no longer developed. The phase order is a proposal, except that the release phase stays last.
+The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the vision](VISION.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by R37. The release phase stays last.
 
-Highest id used: R36
+Highest id used: R40
 
 ## 1. Remove the main risks
 
@@ -70,7 +70,16 @@ Highest id used: R36
 | R34 | Find outside services that list similar songs well, and link to them from a table row | 20261210-1245-similar-links | done |
 | R35 | Keep playing past the "still listening?" dialog | 20261210-1305-keep-playing | done |
 
-## 8. Release (always last)
+## 8. Hearts only
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R37 | Remove everything but hearts, categories, backup and sync: the compact view, song columns, similar links, keep playing, list sort and filter, Queue shown, the preset box and all Rust code | none | not started |
+| R38 | A floating logo button with a menu: choose the active category, create, rename and delete categories, export, import and sync | none | not started |
+| R39 | Remember when a song was loved, kept through export, import and sync | none | not started |
+| R40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | none | not started |
+
+## 9. Release (always last)
 
 | ID | Item | Work | Status |
 |---|---|---|---|
@@ -164,3 +173,19 @@ The owner listens to anime songs, where one group of songs is split across many 
 ### R36
 
 Dropped for now by the owner on 2026-12-10. The app disables and hides its own song/video switch on the browser looked at, and the vision rules out forcing it. The research is kept on branch loom/20261210-1320-song-video-mode.
+
+### R37
+
+Hearts already given must stay readable. Hearts stay on the player bar and on the page's lists.
+
+### R38
+
+A placeholder logo is enough at first (owner, 2026-12-11). `overall` cannot be renamed or deleted.
+
+### R39
+
+Ratings given before this have no date and sort last. Assumed: the date is when the song first got hearts in that category.
+
+### R40
+
+The route is in [research](research/20261211-0900-play-rated-list.md): it replaces the queue and creates no playlist in the account. Still to check: whether the app's queue entries name the album, and what plays after the last song.
