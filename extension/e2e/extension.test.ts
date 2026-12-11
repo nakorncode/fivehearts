@@ -8,6 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { build } from "../build.ts";
+import { FILLED } from "../src/library.ts";
 import { queueData } from "../test/fixtures.ts";
 
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -130,6 +131,44 @@ test("the song table lists the chosen songs, and Play selected plays the checked
   assert.deepEqual(await page.evaluate("window.queuedIds()"), ["aaaaaaaaaaa"]);
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#fivehearts-table").count(), 0);
+});
+
+test("a save the browser refuses shows a notice and keeps the heart; a later save clears the notice", async () => {
+  const NOTICE = "Not saved: browser storage is full or blocked";
+  const filler = await page.evaluate(() => {
+    // Finds the longest value the browser accepts, then writes that length.
+    let low = 0;
+    let high = 2 ** 24;
+    while (low < high) {
+      const middle = Math.ceil((low + high) / 2);
+      try {
+        localStorage.setItem("filler", "x".repeat(middle));
+        low = middle;
+      } catch (error) {
+        high = middle - 1;
+      }
+    }
+    localStorage.setItem("filler", "x".repeat(low));
+    return low;
+  });
+  assert.ok(filler > 0);
+  try {
+    const heart = page.getByRole("button", { name: "Rate 1 of 5 hearts: เพลงทดสอบ" });
+    await heart.click();
+    await page.locator(".fivehearts-sync-status", { hasText: NOTICE }).waitFor({ state: "attached" });
+    assert.equal(await heart.textContent(), FILLED);
+    await page.getByRole("button", { name: "fivehearts menu" }).click();
+    await page.locator(".fivehearts-sync-status", { hasText: NOTICE }).waitFor();
+    await page.screenshot({ path: path.join(SHOTS, "notice.png") });
+
+    await page.evaluate(() => localStorage.removeItem("filler"));
+    await page.getByRole("button", { name: "Rate 2 of 5 hearts: เพลงทดสอบ" }).click();
+    assert.ok((await library()).ratings.ccccccccccc);
+    const status = await page.locator(".fivehearts-sync-status").textContent();
+    assert.doesNotMatch(status ?? "", /Not saved/);
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("filler"));
+  }
 });
 
 test("ratings come back from the browser's sync store after the site data is cleared", async () => {

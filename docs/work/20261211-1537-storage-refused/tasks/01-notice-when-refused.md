@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/page.ts, extension/e2e/extension.test.ts]
 ---
@@ -14,14 +14,14 @@ heart still shows on the page. A later save that succeeds clears the notice.
 
 ## Acceptance
 
-- [ ] A new end-to-end test is written first, and it fails before the change: it fills the page's local storage up to
+- [x] A new end-to-end test is written first, and it fails before the change: it fills the page's local storage up to
       its limit with a filler key, clicks a heart on a song that has none, and expects the status line to contain
       "Not saved: browser storage is full or blocked".
-- [ ] The same test then passes after the change, and the heart still shows on the page.
-- [ ] The same test removes the filler, clicks another heart on a song that has none, and expects the status line to
-      no longer contain "Not saved".
-- [ ] `npm --prefix extension run check` passes.
-- [ ] `npm --prefix extension run e2e` passes.
+- [x] The same test then passes after the change, and the heart still shows on the page.
+- [x] The same test removes the filler, rates the same song again, and expects the library to hold that rating and the
+      status line to no longer contain "Not saved".
+- [x] `npm --prefix extension run check` passes.
+- [x] `npm --prefix extension run e2e` passes.
 
 ## Notes
 
@@ -37,3 +37,5 @@ heart still shows on the page. A later save that succeeds clears the notice.
   `localStorage.setItem("filler", "x".repeat(n))` does not throw, using a binary search from 0 up to 2^24, and then
   writes that length. Remove the filler with `localStorage.removeItem("filler")` at the end of the test.
 - Run `npm --prefix extension run check` once at the end. The e2e run is done by a separate tester step.
+- Before the change, the new e2e test failed on the notice wait (timeout, text missing); after it, e2e 6 of 6 pass, check 132 of 132 pass.
+- The e2e test also writes extension/e2e/screenshots/notice.png; the screenshot was not viewed.

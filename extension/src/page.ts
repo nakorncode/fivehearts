@@ -127,14 +127,24 @@ export function startPage(): void {
     saveDetails(detailsStore, state.details);
   }
 
+  // Shown in the menu's status line while the browser refuses the library write.
+  const NOT_SAVED = "Not saved: browser storage is full or blocked. Export a backup to keep a copy.";
+  let saveRefused = false;
+
   // Saves the library and lets the synced copy follow.
   function persist(): void {
     try {
       if (store !== null && save(store, state.library, state.ok)) {
+        if (saveRefused) {
+          saveRefused = false;
+          menu.status("");
+        }
         syncSoon();
       }
     } catch (error) {
-      // Storage was blocked or full; the change still shows on this page.
+      // Storage was blocked or full; the change still shows on this page, and the menu says it is not saved.
+      saveRefused = true;
+      menu.status(NOT_SAVED);
     }
   }
 
