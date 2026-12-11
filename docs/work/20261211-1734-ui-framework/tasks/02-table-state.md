@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/table-state.ts, extension/test/table-state.test.ts]
 ---
@@ -14,10 +14,10 @@ The rules that change it are plain functions and are tested without any DOM.
 
 ## Acceptance
 
-- [ ] Tests are written first and fail before the module exists: `nextSort` on a new column gives ascending; `nextSort` on the same column flips the direction; `applyFilter` clears the selection and returns to page 0; a sort change keeps the selection.
-- [ ] `createTableState` returns signals named `filter`, `sort`, `page`, `selected` and `rows`.
-- [ ] `TableFilter` is exported from this module, and the song table module keeps re-exporting it so existing imports still work.
-- [ ] The check passes: `npm --prefix extension run check` exits 0 with every test passing.
+- [x] Tests are written first and fail before the module exists: `nextSort` on a new column gives ascending; `nextSort` on the same column flips the direction; `applyFilter` clears the selection and returns to page 0; a sort change keeps the selection.
+- [x] `createTableState` returns signals named `filter`, `sort`, `page`, `selected` and `rows`.
+- [x] `TableFilter` is defined in this module with the same three fields as the dialog's type. Task 05 makes the dialog module re-export it.
+- [x] The check passes: `npm --prefix extension run check` exits 0 with every test passing.
 
 ## Notes
 
@@ -28,3 +28,5 @@ The rules that change it are plain functions and are tested without any DOM.
 - `export function applySort(state: TableState, column: string): void` sets the sort with `nextSort`, re-sorts the rows, and keeps the selection and the page.
 - Tests go in `extension/test/table-state.test.ts`, with `node:test` as the other tests do. Run this file alone while working, with its output sent to a file in the scratchpad, and read the totals from that file.
 - Run the check once at the end, in the foreground, with a 600000 ms timeout, and read its totals from a file.
+- Ran `node --test test/table-state.test.ts`: before the module, ERR_MODULE_NOT_FOUND; after, 7 pass, 0 fail. Check: 150 pass, 0 fail, exit 0.
+- The spec asked for a re-export from the song table module, which does not define `TableFilter`. The lead changed this task after the run: `TableFilter` is now defined in the state module, so there is no import cycle. After that change the state tests gave 7 pass, 0 fail, and the typecheck exit 0; the full check gave 150 pass, 0 fail, exit 0.
