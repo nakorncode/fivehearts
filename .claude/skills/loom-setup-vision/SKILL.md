@@ -36,6 +36,22 @@ which is the job of `loom-setup-stack`.
 Commit the file as `docs: set the project vision`. When other changes are already staged, commit nothing and
 name the path to commit. Do not push.
 
+## 4. Decisions made for the old vision
+
+Only when a recorded vision changed. Read the decisions in force in `docs/decisions/`, the stack record
+among them, and list those that conflict with the new vision, each with the reason. When none conflicts, go
+to Next step.
+
+Offer to remove them in one plain-text round, then end the turn and wait. Change no record without the
+owner's yes. Remove an approved one as section 4 of `../loom-spec/SKILL.md` replaces a decision: when a
+part of it still binds, write a successor that restates that part, and delete the old file in the same
+commit. When nothing in it still binds, delete it without a successor, except the stack record, which always
+gets one, so that the code's old stack is not recorded again. A successor of the stack record keeps
+a name ending in `-stack.md`, and holds
+one line starting with `open:` for each part of the stack it drops, such as `open: main framework`, which
+`loom-setup-stack` then chooses. It keeps the `open:` lines of the old record that are still unchosen. Commit
+as `docs: drop decisions for the old vision`, under the staged-changes rule of section 3.
+
 ## Next step
 
 End with the next-actions menu: A is the recommended command, and B and C are at most two alternatives.

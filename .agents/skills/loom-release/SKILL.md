@@ -49,9 +49,8 @@ Change no other file.
 ### 4. Recommend the next version
 
 The baseline is the latest tag in the guide's format; without one, the commit that last set the version;
-without that, there is no release yet. Read the changes since the baseline from the commits, the
-Unreleased part of the changelog and the reports of closed work items, and read the diff when a subject
-is unclear.
+without that, there is no release yet. Read the changes since the baseline from the commits and the
+reports of closed work items, and read the diff when a subject is unclear.
 
 Show the changes that decide the number, each marked breaking, feature, fix or other. Then give one
 recommended version with its reason. When every change is other, say that nothing needs releasing.
@@ -99,8 +98,9 @@ asks or the guide says so.
    when the tag of the requested version points at the checked-out commit, or, where there are no tags,
    that commit is the version's release commit. Then run the check and the guide's steps on this machine
    again, keep the commit and the tag, and go on at step 5 with only the outward steps not yet done.
-4. Write the version into every place the guide lists, and move the Unreleased entries of the changelog
-   under the version and today's date. Commit in the repository's message style, or as
+4. Write the version into every place the guide lists, and write the changelog section of the version under
+   today's date from the commits since the baseline, grouped by their type prefix: breaking, feat, fix, and
+   the rest under other. An untyped subject goes under other. The `Unreleased` heading stays. Commit in the repository's message style, or as
    `chore(release): <version>`. Run the guide's steps on this machine, then create an annotated tag in
    the guide's format, or none when the guide says no tags. When the build reads its version from the tag,
    create the tag before those steps.

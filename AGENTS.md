@@ -1,6 +1,6 @@
 # fivehearts
 
-<!-- loom:start v:12 -->
+<!-- loom:start v:14 -->
 ## Working with loom
 
 Specs, tasks and decisions live in the repository. Chat in the user's language; write documents in
@@ -28,6 +28,8 @@ English.
 
 - Finish mode: commit-branch-merge
 - When `docs/VISION.md` exists, read it before planning work: it says what the repository is for.
+- When `docs/decisions/` holds a file ending in `-stack.md`, read it before planning or changing code: it
+  says what to build with.
 - End every response with a next-actions menu of one to three items, lettered A, B and C, the recommended
   one first, in the user's language. Put a command to type, written for the harness in use, in a code
   block under its item. A reply with the letter is the user's order to run that item; start none until then.
@@ -35,7 +37,7 @@ English.
   ask for one too.
 - The interview is optional: a work item without one has its open questions settled by the model.
 - Documents: `docs/work/<id>/` (`spec.md`, `interview.md`, `tasks/NN-slug.md`, `review.md`,
-  `questions.md`), `docs/decisions/`, `docs/research/`, `docs/handoff/`, `docs/ROADMAP.md`,
+  `questions.md`), `docs/decisions/`, `docs/research/`, `docs/handoff/` (temporary handoff records, gitignored), `docs/ROADMAP.md`,
   `docs/RELEASE.md`, `docs/VISION.md`, `GLOSSARY.md`. `<id>` is `YYYYMMDD-HHmm-<slug>`.
 - Create only the files the current task needs, and keep loom's notes inside the work item. Leave
   documents and folders of other tools alone.

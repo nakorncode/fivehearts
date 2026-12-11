@@ -66,7 +66,7 @@ most 2,500 words, a task 1,200) are advice, not a rule.
 Before the tasks are written, the spec names the registration points of the change in its `Registration
 points` section: each place outside the code that the change must also touch. The places are the README
 skill table, the install lines of loom-init, the managed block of the instruction file and its template, the
-copies and lock file from the sync, the CHANGELOG, GLOSSARY.md, and the tests that name skills.
+copies and lock file from the sync, GLOSSARY.md, and the tests that name skills.
 
 Size the spec to the order. A small order gets a short spec with a few decisions and acceptance items.
 A larger order gets the full spec. Every order still gets a work item folder, with the same files as a
