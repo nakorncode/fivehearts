@@ -223,14 +223,6 @@ test("load refuses categories that hold a non-string or an empty entry", () => {
   }
 });
 
-function song(songId: string, title: string, artist: string, hearts: number, index: number) {
-  return { songId, title, artist, hearts, index };
-}
-
-function idsOf(items: { songId: string }[]) {
-  return items.map((item) => item.songId);
-}
-
 test("exportText writes version, categories and ratings, and parseImport reads them back", () => {
   const library = { version: 1, categories: ["Calm"], ratings: { abc: { overall: 3, Calm: 5 } } };
   const text = exportText(library);
