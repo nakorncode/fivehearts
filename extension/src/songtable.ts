@@ -1,0 +1,72 @@
+// Pure rows, paging and selection for the song table. No storage or DOM calls.
+import { categoryNames, getHearts, getLoved, selectSongs, type Library } from "./library.ts";
+import type { DetailsMap } from "./details.ts";
+
+export type SongRow = {
+  videoId: string;
+  title: string;
+  artist: string;
+  album: string;
+  loved: number | undefined;
+  hearts: Record<string, number>;
+};
+
+export const PAGE_SIZE = 100;
+
+// The songs the filter selects, in selectSongs order. A song without details has empty text.
+export function tableRows(library: Library, details: DetailsMap, category: string, lowest: number, highest: number): SongRow[] {
+  const names = categoryNames(library);
+  return selectSongs(library, category, lowest, highest).map((song) => {
+    // Own-property lookup, so that an id such as "constructor" does not read the prototype.
+    const known = Object.hasOwn(details, song.videoId) ? details[song.videoId] : undefined;
+    const hearts: Record<string, number> = {};
+    for (const name of names) {
+      hearts[name] = getHearts(library, song.videoId, name);
+    }
+    return {
+      videoId: song.videoId,
+      title: known?.title ?? "",
+      artist: known?.artist ?? "",
+      album: known?.album ?? "",
+      loved: getLoved(library, song.videoId, category),
+      hearts,
+    };
+  });
+}
+
+// The page is clamped to the range of pages; there is always at least one page.
+export function pageOf<T>(rows: T[], page: number, size = PAGE_SIZE): { rows: T[]; page: number; pages: number } {
+  const pages = Math.max(1, Math.ceil(rows.length / size));
+  const wanted = Number.isFinite(page) ? Math.floor(page) : 0;
+  const current = Math.min(Math.max(0, wanted), pages - 1);
+  return { rows: rows.slice(current * size, (current + 1) * size), page: current, pages };
+}
+
+// Returns a new set; the argument is not changed.
+export function toggle(selected: Set<string>, videoId: string): Set<string> {
+  const next = new Set(selected);
+  if (next.has(videoId)) {
+    next.delete(videoId);
+  } else {
+    next.add(videoId);
+  }
+  return next;
+}
+
+// Returns a new set; the argument is not changed.
+export function setAll(selected: Set<string>, videoIds: string[], on: boolean): Set<string> {
+  const next = new Set(selected);
+  for (const videoId of videoIds) {
+    if (on) {
+      next.add(videoId);
+    } else {
+      next.delete(videoId);
+    }
+  }
+  return next;
+}
+
+// The rows whose title is missing, so that the page can ask for their details.
+export function untitled(rows: SongRow[]): string[] {
+  return rows.filter((row) => row.title === "").map((row) => row.videoId);
+}

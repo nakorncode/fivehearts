@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/songtable.ts, extension/test/songtable.test.ts]
 ---
@@ -35,8 +35,8 @@ empty titles.
 
 ## Acceptance
 
-- [ ] Every export has a test that asserts the rules above.
-- [ ] `npm --prefix extension run check` passes.
+- [x] Every export has a test that asserts the rules above.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 
