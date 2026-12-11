@@ -114,6 +114,99 @@ test("the song table lists the chosen songs, and Play selected plays the checked
   assert.equal(await page.locator("#fivehearts-table").count(), 0);
 });
 
+// The table keeps its sort and filter for this page, so the tests below run in order and each one leaves the table closed.
+// Sparkle sorts first by name and last by Overall hearts (4 against 2), so the order checks tell the sorts apart.
+const menuLogo = () => page.getByRole("button", { name: "fivehearts menu" });
+const songTable = () => page.getByRole("dialog", { name: "Songs" });
+const columnHeader = (name: string) => songTable().getByRole("columnheader", { name, exact: true });
+const columnButton = (name: string) => songTable().getByRole("button", { name, exact: true });
+const tableTitles = () => page.locator("#fivehearts-table tbody tr td:nth-child(2)").allTextContents();
+
+// Opens the table from the menu. The menu may still be open from the test before, so it is opened only when closed.
+async function openTable(): Promise<void> {
+  if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
+    await menuLogo().click();
+  }
+  await page.locator(".fivehearts-show-songs").click();
+  await songTable().waitFor();
+  // The titles come from the app after the table opens; the rows are in order only once both are there.
+  await page.locator("#fivehearts-table tbody tr", { hasText: "Sparkle" }).waitFor();
+  await page.locator("#fivehearts-table tbody tr", { hasText: "前前前世" }).waitFor();
+}
+
+async function closeTable(): Promise<void> {
+  await page.keyboard.press("Escape");
+  assert.equal(await page.locator("#fivehearts-table").count(), 0);
+}
+
+test("Show songs opens the table on Overall, 1 to 5, sorted by Song ascending", async () => {
+  await openTable();
+  const category = songTable().getByRole("combobox", { name: "Category" });
+  assert.equal(await category.evaluate((node: HTMLSelectElement) => node.selectedOptions[0]?.textContent), "Overall");
+  assert.equal(await songTable().getByRole("combobox", { name: "Lowest hearts" }).inputValue(), "1");
+  assert.equal(await songTable().getByRole("combobox", { name: "Highest hearts" }).inputValue(), "5");
+  assert.equal(await columnHeader("Song").getAttribute("aria-sort"), "ascending");
+  assert.equal(await columnHeader("Overall").getAttribute("aria-sort"), "none");
+  assert.deepEqual(await tableTitles(), ["Sparkle", "前前前世"]);
+  await closeTable();
+});
+
+test("a column header sorts the table, and a second click on it reverses the order", async () => {
+  await openTable();
+  await columnButton("Overall").click();
+  assert.equal(await columnHeader("Overall").getAttribute("aria-sort"), "ascending");
+  assert.equal(await columnHeader("Song").getAttribute("aria-sort"), "none");
+  assert.deepEqual(await tableTitles(), ["前前前世", "Sparkle"]);
+
+  await columnButton("Overall").click();
+  assert.equal(await columnHeader("Overall").getAttribute("aria-sort"), "descending");
+  assert.deepEqual(await tableTitles(), ["Sparkle", "前前前世"]);
+
+  // Leaves the table sorted by Overall ascending for the play test after this one.
+  await columnButton("Overall").click();
+  assert.equal(await columnHeader("Overall").getAttribute("aria-sort"), "ascending");
+  assert.deepEqual(await tableTitles(), ["前前前世", "Sparkle"]);
+  await closeTable();
+});
+
+test("Play selected plays the two checked songs in the table's sort order", async () => {
+  await openTable();
+  assert.equal(await columnHeader("Overall").getAttribute("aria-sort"), "ascending");
+  // Checked Sparkle first, but the table lists 前前前世 first, so the queue must follow the table.
+  await songTable().getByRole("checkbox", { name: "Select Sparkle" }).check();
+  await songTable().getByRole("checkbox", { name: "Select 前前前世" }).check();
+  await songTable().getByRole("button", { name: "Play selected (2)" }).click();
+  await page.locator(".fivehearts-table-result", { hasText: "Playing 2 songs" }).waitFor();
+  assert.deepEqual(await page.evaluate("window.queuedIds()"), ["bbbbbbbbbbb", "aaaaaaaaaaa"]);
+  await closeTable();
+});
+
+test("Play all matching, shuffled queues every matching song once", async () => {
+  await openTable();
+  await songTable().getByRole("button", { name: "Play all matching, shuffled (2)" }).click();
+  await page.locator(".fivehearts-table-result", { hasText: "Playing 2 songs" }).waitFor();
+  // The order is random, so only the set of songs is checked: each matching song once.
+  const queued: string[] = await page.evaluate("window.queuedIds()");
+  assert.deepEqual([...queued].sort(), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
+  await closeTable();
+});
+
+test("changing Highest hearts narrows the table and clears the selection", async () => {
+  await openTable();
+  await songTable().getByRole("checkbox", { name: "Select 前前前世" }).check();
+  await songTable().getByRole("button", { name: "Play selected (1)" }).waitFor();
+  // Highest 3 hides Sparkle (4 hearts) and keeps 前前前世 (2 hearts), so the one checked song is cleared.
+  await songTable().getByRole("combobox", { name: "Highest hearts" }).selectOption("3");
+  await songTable().getByRole("button", { name: "Play selected (0)" }).waitFor();
+  assert.equal(await songTable().locator(".fivehearts-table-summary").textContent(), "1 songs, 0 selected");
+  assert.equal(await songTable().getByRole("checkbox", { name: "Select 前前前世" }).isChecked(), false);
+  assert.equal(await songTable().getByRole("button", { name: "Play selected (0)" }).isDisabled(), true);
+  // Back to Highest 5, so the rest of the file sees both songs again.
+  await songTable().getByRole("combobox", { name: "Highest hearts" }).selectOption("5");
+  await page.locator(".fivehearts-table-summary", { hasText: "2 songs, 0 selected" }).waitFor();
+  await closeTable();
+});
+
 test("a save the browser refuses shows a notice and keeps the heart; a later save clears the notice", async () => {
   const NOTICE = "Not saved: browser storage is full or blocked";
   const filler = await page.evaluate(() => {
