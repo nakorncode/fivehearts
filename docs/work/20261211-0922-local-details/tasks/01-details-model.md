@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/details.ts, extension/test/details.test.ts]
 ---
@@ -34,8 +34,8 @@ writing that assertion.
 
 ## Acceptance
 
-- [ ] Every rule in Approach has a test.
-- [ ] `npm --prefix extension run check` passes.
+- [x] Every rule in Approach has a test.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 
