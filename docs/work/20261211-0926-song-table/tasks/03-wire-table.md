@@ -1,6 +1,6 @@
 ---
 id: 03
-status: open
+status: done
 blocked_by: [02]
 owns: [extension/src/menu.ts, extension/src/page.ts, extension/test/menu.test.ts]
 ---
@@ -32,8 +32,8 @@ calls showSongs with the category and the bounds, and that the button text is "S
 
 ## Acceptance
 
-- [ ] The menu test passes, including the new test.
-- [ ] `npm --prefix extension run check` passes.
+- [x] The menu test passes, including the new test.
+- [x] `npm --prefix extension run check` passes.
 
 ## Notes
 

@@ -1,6 +1,7 @@
 // The floating group: the playing song's hearts, the logo button and its menu.
 import { CATEGORY, CONTROL_ID } from "./library.ts";
 import { ORDERS, type Order } from "./play.ts";
+import type { TableFilter } from "./table-dialog.ts";
 
 export type MenuHost = {
   categories: () => string[];
@@ -14,6 +15,8 @@ export type MenuHost = {
   count: (category: string, lowest: number, highest: number) => number;
   // Resolves with the message to show.
   play: (category: string, lowest: number, highest: number, order: Order) => Promise<string>;
+  // Opens the song table with the form's filter.
+  showSongs: (filter: TableFilter) => void;
   // null when the browser blocks storage.
   sync: { enabled: () => boolean; enable: (on: boolean) => void } | null;
 };
@@ -170,7 +173,11 @@ export function createMenu(host: MenuHost): Menu {
       });
   });
   const result = element("span", "fivehearts-result");
-  browse.append(found, play, result);
+  const songs = button("fivehearts-show-songs", "Show songs ›", () => {
+    const [low, high] = bounds();
+    host.showSongs({ category: category.value, lowest: low, highest: high, order: order.value as Order });
+  });
+  browse.append(found, play, result, songs);
 
   function page(browsing: boolean): void {
     home.hidden = browsing;

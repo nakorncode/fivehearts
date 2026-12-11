@@ -14,6 +14,7 @@ import {
   emptyLibrary,
   exportText,
   getHearts,
+  getLoved,
   load,
   mergeLibrary,
   nextHearts,
@@ -32,9 +33,11 @@ import {
 } from "./library.ts";
 import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
 import { createMenu } from "./menu.ts";
-import { appQueue, playChoices } from "./play.ts";
+import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
+import { tableRows } from "./songtable.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
+import { createTableDialog } from "./table-dialog.ts";
 
 type MoviePlayer = HTMLElement & {
   getVideoData?: () => { video_id?: unknown } | null | undefined;
@@ -257,6 +260,34 @@ export function startPage(): void {
     refreshAll();
   }
 
+  // The category the table was opened with; its play uses the loved dates of that category.
+  let tableCategory = CATEGORY;
+  const dialog = createTableDialog({
+    rows: (filter) => tableRows(state.library, state.details, filter.category, filter.lowest, filter.highest),
+    categories: () => categoryNames(state.library),
+    label: (name) => (name === CATEGORY ? "Overall" : name),
+    // Without the app's queue the titles cannot be asked for; the rows then stay untitled.
+    loadDetails: async (videoIds) => {
+      const app = appQueue(document);
+      if (!app) {
+        return;
+      }
+      try {
+        const { entries } = await fetchEntries(app, videoIds.map((videoId) => ({ videoId, loved: undefined })));
+        rememberDetails(entries);
+      } catch (error) {
+        // The table works without titles; a failed answer leaves them empty.
+      }
+    },
+    play: (videoIds, order) =>
+      playChoices(
+        appQueue(document),
+        videoIds.map((videoId) => ({ videoId, loved: getLoved(state.library, videoId, tableCategory) })),
+        order,
+        rememberDetails,
+      ),
+  });
+
   const menu = createMenu({
     categories: () => categoryNames(state.library),
     active: () => state.category,
@@ -269,6 +300,10 @@ export function startPage(): void {
     count: (category, lowest, highest) => selectSongs(state.library, category, lowest, highest).length,
     play: (category, lowest, highest, order) =>
       playChoices(appQueue(document), selectSongs(state.library, category, lowest, highest), order, rememberDetails),
+    showSongs: (filter) => {
+      tableCategory = filter.category;
+      dialog.open(filter);
+    },
     sync: syncer && { enabled: syncer.enabled, enable: (on) => void syncer.enable(on) },
   });
   appendButtons(menu.current, (_button, level) => {

@@ -3,14 +3,19 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { createMenu, type MenuHost } from "../src/menu.ts";
 import type { Order } from "../src/play.ts";
+import type { TableFilter } from "../src/table-dialog.ts";
 
-type Log = { counts: Array<[string, number, number]>; plays: Array<[string, number, number, Order]> };
+type Log = {
+  counts: Array<[string, number, number]>;
+  plays: Array<[string, number, number, Order]>;
+  shows: TableFilter[];
+};
 
 // Builds the menu on a fresh page with a host stub that records the count and play arguments.
 function setup() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { counts: [], plays: [] };
+  const log: Log = { counts: [], plays: [], shows: [] };
   const state = { names: ["overall"], active: "overall" };
   const host: MenuHost = {
     categories: () => state.names,
@@ -34,6 +39,9 @@ function setup() {
     play: (category, lowest, highest, order) => {
       log.plays.push([category, lowest, highest, order]);
       return Promise.resolve("Played");
+    },
+    showSongs: (filter) => {
+      log.shows.push(filter);
     },
     sync: null,
   };
@@ -108,6 +116,16 @@ test("the sort select starts on shuffle", () => {
   withMenu(({ $ }) => {
     $(".fivehearts-open-browse").click();
     assert.equal($<HTMLSelectElement>(".fivehearts-order").value, "shuffle");
+  });
+});
+
+test("Show songs opens the table with the category, the bounds and the sort", () => {
+  withMenu(({ $, log }) => {
+    $(".fivehearts-open-browse").click();
+    const songs = $(".fivehearts-show-songs");
+    assert.equal(songs.textContent, "Show songs ›");
+    songs.click();
+    assert.deepEqual(log.shows.at(-1), { category: "overall", lowest: 1, highest: 5, order: "shuffle" });
   });
 });
 
