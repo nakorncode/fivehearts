@@ -121,8 +121,16 @@ export function createMenu(host: MenuHost): Menu {
       }
     });
   }
-  // Only clicks outside the group arrive here.
-  document.addEventListener("click", () => show(false));
+  // Captured, because row hearts and parts of the app stop their clicks.
+  document.addEventListener(
+    "click",
+    (event) => {
+      if (!root.contains(event.target as Node)) {
+        show(false);
+      }
+    },
+    true,
+  );
   document.addEventListener("keydown", (event) => {
     if (event.key === "Escape") {
       show(false);

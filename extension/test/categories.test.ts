@@ -111,6 +111,11 @@ test("the menu opens from the logo and closes on Escape or a click outside", () 
     logo.click();
     document.body.click();
     assert.equal(menu.hidden, true);
+    logo.click();
+    const stops = document.body.appendChild(document.createElement("button"));
+    stops.addEventListener("click", (event) => event.stopPropagation());
+    stops.click();
+    assert.equal(menu.hidden, true);
   } finally {
     dom.window.close();
   }
