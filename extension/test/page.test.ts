@@ -75,39 +75,3 @@ test("a song row's heart buttons carry the title the row prints", () => {
     dom.window.close();
   }
 });
-
-test("reopening Browse while a fetch runs still shows it and cannot start a second one", () => {
-  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
-  const dom = new JSDOM('<!doctype html><html><body><ytmusic-app></ytmusic-app><div id="queue"></div></body></html>', {
-    url: "https://music.youtube.com/",
-    runScripts: "outside-only",
-  });
-  try {
-    const { document, localStorage } = dom.window;
-    localStorage.setItem("fivehearts.library.v1", JSON.stringify({ version: 1, categories: [], ratings: { abc123: { overall: 4 } } }));
-    let fetches = 0;
-    Object.assign(document.querySelector("ytmusic-app")!, {
-      networkManager: { fetch: () => ((fetches += 1), new Promise(() => {})) },
-    });
-    Object.assign(document.getElementById("queue")!, { dispatch: () => {}, queue: { store: { store: { getState: () => ({}) } } } });
-    dom.window.eval(bundle);
-    const click = (selector: string) => document.querySelector<HTMLButtonElement>(selector)!.click();
-    const openBrowse = () => {
-      click(".fivehearts-logo");
-      click(".fivehearts-open-browse");
-    };
-
-    openBrowse();
-    click(".fivehearts-play");
-    click(".fivehearts-play");
-    click(".fivehearts-logo");
-    openBrowse();
-    click(".fivehearts-play");
-
-    assert.equal(document.querySelector(".fivehearts-result")?.textContent, "Fetching…");
-    assert.equal(document.querySelector<HTMLButtonElement>(".fivehearts-play")?.disabled, true);
-    assert.equal(fetches, 1);
-  } finally {
-    dom.window.close();
-  }
-});

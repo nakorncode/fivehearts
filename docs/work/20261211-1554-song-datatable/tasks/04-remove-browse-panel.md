@@ -1,6 +1,6 @@
 ---
 id: 04
-status: open
+status: done
 blocked_by: [03]
 owns: [extension/src/menu.ts, extension/test/menu.test.ts, extension/src/page.ts, extension/test/page.test.ts, extension/e2e/extension.test.ts]
 ---
@@ -14,15 +14,15 @@ members are gone, and the end-to-end test of the form is removed. The category l
 
 ## Acceptance
 
-- [ ] Tests are written first where they check behaviour: the menu has a Show songs entry and no Play by hearts entry, no
+- [x] Tests are written first where they check behaviour: the menu has a Show songs entry and no Play by hearts entry, no
       Back button and no browse panel; Show songs calls the host with no filter.
-- [ ] The menu code no longer builds the browse panel, its controls, its CSS rules, or its Play by hearts button.
-- [ ] The host object no longer has `count` or `play` for the menu, and page.ts no longer passes them. `categories` and
+- [x] The menu code no longer builds the browse panel, its controls, its CSS rules, or its Play by hearts button.
+- [x] The host object no longer has `count` or `play` for the menu, and page.ts no longer passes them. `categories` and
       `active` stay, because the category list and the chip use them. `showSongs` takes no argument.
-- [ ] The end-to-end test "Play by hearts fetches the rated songs..." is removed. The test "the song table lists the chosen
+- [x] The end-to-end test "Play by hearts fetches the rated songs..." is removed. The test "the song table lists the chosen
       songs..." opens the menu and clicks Show songs, and rates the song it needs in Overall first.
-- [ ] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
-- [ ] The menu screenshot is viewed: it shows Show songs and no Play by hearts.
+- [x] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
+- [x] The menu screenshot is viewed: it shows Show songs and no Play by hearts.
 
 ## Notes
 
@@ -44,3 +44,5 @@ members are gone, and the end-to-end test of the form is removed. The category l
   2 hearts on the song, then open the menu and click Show songs.
 - Run each test file alone while working. Send each run's output to a file in the scratchpad and read the totals from the
   file. The end-to-end run and the check run each go once at the end, in the foreground, with their output in files.
+- Searched `extension/src` and `extension/test` before removing: `count` and `play` were used only by the browse panel in menu.ts, by page.ts, and by the menu test stub; `selectSongs` in page.ts was used only by them, and library.ts and play.ts keep their exports (play.test.ts still uses `selectSongs` and `ORDERS`).
+- Ran: menu.test.ts failed 2 of 4 before the change (Play by hearts button still present; Show songs got one argument), then 4 of 4 after; page.test.ts 2 of 2; check 143 of 143; e2e 5 of 5. The menu screenshot shows Show songs, Categories, Create, Export, Import, Sync, and no Play by hearts. `e2e/screenshots/browse.png` is stale from an earlier run (gitignored).

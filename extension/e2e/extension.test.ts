@@ -94,31 +94,12 @@ test("the logo button opens the menu, where a category can be created", async ()
   await page.screenshot({ path: path.join(SHOTS, "menu.png") });
 });
 
-test("Play by hearts fetches the rated songs and makes them the queue in order", async () => {
+test("the song table lists the chosen songs, and Play selected plays the checked one", async () => {
+  // The test before leaves the menu open. Overall is the category the table opens with, so the song is rated there.
   await page.getByRole("button", { name: "Overall", exact: true }).click();
   await page.getByRole("button", { name: "Rate 2 of 5 hearts: 前前前世" }).click();
   // Rating outside the menu closed it.
   await page.getByRole("button", { name: "fivehearts menu" }).click();
-  await page.locator(".fivehearts-open-browse").click();
-  await page.locator("select.fivehearts-from").selectOption("overall");
-  await page.locator(".fivehearts-count", { hasText: "2 songs" }).waitFor();
-  await page.screenshot({ path: path.join(SHOTS, "browse.png") });
-  // Shuffle is the default, so the order is set to a fixed one before the check.
-  await page.locator("select.fivehearts-order").selectOption("title");
-  await page.locator(".fivehearts-play").click();
-  await page.locator(".fivehearts-result", { hasText: "Playing 2 songs" }).waitFor();
-  assert.deepEqual(await page.evaluate("window.queuedIds()"), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
-});
-
-test("the song table lists the chosen songs, and Play selected plays the checked one", async () => {
-  // The test before leaves the menu open on its browse page; go back to the first page first.
-  if (!(await page.locator("#fivehearts-hearts .fivehearts-menu").isVisible())) {
-    await page.getByRole("button", { name: "fivehearts menu" }).click();
-  }
-  if (await page.locator(".fivehearts-back").isVisible()) {
-    await page.locator(".fivehearts-back").click();
-  }
-  await page.locator(".fivehearts-open-browse").click();
   await page.locator(".fivehearts-show-songs").click();
   const table = page.getByRole("dialog", { name: "Songs" });
   await table.waitFor();
