@@ -35,7 +35,7 @@ Highest id used: R55
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R48 | Link the song title to its YouTube Music watch page, and the artist and album to a YouTube Music search by name | 20261212-1802-song-table-links | in progress |
+| R48 | Link the song title to its YouTube Music watch page, and the artist and album to a YouTube Music search by name | 20261212-1802-song-table-links | done |
 | R49 | Make All the default category in the song table, and count hearts from every category | none | not started |
 | R50 | Set a song's hearts directly on its table row | none | not started |
 | R51 | Show a sort arrow on the sorted column, with its direction | none | not started |
