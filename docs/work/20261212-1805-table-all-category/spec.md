@@ -1,6 +1,6 @@
 ---
 id: 20261212-1805-table-all-category
-status: active
+status: done
 created: 2026-12-12T18:05:00+07:00
 kind: feature
 ---
@@ -24,13 +24,13 @@ default, so the table starts with every rated song. Roadmap row R49.
 
 ## Acceptance
 
-- [ ] The category select lists All first, and it is selected when the table opens from the menu. Checked by a unit test of the select and an end-to-end test.
-- [ ] A song appears under All when any category holds hearts within the range, and not when none does. Checked by a unit test of the rows.
-- [ ] A category column still sorts and filters by its own category. Checked by the existing tests, unchanged.
-- [ ] With All, the loved dates come from Overall. Checked by a unit test of the rows.
-- [ ] A category named All cannot clash with the filter. Checked by the types and a unit test that a category named "All" still filters by its own name.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, the Show songs test expects All, and the table screenshot is looked at.
+- [x] The category select lists All first, and it is selected when the table opens from the menu. Checked by a unit test of the select and an end-to-end test.
+- [x] A song appears under All when any category holds hearts within the range, and not when none does. Checked by a unit test of the rows.
+- [x] A category column still sorts and filters by its own category. Checked by the existing tests, unchanged.
+- [x] With All, the loved dates come from Overall. Checked by a unit test of the rows.
+- [x] A category named All cannot clash with the filter. Checked by the types and a unit test that a category named "All" still filters by its own name.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, the Show songs test expects All, and the table screenshot is looked at.
 
 ## Out of scope
 
