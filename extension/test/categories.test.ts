@@ -69,13 +69,15 @@ test("a name that objects already have works as a category", () => {
   assert.deepEqual(renameCategory(named.library, "constructor", "fun").library.ratings, library.ratings);
 });
 
-test("the rename button keeps the renamed category active", () => {
+test("the rename button keeps the renamed category active", async () => {
   const { dom, run, saved, document } = page(library);
   try {
     dom.window.localStorage.setItem("fivehearts.category.v1", "fun");
     dom.window.prompt = () => "party";
     run();
+    await flush();
     press(document, "Rename fun");
+    await flush();
     assert.deepEqual(saved()!.categories, ["party", "slow"]);
     assert.equal(dom.window.localStorage.getItem("fivehearts.category.v1"), "party");
   } finally {
@@ -83,16 +85,18 @@ test("the rename button keeps the renamed category active", () => {
   }
 });
 
-test("choosing a category changes the hearts shown on the page", () => {
+test("choosing a category changes the hearts shown on the page", async () => {
   const { dom, run, document } = page(library);
   try {
     const row = document.createElement("ytmusic-responsive-list-item-renderer");
     row.innerHTML = '<a href="watch?v=a">A</a>';
     document.body.append(row);
     run();
+    await flush();
     const filled = () => Array.from(row.querySelectorAll("button[data-hearts]"), (button) => button.textContent).join("");
     assert.equal(filled(), "♥♥♡♡♡");
     Array.from(document.querySelectorAll<HTMLButtonElement>(".fivehearts-pick")).find((pick) => pick.textContent === "fun")!.click();
+    await flush();
     assert.equal(filled(), "♥♥♥♡♡");
   } finally {
     dom.window.close();
@@ -103,6 +107,7 @@ test("the menu opens from the logo and closes on Escape or a click outside", asy
   const { dom, run, document } = page(library);
   try {
     run();
+    await flush();
     const logo = document.querySelector<HTMLButtonElement>(".fivehearts-logo")!;
     const menu = document.querySelector<HTMLElement>(".fivehearts-menu")!;
     assert.equal(menu.hidden, true);
@@ -127,23 +132,26 @@ test("the menu opens from the logo and closes on Escape or a click outside", asy
   }
 });
 
-test("delete asks first and removes only that category", () => {
+test("delete asks first and removes only that category", async () => {
   const { dom, run, saved, document } = page(library);
   try {
     let answer = false;
     dom.window.confirm = () => answer;
     run();
+    await flush();
     press(document, "Delete fun");
+    await flush();
     assert.deepEqual(saved(), library);
     answer = true;
     press(document, "Delete fun");
+    await flush();
     assert.deepEqual(saved()!.categories, ["slow"]);
   } finally {
     dom.window.close();
   }
 });
 
-test("deleting keeps what another tab saved while the question was open", () => {
+test("deleting keeps what another tab saved while the question was open", async () => {
   const { dom, run, saved, document } = page(library);
   try {
     dom.window.confirm = () => {
@@ -151,7 +159,9 @@ test("deleting keeps what another tab saved while the question was open", () => 
       return true;
     };
     run();
+    await flush();
     press(document, "Delete fun");
+    await flush();
     assert.deepEqual(saved()!.ratings, { a: { overall: 2 }, c: { slow: 4 }, d: { slow: 5 } });
   } finally {
     dom.window.close();

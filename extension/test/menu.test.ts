@@ -69,16 +69,18 @@ test("the menu lists Show songs and no Play by hearts, Back button or browse pan
   });
 });
 
-test("Overall is shown by its name while its value stays overall", () => {
-  withMenu(({ $, byText, doc }) => {
+test("Overall is shown by its name while its value stays overall", async () => {
+  await withMenu(async ({ byText, doc }) => {
+    await flush();
     assert.equal(byText(".fivehearts-pick", "Overall").getAttribute("aria-pressed"), "true");
     assert.equal(doc.querySelectorAll(".fivehearts-pick").length, 1);
   });
 });
 
 test("Show songs opens the table with no argument, so no filter comes from the menu", async () => {
-  await withMenu(({ $, log }) => {
+  await withMenu(async ({ $, log }) => {
     $(".fivehearts-logo").click();
+    await flush();
     $(".fivehearts-show-songs").click();
     assert.deepEqual(log.shows, [0]);
   });
@@ -86,6 +88,7 @@ test("Show songs opens the table with no argument, so no filter comes from the m
 
 test("the chip shows Overall, then the name of a category that becomes active", async () => {
   await withMenu(async ({ $, byText }) => {
+    await flush();
     assert.equal($(".fivehearts-chip").textContent, "Overall");
     $(".fivehearts-logo").click();
     $(".fivehearts-create").click();
