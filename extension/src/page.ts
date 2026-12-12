@@ -33,6 +33,7 @@ import {
 import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
 import { createMenu } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
+import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
 import { clearDevice } from "./reset.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
@@ -210,6 +211,10 @@ export function startPage(): void {
   const RESET_DONE = "Everything on this device was deleted.";
   const RESET_MEMORY_ONLY = "Cleared this page only: browser storage is blocked, so nothing stored was deleted.";
 
+  // Shown in the menu's status line when Reset total views is accepted.
+  const PLAYS_DELETED = "Play counts were deleted.";
+  const PLAYS_BLOCKED = "Could not delete: browser storage is blocked.";
+
   // Deletes this device's ratings, categories, song details and sync base after the user confirms.
   // The synced copy in the browser is kept, so it is not touched here.
   function resetEverything(): void {
@@ -237,6 +242,15 @@ export function startPage(): void {
     state.details = {};
     state.category = CATEGORY;
     menu.status(detailsStore === null ? RESET_MEMORY_ONLY : RESET_DONE);
+    refreshAll();
+  }
+
+  // Deletes the play counts on this device after the user confirms. Ratings and songs are left as they are.
+  function resetViews(): void {
+    if (!window.confirm("Reset total views? Every play count on this device is deleted. Ratings and songs stay.")) {
+      return;
+    }
+    menu.status(resetPlays(detailsStore) ? PLAYS_DELETED : PLAYS_BLOCKED);
     refreshAll();
   }
 
@@ -309,7 +323,8 @@ export function startPage(): void {
   // The category the table was opened with; its play uses the loved dates of that category.
   let tableCategory = CATEGORY;
   const dialog = createTableDialog({
-    rows: (filter) => tableRows(state.library, state.details, filter.category, filter.lowest, filter.highest),
+    // The counts are read each time the rows are computed, so a count made since the last read shows.
+    rows: (filter) => tableRows(state.library, state.details, filter.category, filter.lowest, filter.highest, loadPlays(detailsStore)),
     categories: () => categoryNames(state.library),
     label: (name) => (name === CATEGORY ? "Overall" : name),
     // Without the app's queue the titles cannot be asked for; the rows then stay untitled.
@@ -344,6 +359,7 @@ export function startPage(): void {
     exportRatings,
     importText,
     resetEverything,
+    resetPlays: () => resetViews(),
     // The table opens with no filter from the menu: Overall, 1 to 5, and the table's own sort.
     showSongs: () => {
       tableCategory = CATEGORY;
@@ -424,4 +440,14 @@ export function startPage(): void {
   void syncer?.run();
   new MutationObserver(refreshAll).observe(document.body, { subtree: true, childList: true });
   refreshAll();
+
+  // The song the player reported last, for the play count. Undefined until the first sample, which is not counted.
+  let seen: string | undefined;
+  setInterval(() => {
+    const sampled = sample(seen, playingVideoId());
+    seen = sampled.seen;
+    if (sampled.play !== null) {
+      countPlay(detailsStore, sampled.play, Date.now());
+    }
+  }, 1000);
 }
