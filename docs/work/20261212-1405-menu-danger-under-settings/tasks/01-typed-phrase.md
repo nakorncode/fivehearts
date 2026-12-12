@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/reset.ts, extension/test/reset.test.ts]
 ---
@@ -13,10 +13,16 @@ One pure function decides whether a typed answer confirms a reset, so that the p
 
 ## Acceptance
 
-- [ ] `extension/src/reset.ts` exports `EVERYTHING_PHRASE` (`"delete everything"`), `VIEWS_PHRASE` (`"delete views"`) and `typedMatches(answer: string | null, phrase: string): boolean`.
-- [ ] `typedMatches` returns false when the answer is null (Cancel), and true only when `answer.trim()` equals `phrase` exactly, case-sensitive. An empty answer, a different text, or the phrase with different case returns false.
-- [ ] `extension/test/reset.test.ts` covers: null, empty, a wrong text, the phrase in upper case, the exact phrase, the exact phrase with spaces around it, and each of the two phrases against the other one. The existing tests in that file still pass.
-- [ ] From the `extension` folder, `node --test test/reset.test.ts` exits 0, and the output file shows every test passing. The whole-project check is run by the lead, not here.
+- [x] `extension/src/reset.ts` exports `EVERYTHING_PHRASE` (`"delete everything"`), `VIEWS_PHRASE` (`"delete views"`) and `typedMatches(answer: string | null, phrase: string): boolean`.
+- [x] `typedMatches` returns false when the answer is null (Cancel), and true only when `answer.trim()` equals `phrase` exactly, case-sensitive. An empty answer, a different text, or the phrase with different case returns false.
+- [x] `extension/test/reset.test.ts` covers: null, empty, a wrong text, the phrase in upper case, the exact phrase, the exact phrase with spaces around it, and each of the two phrases against the other one. The existing tests in that file still pass.
+- [x] From the `extension` folder, `node --test test/reset.test.ts` exits 0, and the output file shows every test passing. The whole-project check is run by the lead, not here.
+
+## Notes
+
+- Before the code change, the new tests were run and failed at import: `node --test test/reset.test.ts` reported 1 test, 0 pass, 1 fail, because the new exports were missing.
+- After the change, `node --test test/reset.test.ts` reported 12 tests, 12 pass, 0 fail (exit 0), in `typed-phrase.txt`.
+- `npx tsc -p tsconfig.json --noEmit` exited 0 with no `error TS` line, in `tsc-phrase.txt`.
 
 ## Notes
 

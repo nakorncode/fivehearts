@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEVICE_KEYS, clearDevice } from "../src/reset.ts";
+import { DEVICE_KEYS, EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, typedMatches } from "../src/reset.ts";
 import { CATEGORY_KEY, STORAGE_KEY } from "../src/library.ts";
 import { DETAILS_KEY } from "../src/details.ts";
 import { PLAYS_KEY } from "../src/plays.ts";
@@ -65,4 +65,44 @@ test("DEVICE_KEYS lists the library, category, details, sync base and plays keys
     "fivehearts.syncbase.v1",
     "fivehearts.plays.v1",
   ]);
+});
+
+test("typedMatches returns false when the answer is null, as after Cancel", () => {
+  assert.equal(typedMatches(null, EVERYTHING_PHRASE), false);
+  assert.equal(typedMatches(null, VIEWS_PHRASE), false);
+});
+
+test("typedMatches returns false for an empty answer", () => {
+  assert.equal(typedMatches("", EVERYTHING_PHRASE), false);
+  assert.equal(typedMatches("   ", VIEWS_PHRASE), false);
+});
+
+test("typedMatches returns false for a different text", () => {
+  assert.equal(typedMatches("yes", EVERYTHING_PHRASE), false);
+  assert.equal(typedMatches("delete", VIEWS_PHRASE), false);
+});
+
+test("typedMatches is case-sensitive and returns false for the phrase in upper case", () => {
+  assert.equal(typedMatches("DELETE EVERYTHING", EVERYTHING_PHRASE), false);
+  assert.equal(typedMatches("DELETE VIEWS", VIEWS_PHRASE), false);
+});
+
+test("typedMatches returns true for the exact phrase", () => {
+  assert.equal(typedMatches("delete everything", EVERYTHING_PHRASE), true);
+  assert.equal(typedMatches("delete views", VIEWS_PHRASE), true);
+});
+
+test("typedMatches returns true for the exact phrase with spaces around it", () => {
+  assert.equal(typedMatches("  delete everything  ", EVERYTHING_PHRASE), true);
+  assert.equal(typedMatches("\tdelete views ", VIEWS_PHRASE), true);
+});
+
+test("typedMatches returns false for each phrase typed against the other one", () => {
+  assert.equal(typedMatches("delete views", EVERYTHING_PHRASE), false);
+  assert.equal(typedMatches("delete everything", VIEWS_PHRASE), false);
+});
+
+test("the phrase constants hold the exact English text", () => {
+  assert.equal(EVERYTHING_PHRASE, "delete everything");
+  assert.equal(VIEWS_PHRASE, "delete views");
 });

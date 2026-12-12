@@ -13,3 +13,15 @@ export function clearDevice(storage: { removeItem(key: string): void }): void {
     storage.removeItem(key);
   }
 }
+
+// The text the owner types to confirm each reset. The match is exact and case-sensitive.
+export const EVERYTHING_PHRASE = "delete everything";
+export const VIEWS_PHRASE = "delete views";
+
+// True only when the typed answer, with spaces at both ends trimmed, equals the phrase. A null answer means Cancel.
+export function typedMatches(answer: string | null, phrase: string): boolean {
+  if (answer === null) {
+    return false;
+  }
+  return answer.trim() === phrase;
+}
