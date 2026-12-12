@@ -59,6 +59,9 @@ const STYLE = `
 #fivehearts-table button { font: inherit; color: inherit; background: #303030; border: 0; border-radius: 6px; padding: 4px 10px; }
 #fivehearts-table button:disabled { opacity: 0.4; }
 #fivehearts-table th button { background: none; padding: 0; font-weight: bold; }
+#fivehearts-table th[aria-sort="ascending"] button::after, #fivehearts-table th[aria-sort="descending"] button::after { content: ""; display: inline-block; margin-left: 6px; vertical-align: middle; border-left: 4px solid transparent; border-right: 4px solid transparent; }
+#fivehearts-table th[aria-sort="ascending"] button::after { border-bottom: 5px solid currentColor; }
+#fivehearts-table th[aria-sort="descending"] button::after { border-top: 5px solid currentColor; }
 #fivehearts-table select { font: inherit; color: inherit; background: #303030; border: 0; border-radius: 6px; padding: 2px 6px; }
 #fivehearts-table a { color: inherit; text-decoration: none; } #fivehearts-table a:hover { text-decoration: underline; }
 `;

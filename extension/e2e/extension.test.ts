@@ -166,6 +166,31 @@ test("Show songs opens the table on All, 1 to 5, sorted by Song ascending", asyn
   await closeTable();
 });
 
+test("the sorted header shows an up triangle, a click turns it into a down triangle, and the other headers show none", async () => {
+  await openTable();
+  // The triangle is drawn by borders on the header button's ::after, so it is read from the computed style.
+  // The header name stays the same, so the column lookups of the other tests still match.
+  const headerButton = (text: string) =>
+    songTable()
+      .locator("thead th button")
+      .filter({ hasText: new RegExp(`^${text}$`) });
+  const triangleOf = (text: string) =>
+    headerButton(text).evaluate((node) => {
+      const after = getComputedStyle(node, "::after");
+      if (after.borderBottomWidth !== "0px") return "up";
+      if (after.borderTopWidth !== "0px") return "down";
+      return "none";
+    });
+  assert.equal(await triangleOf("Song"), "up");
+  await headerButton("Song").click();
+  assert.equal(await triangleOf("Song"), "down");
+  assert.equal(await triangleOf("Artist"), "none");
+  // A second click restores Song ascending, which the tests after this one expect.
+  await headerButton("Song").click();
+  assert.equal(await triangleOf("Song"), "up");
+  await closeTable();
+});
+
 test("a heart in the table rates that row's category, and the active category does not change", async () => {
   await openTable();
   const activeBefore = await page.evaluate((key) => localStorage.getItem(key), CATEGORY_KEY);

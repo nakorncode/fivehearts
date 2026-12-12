@@ -16,15 +16,15 @@ direction. The owner asked for an icon that shows both. Roadmap row R51.
 
 | # | Decision | Why | Source |
 |---|---|---|---|
-| D1 | The sorted column shows an up arrow, ▲, when ascending, and a down arrow, ▼, when descending. | The owner asked for an icon showing the sort and its direction. | the owner's words, 2026-12-12 |
-| D2 | The arrow is drawn by a style rule that reads the header's `aria-sort`. The header text and its accessible name stay the same. | The existing tests and the accessible names do not change, and screen readers still hear the sort from `aria-sort`. | assistant |
-| D3 | Unsorted columns show no arrow. | One arrow shows the sort; an arrow on every column would be noise. | assistant |
+| D1 | The sorted column shows an up triangle when ascending, and a down triangle when descending. | The owner asked for an icon showing the sort and its direction. | the owner's words, 2026-12-12 |
+| D2 | The triangle is drawn by a style rule on the header button's `::after`, selected by the header's `aria-sort`, with empty content. The header text and its accessible name stay the same. | Chrome counts generated text in a button's accessible name. A text arrow (▲, ▼) changed the name to "Song ▲" and broke the column lookups, so the triangle uses borders instead. Screen readers still hear the sort from `aria-sort`. | assistant, from the first attempt's failing run |
+| D3 | Unsorted columns show no triangle. | One triangle shows the sort; one on every column would be noise. | assistant |
 
 ## Acceptance
 
-- [ ] The sorted header shows ▲ when `aria-sort` is ascending and ▼ when it is descending. Checked by an end-to-end test that reads the computed style of the header's button after the arrow rule applies.
-- [ ] The other headers show no arrow. Checked by the same end-to-end test.
-- [ ] The header text and the accessible names are unchanged, so the existing tests pass without a change to their expected text.
+- [ ] The sorted header shows an up triangle when `aria-sort` is ascending and a down triangle when it is descending. Checked by an end-to-end test that reads the border widths of the header button's `::after`.
+- [ ] The other headers show no triangle. Checked by the same end-to-end test.
+- [ ] The header text and the accessible names are unchanged, so the existing tests pass without a change to their expected text. Checked by the end-to-end suite.
 - [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
 - [ ] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
 
@@ -34,12 +34,14 @@ direction. The owner asked for an icon that shows both. Roadmap row R51.
 
 ## Technical shape
 
-The table dialog's style string gets two rules: one that adds ▲ after the button of a header whose `aria-sort` is
-ascending, and one that adds ▼ for descending. Both use the `::after` pseudo-element, so no text changes in the DOM.
+The table dialog's style string gets a shared rule on `th[aria-sort="ascending"] button::after` and
+`th[aria-sort="descending"] button::after`, with empty content, an inline block and transparent side borders. Each
+direction adds one colored border: ascending takes a bottom border, which points up, and descending takes a top border,
+which points down. No text is added to the DOM or the accessible name.
 
 ## Tasks
 
-- 01 (style and end-to-end): the two arrow rules in the dialog's style string, and the end-to-end test that reads them.
+- 01 (style and end-to-end): the triangle rules in the dialog's style string, and the end-to-end test that reads them.
 
 ## Registration points
 
@@ -47,8 +49,9 @@ ascending, and one that adds ▼ for descending. Both use the `::after` pseudo-e
 
 ## Risks and unverified facts
 
-- The glyphs ▲ and ▼ may not exist in the table's font; the browser falls back to another font. The screenshot shows
-  whether they render.
+- The first attempt used the text glyphs ▲ and ▼ in `content`. The e2e suite then failed on 14 tests, because Chrome puts
+  generated text into the accessible name. The border triangle replaces it (D2). The table screenshot shows whether the
+  triangle renders at the header's size.
 
 ## Provenance
 

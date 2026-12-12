@@ -290,6 +290,26 @@ test("a header click sorts by that column, a second click reverses it, and aria-
   });
 });
 
+test("the style string draws an up triangle after an ascending header and a down triangle after a descending one", async () => {
+  await withDialog(songs(3), ({ table, $ }) => {
+    table.open(filter);
+    const style = $("#fivehearts-table style").textContent;
+    // The triangles use borders with empty content, so the header's accessible name does not change.
+    assert.ok(
+      style.includes('button::after { content: ""; display: inline-block; margin-left: 6px; vertical-align: middle; border-left: 4px solid transparent; border-right: 4px solid transparent; }'),
+      "a shared triangle rule with empty content",
+    );
+    assert.ok(
+      style.includes('#fivehearts-table th[aria-sort="ascending"] button::after { border-bottom: 5px solid currentColor; }'),
+      "an up triangle for ascending",
+    );
+    assert.ok(
+      style.includes('#fivehearts-table th[aria-sort="descending"] button::after { border-top: 5px solid currentColor; }'),
+      "a down triangle for descending",
+    );
+  });
+});
+
 test("sorting uses every row, not only the shown rows", async () => {
   await withDialog(songs(250), async ({ table, $, headerNamed, bodyRows }) => {
     const last = sortRows(songs(250), { column: "title", direction: "desc" })[0];
