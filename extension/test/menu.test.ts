@@ -8,6 +8,8 @@ type Log = {
   shows: number[];
   // How many times the host was asked to reset everything.
   resets: number;
+  // The value of each sync enable call, in order.
+  enables: boolean[];
 };
 
 // The menu renders through the framework after a change, so a check reads the DOM after one turn.
@@ -18,8 +20,10 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function setup(options: { sync?: boolean } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { shows: [], resets: 0 };
+  const log: Log = { shows: [], resets: 0, enables: [] };
   const state = { names: ["overall"], active: "overall" };
+  // The stored sync state; enable writes it, and enabled reads it back.
+  const store = { on: options.sync === true };
   const host: MenuHost = {
     categories: () => state.names,
     active: () => state.active,
@@ -41,7 +45,16 @@ function setup(options: { sync?: boolean } = {}) {
     resetEverything: () => {
       log.resets += 1;
     },
-    sync: options.sync === undefined ? null : { enabled: () => options.sync === true, enable: () => {} },
+    sync:
+      options.sync === undefined
+        ? null
+        : {
+            enabled: () => store.on,
+            enable: (on) => {
+              log.enables.push(on);
+              store.on = on;
+            },
+          },
   };
   const menu = createMenu(host);
   menu.refresh();
@@ -49,7 +62,7 @@ function setup(options: { sync?: boolean } = {}) {
   const $ = <E extends Element = HTMLElement>(selector: string) => doc.querySelector<E>(selector)!;
   const byText = (selector: string, text: string) =>
     Array.from(doc.querySelectorAll<HTMLElement>(selector)).find((el) => el.textContent === text)!;
-  return { dom, doc, log, state, $, byText };
+  return { dom, doc, log, state, menu, $, byText };
 }
 
 // Runs the check on a fresh menu and always closes the page afterwards.
@@ -137,6 +150,27 @@ test("after closing and reopening the logo, the main view is shown again", async
     assert.ok(doc.querySelector(".fivehearts-to-danger"));
     assert.ok(doc.querySelector(".fivehearts-show-songs"));
   });
+});
+
+test("the sync checkbox matches the stored state after each change while the menu stays open", async () => {
+  await withMenu(
+    async ({ $, dom, log, menu }) => {
+      $(".fivehearts-logo").click();
+      await flush();
+      for (const on of [true, false]) {
+        const box = $<HTMLInputElement>(".fivehearts-sync");
+        box.checked = on;
+        box.dispatchEvent(new dom.window.Event("change"));
+        await flush();
+        // A redraw while the menu stays open must not write the old state back into the checkbox.
+        menu.status(on ? "Sync on" : "Sync off");
+        await flush();
+        assert.equal($<HTMLInputElement>(".fivehearts-sync").checked, on);
+      }
+      assert.deepEqual(log.enables, [true, false]);
+    },
+    { sync: false },
+  );
 });
 
 test("with sync reported on, the reset button is disabled and the hint is shown", async () => {

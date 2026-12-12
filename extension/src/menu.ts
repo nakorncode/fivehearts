@@ -140,7 +140,11 @@ export function createMenu(host: MenuHost): Menu {
       onRemove: (name) => host.remove(name),
       onExport: () => host.exportRatings(),
       onImport: () => file.click(),
-      onSync: (on) => host.sync?.enable(on),
+      onSync: (on) => {
+        host.sync?.enable(on);
+        // enable writes the sync on or off key at once, so the stored state is read back here.
+        syncOn.value = host.sync ? host.sync.enabled() : null;
+      },
       onView: (next) => {
         view.value = next;
       },
