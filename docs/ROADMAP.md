@@ -36,7 +36,7 @@ Highest id used: R55
 | ID | Item | Work | Status |
 |---|---|---|---|
 | R48 | Link the song title to its YouTube Music watch page, and the artist and album to a YouTube Music search by name | 20261212-1802-song-table-links | done |
-| R49 | Make All the default category in the song table, and count hearts from every category | none | not started |
+| R49 | Make All the default category in the song table, and count hearts from every category | 20261212-1805-table-all-category | in progress |
 | R50 | Set a song's hearts directly on its table row | none | not started |
 | R51 | Show a sort arrow on the sorted column, with its direction | none | not started |
 | R52 | Rename the Plays here and Last played here headers to Total played and Last played; the data stays on this device | none | not started |
