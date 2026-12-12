@@ -126,9 +126,28 @@ test("the chip shows Overall, then the name of a category that becomes active", 
   });
 });
 
-test("after Danger › the reset button exists and a click asks the host to reset", async () => {
+test("the sync checkbox and Danger are found in Settings, not in the main list, and Reset total views is only in Danger", async () => {
+  await withMenu(async ({ $, doc }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    assert.equal(doc.querySelector(".fivehearts-sync"), null);
+    assert.equal(doc.querySelector(".fivehearts-to-danger"), null);
+    $(".fivehearts-to-settings").click();
+    await flush();
+    assert.ok(doc.querySelector(".fivehearts-sync"));
+    assert.ok(doc.querySelector(".fivehearts-to-danger"));
+    assert.equal(doc.querySelector(".fivehearts-reset-plays"), null);
+    $(".fivehearts-to-danger").click();
+    await flush();
+    assert.ok(doc.querySelector(".fivehearts-reset-plays"));
+  });
+});
+
+test("after Settings › and Danger ›, the reset button exists and a click asks the host to reset", async () => {
   await withMenu(async ({ $, log }) => {
     $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-settings").click();
     await flush();
     $(".fivehearts-to-danger").click();
     await flush();
@@ -140,11 +159,13 @@ test("after Danger › the reset button exists and a click asks the host to rese
   });
 });
 
-test("in Settings, Reset total views calls the host's resetPlays once and not resetEverything", async () => {
+test("in Danger, Reset total views calls the host's resetPlays once and not resetEverything", async () => {
   await withMenu(async ({ $, log }) => {
     $(".fivehearts-logo").click();
     await flush();
     $(".fivehearts-to-settings").click();
+    await flush();
+    $(".fivehearts-to-danger").click();
     await flush();
     $(".fivehearts-reset-plays").click();
     assert.equal(log.plays, 1);
@@ -156,6 +177,8 @@ test("after closing and reopening the logo, the main view is shown again", async
   await withMenu(async ({ $, doc }) => {
     $(".fivehearts-logo").click();
     await flush();
+    $(".fivehearts-to-settings").click();
+    await flush();
     $(".fivehearts-to-danger").click();
     await flush();
     assert.ok(doc.querySelector(".fivehearts-reset"));
@@ -164,7 +187,8 @@ test("after closing and reopening the logo, the main view is shown again", async
     $(".fivehearts-logo").click();
     await flush();
     assert.equal(doc.querySelector(".fivehearts-reset"), null);
-    assert.ok(doc.querySelector(".fivehearts-to-danger"));
+    assert.equal(doc.querySelector(".fivehearts-sync"), null);
+    assert.ok(doc.querySelector(".fivehearts-to-settings"));
     assert.ok(doc.querySelector(".fivehearts-show-songs"));
   });
 });
@@ -173,6 +197,8 @@ test("the sync checkbox matches the stored state after each change while the men
   await withMenu(
     async ({ $, dom, log, menu }) => {
       $(".fivehearts-logo").click();
+      await flush();
+      $(".fivehearts-to-settings").click();
       await flush();
       for (const on of [true, false]) {
         const box = $<HTMLInputElement>(".fivehearts-sync");
@@ -194,6 +220,8 @@ test("with sync reported on, the reset button is disabled and the hint is shown"
   await withMenu(
     async ({ $, doc, log }) => {
       $(".fivehearts-logo").click();
+      await flush();
+      $(".fivehearts-to-settings").click();
       await flush();
       $(".fivehearts-to-danger").click();
       await flush();

@@ -77,7 +77,7 @@ function categoryLine(props: MenuPanelProps, name: string, displayName: string):
   return h("div", { key: name, className: "fivehearts-line" }, ...children);
 }
 
-// The everyday list: Show songs, the categories, and the entries that open Settings and Danger.
+// The everyday list: Show songs, the categories, the entry that opens Settings, and the status line.
 function mainView(props: MenuPanelProps): VNode<any>[] {
   return [
     h(
@@ -103,29 +103,12 @@ function mainView(props: MenuPanelProps): VNode<any>[] {
       { type: "button", className: "fivehearts-item fivehearts-to-settings", onClick: () => props.onView("settings") },
       "Settings ›",
     ),
-    h(
-      "button",
-      { type: "button", className: "fivehearts-item fivehearts-to-danger", onClick: () => props.onView("danger") },
-      "Danger ›",
-    ),
-    h("hr", null),
-    h(
-      "label",
-      null,
-      h("input", {
-        type: "checkbox",
-        className: "fivehearts-sync",
-        checked: props.sync === true,
-        disabled: props.sync === null,
-        onChange: (event) => props.onSync(event.currentTarget.checked),
-      }),
-      "Sync with browser account",
-    ),
     h("span", { className: "fivehearts-sync-status" }, props.status),
   ];
 }
 
-// The Settings view: the ratings export and import, the play-count reset, with a way back to the main list.
+// The Settings view: the ratings export and import, the sync checkbox, and the entry to Danger.
+// Its Back button returns to the main list.
 function settingsView(props: MenuPanelProps): VNode<any>[] {
   return [
     h(
@@ -145,6 +128,42 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
       "Import ratings",
     ),
     h(
+      "label",
+      null,
+      h("input", {
+        type: "checkbox",
+        className: "fivehearts-sync",
+        checked: props.sync === true,
+        disabled: props.sync === null,
+        onChange: (event) => props.onSync(event.currentTarget.checked),
+      }),
+      "Sync with browser account",
+    ),
+    h(
+      "button",
+      { type: "button", className: "fivehearts-item fivehearts-to-danger", onClick: () => props.onView("danger") },
+      "Danger ›",
+    ),
+    h("span", { className: "fivehearts-sync-status" }, props.status),
+  ];
+}
+
+// The Danger view: explains what each reset deletes, and holds the two reset buttons.
+// Its Back button returns to Settings.
+function dangerView(props: MenuPanelProps): VNode<any>[] {
+  const children: VNode<any>[] = [
+    h(
+      "button",
+      { type: "button", className: "fivehearts-item fivehearts-back", onClick: () => props.onView("settings") },
+      "‹ Back",
+    ),
+    h("div", { className: "fivehearts-title" }, "Danger zone"),
+    h(
+      "div",
+      { className: "fivehearts-note" },
+      "Reset total views deletes only the play counts. Reset everything deletes every rating, category, song detail and loved date on this device. The browser's synced copy stays, so turning sync on later brings the ratings back.",
+    ),
+    h(
       "button",
       {
         type: "button",
@@ -152,24 +171,6 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
         onClick: () => props.onResetPlays(),
       },
       "Reset total views",
-    ),
-    h("span", { className: "fivehearts-sync-status" }, props.status),
-  ];
-}
-
-// The Danger view: explains what Reset everything deletes, and holds the reset button.
-function dangerView(props: MenuPanelProps): VNode<any>[] {
-  const children: VNode<any>[] = [
-    h(
-      "button",
-      { type: "button", className: "fivehearts-item fivehearts-back", onClick: () => props.onView("main") },
-      "‹ Back",
-    ),
-    h("div", { className: "fivehearts-title" }, "Danger zone"),
-    h(
-      "div",
-      { className: "fivehearts-note" },
-      "Deletes every rating, category, song detail and loved date on this device. The browser's synced copy stays, so turning sync on later brings the ratings back.",
     ),
     h(
       "button",
