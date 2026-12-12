@@ -4,7 +4,7 @@ Optional notes on what may come next. Status follows each row's Work and is writ
 
 The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the vision](VISION.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by R37. The release phase stays last.
 
-Highest id used: R45
+Highest id used: R46
 
 ## 5. Compact view
 
@@ -28,6 +28,7 @@ Highest id used: R45
 | R42 | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details | done |
 | R44 | Handle a full localStorage when saving | 20261211-1537-storage-refused | done |
 | R45 | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | 20261211-1554-song-datatable | done |
+| R46 | Make categories.test flush after a change, then drop the synchronous paint in menu.ts | none | not started |
 
 ## 9. Release (always last)
 
@@ -93,3 +94,7 @@ Open: store on this device only, or fetch the details when the table opens. Prop
 ### R44
 
 Found in the interview of R42 (plan step 2). The saves in `extension/src/library.ts` and `extension/src/details.ts` call `localStorage.setItem` without a quota handler, and the callers were not read. How the owner is told of a failed save is not decided yet. Detail belongs in the item's interview.
+
+### R46
+
+Kept from `20261211-1734-ui-framework` (review F2). `extension/test/categories.test.ts` belongs to no task of that item and reads the menu panel right after a change, so `paint()` in `extension/src/menu.ts` renders synchronously. The test would flush instead, and the synchronous paint would go.
