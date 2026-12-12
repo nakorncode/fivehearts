@@ -28,6 +28,8 @@ async function withPanel(
     active: "overall",
     status: "",
     sync: false,
+    view: "main",
+    resetAllowed: true,
     onShowSongs: () => log.push("show"),
     onChoose: (name) => log.push(`choose ${name}`),
     onCreate: () => log.push("create"),
@@ -36,6 +38,8 @@ async function withPanel(
     onExport: () => log.push("export"),
     onImport: () => log.push("import"),
     onSync: (on) => log.push(`sync ${on}`),
+    onView: (view) => log.push(`view ${view}`),
+    onReset: () => log.push("reset"),
     ...props,
   };
   const container = doc.createElement("div");
@@ -57,6 +61,14 @@ function panelOf(container: Element): Element {
   assert.ok(panel);
   assert.equal(panel.className, "fivehearts-menu");
   return panel;
+}
+
+// The tag and classes of each direct child of the panel, in order.
+function shapeOf(panel: Element): string[] {
+  return [...panel.children].map((node) => {
+    const cls = node.className ? `.${node.className.split(" ").join(".")}` : "";
+    return `${node.tagName.toLowerCase()}${cls}`;
+  });
 }
 
 test("lists every category as a pick button and marks only the active one as pressed", async () => {
@@ -101,24 +113,117 @@ test("Show songs is an item button with its label and calls its callback", async
   });
 });
 
-test("the other buttons carry their classes and call their callbacks", async () => {
+test("the main view's other buttons carry their classes and call their callbacks", async () => {
   await withPanel({}, ({ container, log }) => {
     const panel = panelOf(container);
     const button = (selector: string) => panel.querySelector<HTMLButtonElement>(selector)!;
     assert.equal(button("button.fivehearts-create").className, "fivehearts-item fivehearts-create");
     assert.equal(button("button.fivehearts-create").textContent, "+ Create category");
+
+    button("button.fivehearts-create").click();
+    button('button.fivehearts-pick[aria-pressed="false"]').click();
+    button("button.fivehearts-rename").click();
+    button("button.fivehearts-delete").click();
+    assert.deepEqual(log, ["create", "choose fun", "rename fun", "remove fun"]);
+  });
+});
+
+test("the main view has no Export ratings and no Import ratings button", async () => {
+  await withPanel({ view: "main" }, ({ container }) => {
+    const panel = panelOf(container);
+    assert.equal(panel.querySelector("button.fivehearts-export"), null);
+    assert.equal(panel.querySelector("button.fivehearts-import"), null);
+    assert.equal(panel.textContent?.includes("Export ratings"), false);
+    assert.equal(panel.textContent?.includes("Import ratings"), false);
+  });
+});
+
+test("Settings › calls onView with settings, and Danger › calls onView with danger", async () => {
+  await withPanel({}, ({ container, log }) => {
+    const panel = panelOf(container);
+    const settings = panel.querySelector<HTMLButtonElement>("button.fivehearts-to-settings")!;
+    const danger = panel.querySelector<HTMLButtonElement>("button.fivehearts-to-danger")!;
+    assert.equal(settings.className, "fivehearts-item fivehearts-to-settings");
+    assert.equal(settings.textContent, "Settings ›");
+    assert.equal(danger.className, "fivehearts-item fivehearts-to-danger");
+    assert.equal(danger.textContent, "Danger ›");
+    settings.click();
+    danger.click();
+    assert.deepEqual(log, ["view settings", "view danger"]);
+  });
+});
+
+test("the Settings view has a Back button, Export ratings and Import ratings, and they call their callbacks", async () => {
+  await withPanel({ view: "settings" }, ({ container, log }) => {
+    const panel = panelOf(container);
+    const button = (selector: string) => panel.querySelector<HTMLButtonElement>(selector)!;
+    assert.equal(button("button.fivehearts-back").className, "fivehearts-item fivehearts-back");
+    assert.equal(button("button.fivehearts-back").textContent, "‹ Back");
     assert.equal(button("button.fivehearts-export").className, "fivehearts-item fivehearts-export");
     assert.equal(button("button.fivehearts-export").textContent, "Export ratings");
     assert.equal(button("button.fivehearts-import").className, "fivehearts-item fivehearts-import");
     assert.equal(button("button.fivehearts-import").textContent, "Import ratings");
+    assert.equal(panel.querySelector("button.fivehearts-show-songs"), null);
 
-    button("button.fivehearts-create").click();
     button("button.fivehearts-export").click();
     button("button.fivehearts-import").click();
-    button('button.fivehearts-pick[aria-pressed="false"]').click();
-    button("button.fivehearts-rename").click();
-    button("button.fivehearts-delete").click();
-    assert.deepEqual(log, ["create", "export", "import", "choose fun", "rename fun", "remove fun"]);
+    button("button.fivehearts-back").click();
+    assert.deepEqual(log, ["export", "import", "view main"]);
+  });
+});
+
+test("the Settings view shows its title and the status line", async () => {
+  await withPanel({ view: "settings", status: "Exported" }, ({ container }) => {
+    const panel = panelOf(container);
+    assert.equal(panel.querySelector(".fivehearts-title")?.textContent, "Settings");
+    assert.equal(panel.querySelector("span.fivehearts-sync-status")?.textContent, "Exported");
+    assert.equal(panel.querySelector("input.fivehearts-sync"), null);
+  });
+});
+
+test("the Danger view has a Back button, the title, the note, the reset button and the status line", async () => {
+  await withPanel({ view: "danger", status: "Done" }, ({ container, log }) => {
+    const panel = panelOf(container);
+    assert.deepEqual(shapeOf(panel), [
+      "button.fivehearts-item.fivehearts-back",
+      "div.fivehearts-title",
+      "div.fivehearts-note",
+      "button.fivehearts-item.fivehearts-danger.fivehearts-reset",
+      "span.fivehearts-sync-status",
+    ]);
+    assert.equal(panel.querySelector(".fivehearts-title")?.textContent, "Danger zone");
+    assert.equal(
+      panel.querySelector(".fivehearts-note")?.textContent,
+      "Deletes every rating, category, song detail and loved date on this device. The browser's synced copy stays, so turning sync on later brings the ratings back.",
+    );
+    assert.equal(panel.querySelector("span.fivehearts-sync-status")?.textContent, "Done");
+    panel.querySelector<HTMLButtonElement>("button.fivehearts-back")!.click();
+    assert.deepEqual(log, ["view main"]);
+  });
+});
+
+test("the Danger view with resetAllowed false disables the reset button and shows the hint", async () => {
+  await withPanel({ view: "danger", resetAllowed: false }, ({ container, log }) => {
+    const panel = panelOf(container);
+    const reset = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset")!;
+    assert.equal(reset.textContent, "Reset everything");
+    assert.equal(reset.disabled, true);
+    const hints = [...panel.querySelectorAll("div.fivehearts-note")].map((node) => node.textContent);
+    assert.ok(hints.includes("Turn off Sync with browser account first."));
+    reset.click();
+    assert.deepEqual(log, []);
+  });
+});
+
+test("the Danger view with resetAllowed true enables the reset button, and its click calls onReset", async () => {
+  await withPanel({ view: "danger", resetAllowed: true }, ({ container, log }) => {
+    const panel = panelOf(container);
+    const reset = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset")!;
+    assert.equal(reset.disabled, false);
+    const hints = [...panel.querySelectorAll("div.fivehearts-note")].map((node) => node.textContent);
+    assert.equal(hints.includes("Turn off Sync with browser account first."), false);
+    reset.click();
+    assert.deepEqual(log, ["reset"]);
   });
 });
 
@@ -157,21 +262,18 @@ test("the sync label and the status line keep their text and class", async () =>
   });
 });
 
-test("the panel keeps the order of the menu: Show songs, categories, create, export, import, sync, status", async () => {
+test("the main view keeps the order of the menu: Show songs, categories, create, Settings, Danger, sync, status", async () => {
   await withPanel({}, ({ container }) => {
-    const shape = [...panelOf(container).children].map((node) => {
-      const cls = node.className ? `.${node.className.split(" ").join(".")}` : "";
-      return `${node.tagName.toLowerCase()}${cls}`;
-    });
-    assert.deepEqual(shape, [
+    assert.deepEqual(shapeOf(panelOf(container)), [
       "button.fivehearts-item.fivehearts-show-songs",
       "hr",
       "div.fivehearts-title",
       "div",
       "button.fivehearts-item.fivehearts-create",
       "hr",
-      "button.fivehearts-item.fivehearts-export",
-      "button.fivehearts-item.fivehearts-import",
+      "button.fivehearts-item.fivehearts-to-settings",
+      "button.fivehearts-item.fivehearts-to-danger",
+      "hr",
       "label",
       "span.fivehearts-sync-status",
     ]);

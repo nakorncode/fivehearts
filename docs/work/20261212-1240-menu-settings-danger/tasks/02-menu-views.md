@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/menu-panel.ts, extension/src/menu.ts, extension/src/page.ts, extension/test/menu-panel.test.ts, extension/test/menu.test.ts]
 ---
@@ -14,15 +14,15 @@ Reset everything, which the page runs after a confirm dialog, unless sync is on.
 
 ## Acceptance
 
-- [ ] The main view lists Show songs, Categories, + Create category, Settings ›, Danger › and the sync checkbox and status. It lists no Export ratings and no Import ratings.
-- [ ] Settings › opens the Settings view: a Back button, Export ratings and Import ratings. Export calls the export callback, Import calls the import callback, and Back returns to main.
-- [ ] Danger › opens the Danger view: a Back button, the title Danger zone, a note that says what is deleted and that the synced copy stays, a Reset everything button, and the status line.
-- [ ] Reset everything is disabled when `resetAllowed` is false, and then the note Turn off Sync with browser account first. is shown.
-- [ ] Clicking Reset everything calls the reset callback of the panel, and the controller passes it to the host's `resetEverything`.
-- [ ] `resetEverything` in the page refuses while sync is on, sets the status to Turn off Sync with browser account first., and does nothing else.
-- [ ] With sync off, `resetEverything` asks with `window.confirm`; on Cancel it changes nothing; on OK it calls `clearDevice` on the storage, sets the library to an empty one, the details to an empty map, the category to overall, sets the status to Everything on this device was deleted., and redraws.
-- [ ] The controller sets the view to main every time it opens or closes the panel.
-- [ ] `npm --prefix extension run check` exits 0 with every test passing. Read its totals from its output file.
+- [x] The main view lists Show songs, Categories, + Create category, Settings ›, Danger › and the sync checkbox and status. It lists no Export ratings and no Import ratings.
+- [x] Settings › opens the Settings view: a Back button, Export ratings and Import ratings. Export calls the export callback, Import calls the import callback, and Back returns to main.
+- [x] Danger › opens the Danger view: a Back button, the title Danger zone, a note that says what is deleted and that the synced copy stays, a Reset everything button, and the status line.
+- [x] Reset everything is disabled when `resetAllowed` is false, and then the note Turn off Sync with browser account first. is shown.
+- [x] Clicking Reset everything calls the reset callback of the panel, and the controller passes it to the host's `resetEverything`.
+- [x] `resetEverything` in the page refuses while sync is on, sets the status to Turn off Sync with browser account first., and does nothing else.
+- [x] With sync off, `resetEverything` asks with `window.confirm`; on Cancel it changes nothing; on OK it calls `clearDevice` on the storage, sets the library to an empty one, the details to an empty map, the category to overall, sets the status to Everything on this device was deleted., and redraws.
+- [x] The controller sets the view to main every time it opens or closes the panel.
+- [x] `npm --prefix extension run check` exits 0 with every test passing. Read its totals from its output file.
 
 ## Notes
 
@@ -40,3 +40,6 @@ Reset everything, which the page runs after a confirm dialog, unless sync is on.
 - Write the menu panel and menu tests alone first. Send each output to `C:\Users\nakorncode\AppData\Local\Temp\claude\s\089065737094\scratchpad`, named `panel-views.txt` and `menu-views.txt`, and read the totals from them.
 - Then run `npm --prefix extension run check` once in the foreground with a timeout of 600000 ms, with its output sent to `check-views.txt` in the same folder. Read the totals from it. `error TS` in the output means a type error.
 - Do not run the end-to-end suite here; the next task does.
+- Run: `test/menu-panel.test.ts` alone: 15 tests, 15 pass, 0 fail (panel-views.txt). `test/menu.test.ts` alone: 7 tests, 7 pass, 0 fail (menu-views.txt).
+- Run: `npm --prefix extension run check` exit 0, 199 tests, 199 pass, 0 fail (check-views.txt). The first run had one `error TS2741` (`StorageLike` has no `removeItem`); fixed by passing the cast `detailsStore` to `clearDevice`.
+- The page-level acceptance lines (refuse while sync is on, confirm, clear, redraw) were checked by reading page.ts, not by a unit test; the end-to-end task covers them.

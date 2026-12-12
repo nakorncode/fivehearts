@@ -6,16 +6,19 @@ import { createMenu, type MenuHost } from "../src/menu.ts";
 type Log = {
   // The number of arguments each Show songs click passed to the host; the menu must pass none.
   shows: number[];
+  // How many times the host was asked to reset everything.
+  resets: number;
 };
 
 // The menu renders through the framework after a change, so a check reads the DOM after one turn.
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-// Builds the menu on a fresh page with a host stub that records the Show songs clicks.
-function setup() {
+// Builds the menu on a fresh page with a host stub that records the Show songs and reset calls.
+// With options.sync set, the host reports sync as that value; otherwise storage counts as blocked.
+function setup(options: { sync?: boolean } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { shows: [] };
+  const log: Log = { shows: [], resets: 0 };
   const state = { names: ["overall"], active: "overall" };
   const host: MenuHost = {
     categories: () => state.names,
@@ -35,7 +38,10 @@ function setup() {
     showSongs: (...args: unknown[]) => {
       log.shows.push(args.length);
     },
-    sync: null,
+    resetEverything: () => {
+      log.resets += 1;
+    },
+    sync: options.sync === undefined ? null : { enabled: () => options.sync === true, enable: () => {} },
   };
   const menu = createMenu(host);
   menu.refresh();
@@ -47,8 +53,11 @@ function setup() {
 }
 
 // Runs the check on a fresh menu and always closes the page afterwards.
-async function withMenu(run: (page: ReturnType<typeof setup>) => void | Promise<void>): Promise<void> {
-  const page = setup();
+async function withMenu(
+  run: (page: ReturnType<typeof setup>) => void | Promise<void>,
+  options: { sync?: boolean } = {},
+): Promise<void> {
+  const page = setup(options);
   try {
     await run(page);
   } finally {
@@ -97,4 +106,53 @@ test("the chip shows Overall, then the name of a category that becomes active", 
     await flush();
     assert.equal($(".fivehearts-chip").textContent, "fun");
   });
+});
+
+test("after Danger › the reset button exists and a click asks the host to reset", async () => {
+  await withMenu(async ({ $, log }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-danger").click();
+    await flush();
+    const reset = $(".fivehearts-reset");
+    assert.equal(reset.textContent, "Reset everything");
+    assert.equal(reset.hasAttribute("disabled"), false);
+    reset.click();
+    assert.equal(log.resets, 1);
+  });
+});
+
+test("after closing and reopening the logo, the main view is shown again", async () => {
+  await withMenu(async ({ $, doc }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-danger").click();
+    await flush();
+    assert.ok(doc.querySelector(".fivehearts-reset"));
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-logo").click();
+    await flush();
+    assert.equal(doc.querySelector(".fivehearts-reset"), null);
+    assert.ok(doc.querySelector(".fivehearts-to-danger"));
+    assert.ok(doc.querySelector(".fivehearts-show-songs"));
+  });
+});
+
+test("with sync reported on, the reset button is disabled and the hint is shown", async () => {
+  await withMenu(
+    async ({ $, doc, log }) => {
+      $(".fivehearts-logo").click();
+      await flush();
+      $(".fivehearts-to-danger").click();
+      await flush();
+      const reset = $(".fivehearts-reset") as HTMLButtonElement;
+      assert.equal(reset.disabled, true);
+      const hints = Array.from(doc.querySelectorAll(".fivehearts-note")).map((node) => node.textContent);
+      assert.ok(hints.includes("Turn off Sync with browser account first."));
+      reset.click();
+      assert.equal(log.resets, 0);
+    },
+    { sync: true },
+  );
 });

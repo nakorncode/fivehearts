@@ -33,6 +33,7 @@ import {
 import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
 import { createMenu } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
+import { clearDevice } from "./reset.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
@@ -203,6 +204,41 @@ export function startPage(): void {
     refreshAll();
   }
 
+  // Shown in the menu's status line when Reset everything is refused or fails.
+  const RESET_NEEDS_SYNC_OFF = "Turn off Sync with browser account first.";
+  const RESET_BLOCKED = "Could not delete: browser storage is blocked.";
+  const RESET_DONE = "Everything on this device was deleted.";
+
+  // Deletes this device's ratings, categories, song details and sync base after the user confirms.
+  // The synced copy in the browser is kept, so it is not touched here.
+  function resetEverything(): void {
+    if (syncer?.enabled()) {
+      menu.status(RESET_NEEDS_SYNC_OFF);
+      return;
+    }
+    if (!window.confirm("Delete every rating, category, song detail and loved date on this device? This cannot be undone.")) {
+      return;
+    }
+    try {
+      // StorageLike has no removeItem, so the same storage is passed as the Storage it is at runtime.
+      if (detailsStore !== null) {
+        clearDevice(detailsStore);
+      }
+    } catch (error) {
+      menu.status(RESET_BLOCKED);
+      return;
+    }
+    if (store !== null) {
+      ({ library: state.library, ok: state.ok } = load(store));
+    } else {
+      state.library = emptyLibrary();
+    }
+    state.details = {};
+    state.category = CATEGORY;
+    menu.status(RESET_DONE);
+    refreshAll();
+  }
+
   // Applies a named change and returns true when it was accepted.
   function change(result: { library: Library; error: string | null }): boolean {
     if (result.error !== null) {
@@ -306,6 +342,7 @@ export function startPage(): void {
     remove,
     exportRatings,
     importText,
+    resetEverything,
     // The table opens with no filter from the menu: Overall, 1 to 5, and the table's own sort.
     showSongs: () => {
       tableCategory = CATEGORY;

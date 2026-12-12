@@ -4,7 +4,7 @@
 import { signal } from "@preact/signals";
 import { h, render, type VNode } from "preact";
 import { CATEGORY, CONTROL_ID } from "./library.ts";
-import { menuPanel } from "./menu-panel.ts";
+import { menuPanel, type PanelView } from "./menu-panel.ts";
 
 export type MenuHost = {
   categories: () => string[];
@@ -17,6 +17,8 @@ export type MenuHost = {
   importText: (text: unknown) => void;
   // Opens the song table with no filter: Overall, 1 to 5, and the table's own sort.
   showSongs: () => void;
+  // Deletes everything this device stores about the ratings, after the page asks.
+  resetEverything: () => void;
   // null when the browser blocks storage.
   sync: { enabled: () => boolean; enable: (on: boolean) => void } | null;
 };
@@ -52,6 +54,8 @@ ${ROOT} hr { border: 0; border-top: 1px solid #383838; margin: 6px 0; }
 ${ROOT} label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
 ${ROOT} .fivehearts-chip { background: rgba(0, 0, 0, 0.85); border-radius: 12px; padding: 2px 8px; color: #ddd; white-space: nowrap; }
 ${ROOT} .fivehearts-sync-status { display: block; padding: 0 8px; color: #aaa; }
+${ROOT} .fivehearts-danger { color: #ff6b6b; }
+${ROOT} .fivehearts-note { padding: 4px 8px; color: #aaa; white-space: normal; }
 `;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {
@@ -93,6 +97,8 @@ export function createMenu(host: MenuHost): Menu {
   const categoryPairs = signal<Array<[string, string]>>([]);
   // null when the browser blocks storage, which disables the checkbox.
   const syncOn = signal<boolean | null>(host.sync === null ? null : false);
+  // The view the panel draws. It is reset to main whenever the panel opens or closes.
+  const view = signal<PanelView>("main");
 
   const logo = button("fivehearts-logo", "♥5", () => show(!isOpen.value), "fivehearts menu");
   logo.setAttribute("aria-expanded", "false");
@@ -124,6 +130,9 @@ export function createMenu(host: MenuHost): Menu {
       active: activeName.value,
       status: statusText.value,
       sync: syncOn.value,
+      view: view.value,
+      // Reset everything is refused while sync is on, because the synced copy would bring the ratings back.
+      resetAllowed: syncOn.value !== true,
       onShowSongs: () => host.showSongs(),
       onChoose: (name) => host.choose(name),
       onCreate: () => host.create(),
@@ -132,6 +141,10 @@ export function createMenu(host: MenuHost): Menu {
       onExport: () => host.exportRatings(),
       onImport: () => file.click(),
       onSync: (on) => host.sync?.enable(on),
+      onView: (next) => {
+        view.value = next;
+      },
+      onReset: () => host.resetEverything(),
       hidden: !isOpen.value,
     });
     return panel;
@@ -165,6 +178,8 @@ export function createMenu(host: MenuHost): Menu {
   });
 
   function show(open: boolean): void {
+    // A reopened or closed panel always starts on the main view.
+    view.value = "main";
     isOpen.value = open;
     logo.setAttribute("aria-expanded", String(open));
     if (open) {
