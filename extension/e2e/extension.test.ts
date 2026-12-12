@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { build } from "../build.ts";
-import { FILLED } from "../src/library.ts";
+import { EMPTY, FILLED } from "../src/library.ts";
 import { queueData } from "../test/fixtures.ts";
 
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -242,6 +242,54 @@ test("a save the browser refuses shows a notice and keeps the heart; a later sav
     assert.doesNotMatch(status ?? "", /Not saved/);
   } finally {
     await page.evaluate(() => localStorage.removeItem("filler"));
+  }
+});
+
+test("Danger reset removes this device's ratings, and turning sync on afterwards brings them back", async () => {
+  try {
+    // Rates Sparkle 5 hearts, so the reset has a rating to remove.
+    await page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" }).click();
+    const saved = await library();
+    assert.equal(saved.ratings.aaaaaaaaaaa.overall, 5);
+
+    // Turns sync on from the main list; the status then shows Synced.
+    if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
+      await menuLogo().click();
+    }
+    await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
+    await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
+
+    // With sync on, Reset everything is disabled and the hint explains why.
+    await page.locator("button.fivehearts-to-danger").click();
+    assert.equal(await page.locator("button.fivehearts-reset").isDisabled(), true);
+    await page.getByText("Turn off Sync with browser account first.").waitFor();
+    await page.screenshot({ path: path.join(SHOTS, "danger.png") });
+
+    // Back to the main list, then turns sync off.
+    await page.locator("button.fivehearts-back").click();
+    await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
+    await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === "off");
+
+    // Reset everything asks once; OK removes this device's ratings.
+    await page.locator("button.fivehearts-to-danger").click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("button.fivehearts-reset").click();
+    await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") === null);
+    const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
+    assert.equal(await heart.textContent(), EMPTY);
+
+    // Back to the main list, then turns sync on again: the synced copy brings the ratings back.
+    await page.locator("button.fivehearts-back").click();
+    await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
+    await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
+    await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") !== null);
+    assert.deepEqual((await library()).ratings, saved.ratings);
+  } finally {
+    // Leaves sync off for the next test.
+    if ((await page.evaluate(() => localStorage.getItem("fivehearts.sync.v1"))) === "on") {
+      await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
+      await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === "off");
+    }
   }
 });
 
