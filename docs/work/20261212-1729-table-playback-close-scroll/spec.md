@@ -1,6 +1,6 @@
 ---
 id: 20261212-1729-table-playback-close-scroll
-status: active
+status: done
 created: 2026-12-12T17:29:02+07:00
 kind: feature
 ---
@@ -27,14 +27,14 @@ Withdrawn: a separate Close button in the top bar, because the outside click and
 
 ## Acceptance
 
-- [ ] The footer holds two pairs, in this order: Play selected and Play selected shuffled, then Play all matching and Play all matching shuffled. Each shows its count. Checked by the table bar unit tests.
-- [ ] Play selected shuffled plays the selected songs in shuffled order. Checked by a unit test that the shuffled selected button passes the shuffle mode to the play host.
-- [ ] A click on the dark area outside the table's panel closes the table, and a click inside the panel does not. Checked by an end-to-end test, and by a unit test of the backdrop click.
-- [ ] Escape and the Close button still close the table. Checked by the existing end-to-end tests.
-- [ ] The table shows the first 100 rows, then 100 more as the list nears its end. Its footer shows Showing X of Y. Checked by unit tests of the two pure helpers that give the shown count and the next count. The end-to-end run checks it only if the fixture has more than 100 songs; otherwise the report says it was not checked end-to-end.
-- [ ] Sorting, filtering and the All matching set use every row. Checked by a unit test.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
+- [x] The footer holds two pairs, in this order: Play selected and Play selected shuffled, then Play all matching and Play all matching shuffled. Each shows its count. Checked by the table bar unit tests.
+- [x] Play selected shuffled plays the selected songs in shuffled order. Checked by a unit test that the shuffled selected button passes the shuffle mode to the play host.
+- [x] A click on the dark area outside the table's panel closes the table, and a click inside the panel does not. Checked by an end-to-end test, and by a unit test of the backdrop click.
+- [x] Escape and the Close button still close the table. Checked by the existing end-to-end tests.
+- [x] The table shows the first 100 rows, then 100 more as the list nears its end. Its footer shows Showing X of Y. Checked by unit tests of the two pure helpers that give the shown count and the next count. The end-to-end run checks it only if the fixture has more than 100 songs; otherwise the report says it was not checked end-to-end.
+- [x] Sorting, filtering and the All matching set use every row. Checked by a unit test.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
 
 ## Out of scope
 
