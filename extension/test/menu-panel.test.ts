@@ -12,7 +12,7 @@ const CATEGORIES: Array<[string, string]> = [
 
 // The note of the Danger view: it says what each of its two actions deletes.
 const DANGER_NOTE =
-  "Reset total views deletes only the play counts. Reset everything deletes every rating, category, song detail and loved date on this device. The browser's synced copy stays, so turning sync on later brings the ratings back.";
+  "Reset total views deletes only the play counts. Reset everything deletes every rating, category, song detail and loved date on this device.";
 
 // Preact renders in the same tick, but the helper waits one turn anyway, as the table tests do.
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
@@ -31,9 +31,7 @@ async function withPanel(
     categories: CATEGORIES,
     active: "overall",
     status: "",
-    sync: false,
     view: "main",
-    resetAllowed: true,
     onShowSongs: () => log.push("show"),
     onChoose: (name) => log.push(`choose ${name}`),
     onCreate: () => log.push("create"),
@@ -41,7 +39,6 @@ async function withPanel(
     onRemove: (name) => log.push(`remove ${name}`),
     onExport: () => log.push("export"),
     onImport: () => log.push("import"),
-    onSync: (on) => log.push(`sync ${on}`),
     onView: (view) => log.push(`view ${view}`),
     onReset: () => log.push("reset"),
     onResetPlays: () => log.push("reset plays"),
@@ -144,10 +141,9 @@ test("the main view has no Export ratings, no Import ratings and no Reset total 
   });
 });
 
-test("the main view has no sync checkbox, no sync label and no Danger entry", async () => {
+test("the main view has no label and no Danger entry", async () => {
   await withPanel({ view: "main" }, ({ container }) => {
     const panel = panelOf(container);
-    assert.equal(panel.querySelector("input.fivehearts-sync"), null);
     assert.equal(panel.querySelector("label"), null);
     assert.equal(panel.querySelector("button.fivehearts-to-danger"), null);
     assert.equal(panel.textContent?.includes("Danger"), false);
@@ -191,7 +187,7 @@ test("the Settings view shows its title and the status line", async () => {
   await withPanel({ view: "settings", status: "Exported" }, ({ container }) => {
     const panel = panelOf(container);
     assert.equal(panel.querySelector(".fivehearts-title")?.textContent, "Settings");
-    assert.equal(panel.querySelector("span.fivehearts-sync-status")?.textContent, "Exported");
+    assert.equal(panel.querySelector("span.fivehearts-status")?.textContent, "Exported");
   });
 });
 
@@ -203,16 +199,15 @@ test("the Settings view has no Reset total views and no Reset everything button"
   });
 });
 
-test("the Settings view lists Back, title, Export, Import, the sync label, Danger and the status line in order", async () => {
+test("the Settings view lists Back, title, Export, Import, Danger and the status line in order", async () => {
   await withPanel({ view: "settings" }, ({ container }) => {
     assert.deepEqual(shapeOf(panelOf(container)), [
       "button.fivehearts-item.fivehearts-back",
       "div.fivehearts-title",
       "button.fivehearts-item.fivehearts-export",
       "button.fivehearts-item.fivehearts-import",
-      "label",
       "button.fivehearts-item.fivehearts-to-danger",
-      "span.fivehearts-sync-status",
+      "span.fivehearts-status",
     ]);
   });
 });
@@ -238,11 +233,11 @@ test("the Danger view has a Back button, the title, the note, Reset total views,
       "div.fivehearts-note",
       "button.fivehearts-item.fivehearts-reset-plays",
       "button.fivehearts-item.fivehearts-danger.fivehearts-reset",
-      "span.fivehearts-sync-status",
+      "span.fivehearts-status",
     ]);
     assert.equal(panel.querySelector(".fivehearts-title")?.textContent, "Danger zone");
     assert.equal(panel.querySelector(".fivehearts-note")?.textContent, DANGER_NOTE);
-    assert.equal(panel.querySelector("span.fivehearts-sync-status")?.textContent, "Done");
+    assert.equal(panel.querySelector("span.fivehearts-status")?.textContent, "Done");
     panel.querySelector<HTMLButtonElement>("button.fivehearts-back")!.click();
     assert.deepEqual(log, ["view settings"]);
   });
@@ -258,63 +253,24 @@ test("the Danger view's Reset total views calls onResetPlays once and not onRese
   });
 });
 
-test("the Danger view with resetAllowed false disables the reset button and shows the hint", async () => {
-  await withPanel({ view: "danger", resetAllowed: false }, ({ container, log }) => {
+test("the Danger view's Reset everything is always enabled, and its click calls onReset", async () => {
+  await withPanel({ view: "danger" }, ({ container, log }) => {
     const panel = panelOf(container);
     const reset = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset")!;
     assert.equal(reset.textContent, "Reset everything");
-    assert.equal(reset.disabled, true);
-    const hints = [...panel.querySelectorAll("div.fivehearts-note")].map((node) => node.textContent);
-    assert.ok(hints.includes("Turn off Sync with browser account first."));
-    reset.click();
-    assert.deepEqual(log, []);
-  });
-});
-
-test("the Danger view with resetAllowed true enables the reset button, and its click calls onReset", async () => {
-  await withPanel({ view: "danger", resetAllowed: true }, ({ container, log }) => {
-    const panel = panelOf(container);
-    const reset = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset")!;
     assert.equal(reset.disabled, false);
-    const hints = [...panel.querySelectorAll("div.fivehearts-note")].map((node) => node.textContent);
-    assert.equal(hints.includes("Turn off Sync with browser account first."), false);
+    const notes = [...panel.querySelectorAll("div.fivehearts-note")].map((node) => node.textContent);
+    assert.deepEqual(notes, [DANGER_NOTE]);
     reset.click();
     assert.deepEqual(log, ["reset"]);
   });
 });
 
-test("the sync checkbox in Settings reflects its prop and calls back when changed", async () => {
-  await withPanel({ view: "settings", sync: false }, ({ container, log }) => {
-    const box = panelOf(container).querySelector<HTMLInputElement>("input.fivehearts-sync")!;
-    assert.equal(box.type, "checkbox");
-    assert.equal(box.checked, false);
-    assert.equal(box.disabled, false);
-    box.click();
-    assert.deepEqual(log, ["sync true"]);
-  });
-  await withPanel({ view: "settings", sync: true }, ({ container, log }) => {
-    const box = panelOf(container).querySelector<HTMLInputElement>("input.fivehearts-sync")!;
-    assert.equal(box.checked, true);
-    box.click();
-    assert.deepEqual(log, ["sync false"]);
-  });
-});
-
-test("the sync checkbox is disabled when the prop is null, because storage is blocked", async () => {
-  await withPanel({ view: "settings", sync: null }, ({ container }) => {
-    const box = panelOf(container).querySelector<HTMLInputElement>("input.fivehearts-sync")!;
-    assert.equal(box.disabled, true);
-    assert.equal(box.checked, false);
-  });
-});
-
-test("the sync label in Settings and the status line keep their text and class", async () => {
-  await withPanel({ view: "settings", status: "Synced" }, ({ container }) => {
-    const label = panelOf(container).querySelector("label")!;
-    assert.equal(label.textContent, "Sync with browser account");
-    assert.ok(label.querySelector("input.fivehearts-sync"));
-    const status = panelOf(container).querySelector("span.fivehearts-sync-status")!;
-    assert.equal(status.textContent, "Synced");
+test("the status line in Settings keeps its text and uses the fivehearts-status class", async () => {
+  await withPanel({ view: "settings", status: "Imported" }, ({ container }) => {
+    const status = panelOf(container).querySelector("span.fivehearts-status")!;
+    assert.equal(status.textContent, "Imported");
+    assert.equal(panelOf(container).querySelector("[class*='fivehearts-sync']"), null);
   });
 });
 
@@ -328,7 +284,7 @@ test("the main view lists Show songs, categories, create, Settings and the statu
       "button.fivehearts-item.fivehearts-create",
       "hr",
       "button.fivehearts-item.fivehearts-to-settings",
-      "span.fivehearts-sync-status",
+      "span.fivehearts-status",
     ]);
   });
 });

@@ -11,16 +11,12 @@ export type MenuPanelProps = {
   categories: Array<[string, string]>;
   // The stored name of the active category.
   active: string;
-  // The sync status line; empty when there is nothing to show.
+  // The status line; empty when there is nothing to show.
   status: string;
-  // Whether sync is on; null when the browser blocks storage, which disables the checkbox.
-  sync: boolean | null;
   // Whether the panel is hidden; the controller sets it from the open state.
   hidden?: boolean;
   // The view to draw: main, Settings or Danger.
   view: PanelView;
-  // Whether Reset everything may be pressed; false while sync is on.
-  resetAllowed: boolean;
   onShowSongs: () => void;
   onChoose: (name: string) => void;
   onCreate: () => void;
@@ -28,7 +24,6 @@ export type MenuPanelProps = {
   onRemove: (name: string) => void;
   onExport: () => void;
   onImport: () => void;
-  onSync: (on: boolean) => void;
   onView: (view: PanelView) => void;
   onReset: () => void;
   onResetPlays: () => void;
@@ -103,11 +98,11 @@ function mainView(props: MenuPanelProps): VNode<any>[] {
       { type: "button", className: "fivehearts-item fivehearts-to-settings", onClick: () => props.onView("settings") },
       "Settings ›",
     ),
-    h("span", { className: "fivehearts-sync-status" }, props.status),
+    h("span", { className: "fivehearts-status" }, props.status),
   ];
 }
 
-// The Settings view: the ratings export and import, the sync checkbox, and the entry to Danger.
+// The Settings view: the ratings export and import, and the entry to Danger.
 // Its Back button returns to the main list.
 function settingsView(props: MenuPanelProps): VNode<any>[] {
   return [
@@ -128,30 +123,18 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
       "Import ratings",
     ),
     h(
-      "label",
-      null,
-      h("input", {
-        type: "checkbox",
-        className: "fivehearts-sync",
-        checked: props.sync === true,
-        disabled: props.sync === null,
-        onChange: (event) => props.onSync(event.currentTarget.checked),
-      }),
-      "Sync with browser account",
-    ),
-    h(
       "button",
       { type: "button", className: "fivehearts-item fivehearts-to-danger", onClick: () => props.onView("danger") },
       "Danger ›",
     ),
-    h("span", { className: "fivehearts-sync-status" }, props.status),
+    h("span", { className: "fivehearts-status" }, props.status),
   ];
 }
 
 // The Danger view: explains what each reset deletes, and holds the two reset buttons.
 // Its Back button returns to Settings.
 function dangerView(props: MenuPanelProps): VNode<any>[] {
-  const children: VNode<any>[] = [
+  return [
     h(
       "button",
       { type: "button", className: "fivehearts-item fivehearts-back", onClick: () => props.onView("settings") },
@@ -161,7 +144,7 @@ function dangerView(props: MenuPanelProps): VNode<any>[] {
     h(
       "div",
       { className: "fivehearts-note" },
-      "Reset total views deletes only the play counts. Reset everything deletes every rating, category, song detail and loved date on this device. The browser's synced copy stays, so turning sync on later brings the ratings back.",
+      "Reset total views deletes only the play counts. Reset everything deletes every rating, category, song detail and loved date on this device.",
     ),
     h(
       "button",
@@ -177,17 +160,12 @@ function dangerView(props: MenuPanelProps): VNode<any>[] {
       {
         type: "button",
         className: "fivehearts-item fivehearts-danger fivehearts-reset",
-        disabled: !props.resetAllowed,
         onClick: () => props.onReset(),
       },
       "Reset everything",
     ),
+    h("span", { className: "fivehearts-status" }, props.status),
   ];
-  if (!props.resetAllowed) {
-    children.push(h("div", { className: "fivehearts-note" }, "Turn off Sync with browser account first."));
-  }
-  children.push(h("span", { className: "fivehearts-sync-status" }, props.status));
-  return children;
 }
 
 // Returns the panel element (the one with class fivehearts-menu). The caller decides whether it is shown.

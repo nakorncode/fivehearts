@@ -34,10 +34,9 @@ import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
 import { createMenu } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
-import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, typedMatches } from "./reset.ts";
+import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, clearSyncLeftovers, typedMatches } from "./reset.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
-import { createSyncer, relayTransport } from "./syncer.ts";
 import { createTableDialog } from "./table-dialog.ts";
 
 type MoviePlayer = HTMLElement & {
@@ -132,7 +131,7 @@ export function startPage(): void {
   const NOT_SAVED = "Not saved: browser storage is full or blocked. Export a backup to keep a copy.";
   let saveRefused = false;
 
-  // Saves the library and lets the synced copy follow.
+  // Saves the library.
   function persist(): void {
     try {
       if (store !== null && save(store, state.library, state.ok)) {
@@ -140,7 +139,6 @@ export function startPage(): void {
           saveRefused = false;
           menu.status("");
         }
-        syncSoon();
       }
     } catch (error) {
       // Storage was blocked or full; the change still shows on this page, and the menu says it is not saved.
@@ -149,16 +147,7 @@ export function startPage(): void {
     }
   }
 
-  let syncTimer: ReturnType<typeof setTimeout> | undefined;
-  // Several clicks in a row become one write; the sync store limits writes.
-  function syncSoon(): void {
-    if (syncer?.enabled()) {
-      clearTimeout(syncTimer);
-      syncTimer = setTimeout(() => void syncer.run(), 2000);
-    }
-  }
-
-  // Another tab or a sync may have saved, for example while a question was open.
+  // Another tab may have saved, for example while a question was open.
   function readLibrary(): void {
     if (store !== null && state.ok) {
       ({ library: state.library, ok: state.ok } = load(store));
@@ -173,16 +162,6 @@ export function startPage(): void {
     state.category = readCategory(store, state.library);
     refreshAll();
   }
-
-  const syncer =
-    store === null
-      ? null
-      : createSyncer({
-          storage: store,
-          transport: relayTransport(() => void syncer?.run()),
-          applied: reload,
-          status: (text) => menu.status(text),
-        });
 
   // Sets the hearts for a song from a clicked level, then redraws every control.
   function rate(songId: string, clicked: number): void {
@@ -206,7 +185,6 @@ export function startPage(): void {
   }
 
   // Shown in the menu's status line when Reset everything is refused or fails.
-  const RESET_NEEDS_SYNC_OFF = "Turn off Sync with browser account first.";
   const RESET_BLOCKED = "Could not delete: browser storage is blocked.";
   const RESET_DONE = "Everything on this device was deleted.";
   const RESET_MEMORY_ONLY = "Cleared this page only: browser storage is blocked, so nothing stored was deleted.";
@@ -220,13 +198,8 @@ export function startPage(): void {
   const PLAYS_DELETED = "Play counts were deleted.";
   const PLAYS_BLOCKED = "Could not delete: browser storage is blocked.";
 
-  // Deletes this device's ratings, categories, song details and sync base after the owner types the phrase.
-  // The synced copy in the browser is kept, so it is not touched here.
+  // Deletes this device's ratings, categories, song details and play counts after the owner types the phrase.
   function resetEverything(): void {
-    if (syncer?.enabled()) {
-      menu.status(RESET_NEEDS_SYNC_OFF);
-      return;
-    }
     const answer = window.prompt(
       "Type \"delete everything\" exactly to confirm.\n\nThis deletes every rating, category, song detail and loved date on this device. It cannot be undone.",
     );
@@ -378,7 +351,6 @@ export function startPage(): void {
       tableCategory = CATEGORY;
       dialog.open({ category: CATEGORY, lowest: 1, highest: 5 });
     },
-    sync: syncer && { enabled: syncer.enabled, enable: (on) => void syncer.enable(on) },
   });
   appendButtons(menu.current, (_button, level) => {
     const songId = readSongId();
@@ -450,7 +422,12 @@ export function startPage(): void {
       reload();
     }
   });
-  void syncer?.run();
+  // Removes the two keys the removed browser sync left on this device. Blocked storage must not stop the page.
+  try {
+    clearSyncLeftovers(detailsStore);
+  } catch (error) {
+    // Storage was blocked; the page still starts.
+  }
   new MutationObserver(refreshAll).observe(document.body, { subtree: true, childList: true });
   refreshAll();
 

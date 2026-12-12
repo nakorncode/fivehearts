@@ -10,22 +10,17 @@ type Log = {
   resets: number;
   // How many times the host was asked to reset the play counts.
   plays: number;
-  // The value of each sync enable call, in order.
-  enables: boolean[];
 };
 
 // The menu renders through the framework after a change, so a check reads the DOM after one turn.
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 // Builds the menu on a fresh page with a host stub that records the Show songs and reset calls.
-// With options.sync set, the host reports sync as that value; otherwise storage counts as blocked.
-function setup(options: { sync?: boolean } = {}) {
+function setup() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { shows: [], resets: 0, plays: 0, enables: [] };
+  const log: Log = { shows: [], resets: 0, plays: 0 };
   const state = { names: ["overall"], active: "overall" };
-  // The stored sync state; enable writes it, and enabled reads it back.
-  const store = { on: options.sync === true };
   const host: MenuHost = {
     categories: () => state.names,
     active: () => state.active,
@@ -50,16 +45,6 @@ function setup(options: { sync?: boolean } = {}) {
     resetPlays: () => {
       log.plays += 1;
     },
-    sync:
-      options.sync === undefined
-        ? null
-        : {
-            enabled: () => store.on,
-            enable: (on) => {
-              log.enables.push(on);
-              store.on = on;
-            },
-          },
   };
   const menu = createMenu(host);
   menu.refresh();
@@ -71,11 +56,8 @@ function setup(options: { sync?: boolean } = {}) {
 }
 
 // Runs the check on a fresh menu and always closes the page afterwards.
-async function withMenu(
-  run: (page: ReturnType<typeof setup>) => void | Promise<void>,
-  options: { sync?: boolean } = {},
-): Promise<void> {
-  const page = setup(options);
+async function withMenu(run: (page: ReturnType<typeof setup>) => void | Promise<void>): Promise<void> {
+  const page = setup();
   try {
     await run(page);
   } finally {
@@ -126,15 +108,13 @@ test("the chip shows Overall, then the name of a category that becomes active", 
   });
 });
 
-test("the sync checkbox and Danger are found in Settings, not in the main list, and Reset total views is only in Danger", async () => {
+test("Danger is found in Settings, not in the main list, and Reset total views is only in Danger", async () => {
   await withMenu(async ({ $, doc }) => {
     $(".fivehearts-logo").click();
     await flush();
-    assert.equal(doc.querySelector(".fivehearts-sync"), null);
     assert.equal(doc.querySelector(".fivehearts-to-danger"), null);
     $(".fivehearts-to-settings").click();
     await flush();
-    assert.ok(doc.querySelector(".fivehearts-sync"));
     assert.ok(doc.querySelector(".fivehearts-to-danger"));
     assert.equal(doc.querySelector(".fivehearts-reset-plays"), null);
     $(".fivehearts-to-danger").click();
@@ -187,51 +167,18 @@ test("after closing and reopening the logo, the main view is shown again", async
     $(".fivehearts-logo").click();
     await flush();
     assert.equal(doc.querySelector(".fivehearts-reset"), null);
-    assert.equal(doc.querySelector(".fivehearts-sync"), null);
     assert.ok(doc.querySelector(".fivehearts-to-settings"));
     assert.ok(doc.querySelector(".fivehearts-show-songs"));
   });
 });
 
-test("the sync checkbox matches the stored state after each change while the menu stays open", async () => {
-  await withMenu(
-    async ({ $, dom, log, menu }) => {
-      $(".fivehearts-logo").click();
-      await flush();
-      $(".fivehearts-to-settings").click();
-      await flush();
-      for (const on of [true, false]) {
-        const box = $<HTMLInputElement>(".fivehearts-sync");
-        box.checked = on;
-        box.dispatchEvent(new dom.window.Event("change"));
-        await flush();
-        // A redraw while the menu stays open must not write the old state back into the checkbox.
-        menu.status(on ? "Sync on" : "Sync off");
-        await flush();
-        assert.equal($<HTMLInputElement>(".fivehearts-sync").checked, on);
-      }
-      assert.deepEqual(log.enables, [true, false]);
-    },
-    { sync: false },
-  );
-});
-
-test("with sync reported on, the reset button is disabled and the hint is shown", async () => {
-  await withMenu(
-    async ({ $, doc, log }) => {
-      $(".fivehearts-logo").click();
-      await flush();
-      $(".fivehearts-to-settings").click();
-      await flush();
-      $(".fivehearts-to-danger").click();
-      await flush();
-      const reset = $(".fivehearts-reset") as HTMLButtonElement;
-      assert.equal(reset.disabled, true);
-      const hints = Array.from(doc.querySelectorAll(".fivehearts-note")).map((node) => node.textContent);
-      assert.ok(hints.includes("Turn off Sync with browser account first."));
-      reset.click();
-      assert.equal(log.resets, 0);
-    },
-    { sync: true },
-  );
+test("the status line uses the fivehearts-status class and shows the text the menu sets", async () => {
+  await withMenu(async ({ $, doc, menu }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    menu.status("Exported");
+    await flush();
+    assert.equal($(".fivehearts-status").textContent, "Exported");
+    assert.equal(doc.querySelector("[class*='fivehearts-sync']"), null);
+  });
 });

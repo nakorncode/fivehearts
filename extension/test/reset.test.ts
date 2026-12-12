@@ -1,10 +1,18 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { DEVICE_KEYS, EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, typedMatches } from "../src/reset.ts";
+import {
+  DEVICE_KEYS,
+  EVERYTHING_PHRASE,
+  SYNC_BASE_LEFTOVER_KEY,
+  SYNC_FLAG_LEFTOVER_KEY,
+  VIEWS_PHRASE,
+  clearDevice,
+  clearSyncLeftovers,
+  typedMatches,
+} from "../src/reset.ts";
 import { CATEGORY_KEY, STORAGE_KEY } from "../src/library.ts";
 import { DETAILS_KEY } from "../src/details.ts";
 import { PLAYS_KEY } from "../src/plays.ts";
-import { SYNC_BASE_KEY, SYNC_ON_KEY } from "../src/syncer.ts";
 
 class MemoryStorage {
   items = new Map<string, string>();
@@ -22,22 +30,20 @@ class MemoryStorage {
   }
 }
 
-test("clearDevice removes the five device keys and keeps the sync on key and other keys", () => {
+test("clearDevice removes the four device keys and keeps other keys", () => {
   const storage = new MemoryStorage();
-  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, SYNC_BASE_KEY, PLAYS_KEY]) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY]) {
     storage.setItem(key, "{}");
   }
-  storage.setItem(SYNC_ON_KEY, "1");
   storage.setItem("unrelated.key", "keep");
 
   clearDevice(storage);
 
-  for (const key of DEVICE_KEYS) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY]) {
     assert.equal(storage.getItem(key), null);
   }
-  assert.equal(storage.getItem(SYNC_ON_KEY), "1");
   assert.equal(storage.getItem("unrelated.key"), "keep");
-  assert.equal(storage.items.size, 2);
+  assert.equal(storage.items.size, 1);
 });
 
 test("clearDevice removes the play counts", () => {
@@ -57,14 +63,50 @@ test("clearDevice on empty storage does not throw and leaves it empty", () => {
   assert.equal(storage.items.size, 0);
 });
 
-test("DEVICE_KEYS lists the library, category, details, sync base and plays keys by value", () => {
+test("DEVICE_KEYS lists the library, category, details and plays keys by value", () => {
   assert.deepEqual(DEVICE_KEYS, [
     "fivehearts.library.v1",
     "fivehearts.category.v1",
     "fivehearts.details.v1",
-    "fivehearts.syncbase.v1",
     "fivehearts.plays.v1",
   ]);
+});
+
+test("the leftover sync keys hold the exact strings the removed sync used", () => {
+  assert.equal(SYNC_FLAG_LEFTOVER_KEY, "fivehearts.sync.v1");
+  assert.equal(SYNC_BASE_LEFTOVER_KEY, "fivehearts.syncbase.v1");
+});
+
+test("clearSyncLeftovers removes both leftover sync keys and keeps the device keys", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(SYNC_FLAG_LEFTOVER_KEY, "1");
+  storage.setItem(SYNC_BASE_LEFTOVER_KEY, "{}");
+  for (const key of DEVICE_KEYS) {
+    storage.setItem(key, "{}");
+  }
+  storage.setItem("unrelated.key", "keep");
+
+  clearSyncLeftovers(storage);
+
+  assert.equal(storage.getItem(SYNC_FLAG_LEFTOVER_KEY), null);
+  assert.equal(storage.getItem(SYNC_BASE_LEFTOVER_KEY), null);
+  for (const key of DEVICE_KEYS) {
+    assert.equal(storage.getItem(key), "{}");
+  }
+  assert.equal(storage.getItem("unrelated.key"), "keep");
+  assert.equal(storage.items.size, DEVICE_KEYS.length + 1);
+});
+
+test("clearSyncLeftovers on empty storage does not throw and leaves it empty", () => {
+  const storage = new MemoryStorage();
+
+  assert.doesNotThrow(() => clearSyncLeftovers(storage));
+
+  assert.equal(storage.items.size, 0);
+});
+
+test("clearSyncLeftovers with null storage does nothing and does not throw", () => {
+  assert.doesNotThrow(() => clearSyncLeftovers(null));
 });
 
 test("typedMatches returns false when the answer is null, as after Cancel", () => {

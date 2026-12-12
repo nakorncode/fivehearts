@@ -2,16 +2,27 @@
 import { CATEGORY_KEY, STORAGE_KEY } from "./library.ts";
 import { DETAILS_KEY } from "./details.ts";
 import { PLAYS_KEY } from "./plays.ts";
-import { SYNC_BASE_KEY } from "./syncer.ts";
 
-// The five keys hold this device's ratings, categories, song details, sync base and play counts. The sync on or
-// off key and the browser's synced copy are not touched.
-export const DEVICE_KEYS: readonly string[] = [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, SYNC_BASE_KEY, PLAYS_KEY];
+// The four keys hold this device's ratings, categories, song details and play counts.
+export const DEVICE_KEYS: readonly string[] = [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY];
+
+// The two keys the removed browser sync left on this device: its on or off flag and its merge base.
+export const SYNC_FLAG_LEFTOVER_KEY = "fivehearts.sync.v1";
+export const SYNC_BASE_LEFTOVER_KEY = "fivehearts.syncbase.v1";
 
 export function clearDevice(storage: { removeItem(key: string): void }): void {
   for (const key of DEVICE_KEYS) {
     storage.removeItem(key);
   }
+}
+
+// Removes the two leftover sync keys and nothing else. A null storage does nothing.
+export function clearSyncLeftovers(storage: { removeItem(key: string): void } | null): void {
+  if (storage === null) {
+    return;
+  }
+  storage.removeItem(SYNC_FLAG_LEFTOVER_KEY);
+  storage.removeItem(SYNC_BASE_LEFTOVER_KEY);
 }
 
 // The text the owner types to confirm each reset. The match is exact and case-sensitive.

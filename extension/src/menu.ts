@@ -21,8 +21,6 @@ export type MenuHost = {
   resetEverything: () => void;
   // Deletes the play counts this device stores, after the page asks.
   resetPlays: () => void;
-  // null when the browser blocks storage.
-  sync: { enabled: () => boolean; enable: (on: boolean) => void } | null;
 };
 
 export type Menu = {
@@ -55,7 +53,7 @@ ${ROOT} .fivehearts-pick[aria-pressed="true"] { font-weight: bold; color: #ff6b8
 ${ROOT} hr { border: 0; border-top: 1px solid #383838; margin: 6px 0; }
 ${ROOT} label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
 ${ROOT} .fivehearts-chip { background: rgba(0, 0, 0, 0.85); border-radius: 12px; padding: 2px 8px; color: #ddd; white-space: nowrap; }
-${ROOT} .fivehearts-sync-status { display: block; padding: 0 8px; color: #aaa; }
+${ROOT} .fivehearts-status { display: block; padding: 0 8px; color: #aaa; }
 ${ROOT} .fivehearts-danger { color: #ff6b6b; }
 ${ROOT} .fivehearts-note { padding: 4px 8px; color: #aaa; white-space: normal; }
 `;
@@ -92,13 +90,11 @@ export function createMenu(host: MenuHost): Menu {
   const chipHost = element("div", "fivehearts-chip-host");
   const panelHost = element("div", "fivehearts-menu-host");
 
-  // The state of this menu. refresh writes the category and sync signals, and only when they change.
+  // The state of this menu. refresh writes the category signals, and only when they change.
   const isOpen = signal(false);
   const statusText = signal("");
   const activeName = signal("");
   const categoryPairs = signal<Array<[string, string]>>([]);
-  // null when the browser blocks storage, which disables the checkbox.
-  const syncOn = signal<boolean | null>(host.sync === null ? null : false);
   // The view the panel draws. It is reset to main whenever the panel opens or closes.
   const view = signal<PanelView>("main");
 
@@ -131,10 +127,7 @@ export function createMenu(host: MenuHost): Menu {
       categories: categoryPairs.value,
       active: activeName.value,
       status: statusText.value,
-      sync: syncOn.value,
       view: view.value,
-      // Reset everything is refused while sync is on, because the synced copy would bring the ratings back.
-      resetAllowed: syncOn.value !== true,
       onShowSongs: () => host.showSongs(),
       onChoose: (name) => host.choose(name),
       onCreate: () => host.create(),
@@ -142,11 +135,6 @@ export function createMenu(host: MenuHost): Menu {
       onRemove: (name) => host.remove(name),
       onExport: () => host.exportRatings(),
       onImport: () => file.click(),
-      onSync: (on) => {
-        host.sync?.enable(on);
-        // enable writes the sync on or off key at once, so the stored state is read back here.
-        syncOn.value = host.sync ? host.sync.enabled() : null;
-      },
       onView: (next) => {
         view.value = next;
       },
@@ -203,15 +191,11 @@ export function createMenu(host: MenuHost): Menu {
     }
     const names = host.categories();
     const active = host.active();
-    const synced = host.sync === null ? null : host.sync.enabled();
     const signature = JSON.stringify([names, active]);
     if (signature !== drawn) {
       drawn = signature;
       categoryPairs.value = names.map((name): [string, string] => [name, displayName(name)]);
       activeName.value = active;
-    }
-    if (syncOn.value !== synced) {
-      syncOn.value = synced;
     }
   }
 
