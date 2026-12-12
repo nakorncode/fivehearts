@@ -158,6 +158,28 @@ test("Show songs opens the table on Overall, 1 to 5, sorted by Song ascending", 
   assert.equal(await columnHeader("Song").getAttribute("aria-sort"), "ascending");
   assert.equal(await columnHeader("Overall").getAttribute("aria-sort"), "none");
   assert.deepEqual(await tableTitles(), ["Sparkle", "前前前世"]);
+  assert.equal(await songTable().locator(".fivehearts-table-showing").textContent(), "Showing 2 of 2");
+  await page.screenshot({ path: path.join(SHOTS, "table.png") });
+  await closeTable();
+});
+
+test("a press inside the table's panel keeps it open, and a press on the backdrop closes it", async () => {
+  await openTable();
+  // The footer's summary text sits inside the panel and is not a button, so this press changes nothing.
+  await songTable().locator(".fivehearts-table-summary").click();
+  assert.equal(await page.locator("#fivehearts-table").count(), 1);
+  // (2, 2) lies outside the centred panel, so the press lands on the backdrop and closes the table.
+  await page.mouse.click(2, 2);
+  assert.equal(await page.locator("#fivehearts-table").count(), 0);
+});
+
+test("the Selected pair shows Play selected and Play selected shuffled, with their counts", async () => {
+  await openTable();
+  await songTable().getByRole("button", { name: "Play selected (0)" }).waitFor();
+  await songTable().getByRole("button", { name: "Play selected shuffled (0)" }).waitFor();
+  await songTable().locator("tbody input[type=checkbox]").first().check();
+  await songTable().getByRole("button", { name: "Play selected (1)" }).waitFor();
+  await songTable().getByRole("button", { name: "Play selected shuffled (1)" }).waitFor();
   await closeTable();
 });
 
@@ -191,9 +213,9 @@ test("Play selected plays the two checked songs in the table's sort order", asyn
   await closeTable();
 });
 
-test("Play all matching, shuffled queues every matching song once", async () => {
+test("Play all matching shuffled queues every matching song once", async () => {
   await openTable();
-  await songTable().getByRole("button", { name: "Play all matching, shuffled (2)" }).click();
+  await songTable().getByRole("button", { name: "Play all matching shuffled (2)" }).click();
   await page.locator(".fivehearts-table-result", { hasText: "Playing 2 songs" }).waitFor();
   // The order is random, so only the set of songs is checked: each matching song once.
   const queued: string[] = await page.evaluate("window.queuedIds()");
