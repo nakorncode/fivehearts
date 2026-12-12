@@ -208,6 +208,7 @@ export function startPage(): void {
   const RESET_NEEDS_SYNC_OFF = "Turn off Sync with browser account first.";
   const RESET_BLOCKED = "Could not delete: browser storage is blocked.";
   const RESET_DONE = "Everything on this device was deleted.";
+  const RESET_MEMORY_ONLY = "Cleared this page only: browser storage is blocked, so nothing stored was deleted.";
 
   // Deletes this device's ratings, categories, song details and sync base after the user confirms.
   // The synced copy in the browser is kept, so it is not touched here.
@@ -235,7 +236,7 @@ export function startPage(): void {
     }
     state.details = {};
     state.category = CATEGORY;
-    menu.status(RESET_DONE);
+    menu.status(detailsStore === null ? RESET_MEMORY_ONLY : RESET_DONE);
     refreshAll();
   }
 
