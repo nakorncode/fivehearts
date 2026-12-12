@@ -123,15 +123,16 @@ const columnButton = (name: string) => songTable().getByRole("button", { name, e
 const tableTitles = () => page.locator("#fivehearts-table tbody tr td:nth-child(2)").allTextContents();
 
 // Opens the table from the menu. The menu may still be open from the test before, so it is opened only when closed.
-async function openTable(): Promise<void> {
+async function openTable(titles: string[] = ["Sparkle", "前前前世"]): Promise<void> {
   if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
     await menuLogo().click();
   }
   await page.locator(".fivehearts-show-songs").click();
   await songTable().waitFor();
-  // The titles come from the app after the table opens; the rows are in order only once both are there.
-  await page.locator("#fivehearts-table tbody tr", { hasText: "Sparkle" }).waitFor();
-  await page.locator("#fivehearts-table tbody tr", { hasText: "前前前世" }).waitFor();
+  // The titles come from the app after the table opens; the rows are in order only once they are there.
+  for (const title of titles) {
+    await page.locator("#fivehearts-table tbody tr", { hasText: title }).waitFor();
+  }
 }
 
 async function closeTable(): Promise<void> {
@@ -290,6 +291,74 @@ test("Danger reset removes this device's ratings, and turning sync on afterwards
       await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
       await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === "off");
     }
+  }
+});
+
+test("song plays are counted on this device, shown in the song table, and cleared by Reset total views", async () => {
+  // Sets the song the fixture's player reports, then waits past one of the page's one-second samples.
+  const playSong = async (videoId: string): Promise<void> => {
+    await page.evaluate((id) => {
+      const player = document.getElementById("movie_player") as HTMLElement & { getVideoData?: () => unknown };
+      player.getVideoData = () => ({ video_id: id });
+      // A change in the page, as the player bar makes on a song change, so the page redraws its current-song hearts.
+      document.body.append(document.createElement("span"));
+      document.body.lastElementChild?.remove();
+    }, videoId);
+    await page.waitForTimeout(1200);
+  };
+  // Rates the song the player reports, with the current-song hearts of the menu.
+  const rateCurrent = (hearts: number) => page.locator(`.fivehearts-current button[data-hearts="${hearts}"]`).click();
+  const playsKey = () => page.evaluate(() => JSON.parse(localStorage.getItem("fivehearts.plays.v1") ?? "null"));
+  try {
+    // Rates song A through the current-song hearts, so the table lists it without the earlier tests.
+    await playSong("aaaaaaaaaaa");
+    await rateCurrent(4);
+    // Earlier tests play songs through the app's queue, and the fixture's player follows those plays, so counts
+    // from them are cleared first. The song seen is A now, so B and then A are each counted once after the clear.
+    await page.evaluate(() => localStorage.removeItem("fivehearts.plays.v1"));
+    await playSong("bbbbbbbbbbb");
+    await playSong("aaaaaaaaaaa");
+    const counts = await playsKey();
+    assert.deepEqual(Object.keys(counts).sort(), ["aaaaaaaaaaa", "bbbbbbbbbbb"]);
+    assert.equal(counts.aaaaaaaaaaa.total, 1);
+    assert.equal(counts.bbbbbbbbbbb.total, 1);
+    assert.equal(typeof counts.aaaaaaaaaaa.last, "number");
+    assert.ok(counts.aaaaaaaaaaa.last > 0);
+    assert.ok(counts.bbbbbbbbbbb.last > 0);
+
+    // The table shows the new columns; Plays is the fifth cell of a row (checkbox, Song, Artist, Album, Plays).
+    await openTable(["Sparkle"]);
+    await columnHeader("Plays here").waitFor();
+    await columnHeader("Last played here").waitFor();
+    const songA = page.locator("#fivehearts-table tbody tr", { hasText: "Sparkle" });
+    assert.equal((await songA.locator("td:nth-child(5)").textContent())?.trim(), "1");
+    await page.screenshot({ path: path.join(SHOTS, "plays.png") });
+    await closeTable();
+
+    // Reset total views asks once; OK removes the play counts and leaves the ratings.
+    const ratings = (await library()).ratings;
+    if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
+      await menuLogo().click();
+    }
+    await page.locator("button.fivehearts-to-settings").click();
+    page.once("dialog", (dialog) => dialog.accept());
+    await page.locator("button.fivehearts-reset-plays").click();
+    await page.waitForFunction(() => localStorage.getItem("fivehearts.plays.v1") === null);
+    assert.deepEqual((await library()).ratings, ratings);
+
+    // Back to the main list, then closes the menu.
+    await page.locator("button.fivehearts-back").click();
+    if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
+      await menuLogo().click();
+    }
+    assert.equal(await menuLogo().getAttribute("aria-expanded"), "false");
+    assert.notEqual(await page.evaluate(() => localStorage.getItem("fivehearts.sync.v1")), "on");
+  } finally {
+    // Restores the fixture's player, which reported no song until this test set one.
+    await page.evaluate(() => {
+      const player = document.getElementById("movie_player") as HTMLElement & { getVideoData?: () => unknown };
+      delete player.getVideoData;
+    });
   }
 });
 
