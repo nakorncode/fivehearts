@@ -8,6 +8,8 @@ type Log = {
   shows: number[];
   // How many times the host was asked to reset everything.
   resets: number;
+  // How many times the host was asked to reset the play counts.
+  plays: number;
   // The value of each sync enable call, in order.
   enables: boolean[];
 };
@@ -20,7 +22,7 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function setup(options: { sync?: boolean } = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { shows: [], resets: 0, enables: [] };
+  const log: Log = { shows: [], resets: 0, plays: 0, enables: [] };
   const state = { names: ["overall"], active: "overall" };
   // The stored sync state; enable writes it, and enabled reads it back.
   const store = { on: options.sync === true };
@@ -44,6 +46,9 @@ function setup(options: { sync?: boolean } = {}) {
     },
     resetEverything: () => {
       log.resets += 1;
+    },
+    resetPlays: () => {
+      log.plays += 1;
     },
     sync:
       options.sync === undefined
@@ -132,6 +137,18 @@ test("after Danger › the reset button exists and a click asks the host to rese
     assert.equal(reset.hasAttribute("disabled"), false);
     reset.click();
     assert.equal(log.resets, 1);
+  });
+});
+
+test("in Settings, Reset total views calls the host's resetPlays once and not resetEverything", async () => {
+  await withMenu(async ({ $, log }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-settings").click();
+    await flush();
+    $(".fivehearts-reset-plays").click();
+    assert.equal(log.plays, 1);
+    assert.equal(log.resets, 0);
   });
 });
 

@@ -19,6 +19,8 @@ export type MenuHost = {
   showSongs: () => void;
   // Deletes everything this device stores about the ratings, after the page asks.
   resetEverything: () => void;
+  // Deletes the play counts this device stores, after the page asks.
+  resetPlays: () => void;
   // null when the browser blocks storage.
   sync: { enabled: () => boolean; enable: (on: boolean) => void } | null;
 };
@@ -149,6 +151,7 @@ export function createMenu(host: MenuHost): Menu {
         view.value = next;
       },
       onReset: () => host.resetEverything(),
+      onResetPlays: () => host.resetPlays(),
       hidden: !isOpen.value,
     });
     return panel;

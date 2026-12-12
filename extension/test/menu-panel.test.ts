@@ -40,6 +40,7 @@ async function withPanel(
     onSync: (on) => log.push(`sync ${on}`),
     onView: (view) => log.push(`view ${view}`),
     onReset: () => log.push("reset"),
+    onResetPlays: () => log.push("reset plays"),
     ...props,
   };
   const container = doc.createElement("div");
@@ -178,6 +179,34 @@ test("the Settings view shows its title and the status line", async () => {
     assert.equal(panel.querySelector(".fivehearts-title")?.textContent, "Settings");
     assert.equal(panel.querySelector("span.fivehearts-sync-status")?.textContent, "Exported");
     assert.equal(panel.querySelector("input.fivehearts-sync"), null);
+  });
+});
+
+test("the Settings view has a Reset total views button after Import, and its click calls onResetPlays once", async () => {
+  await withPanel({ view: "settings" }, ({ container, log }) => {
+    const panel = panelOf(container);
+    assert.deepEqual(shapeOf(panel), [
+      "button.fivehearts-item.fivehearts-back",
+      "div.fivehearts-title",
+      "button.fivehearts-item.fivehearts-export",
+      "button.fivehearts-item.fivehearts-import",
+      "button.fivehearts-item.fivehearts-reset-plays",
+      "span.fivehearts-sync-status",
+    ]);
+    const resetPlays = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset-plays")!;
+    assert.equal(resetPlays.className, "fivehearts-item fivehearts-reset-plays");
+    assert.equal(resetPlays.textContent, "Reset total views");
+    resetPlays.click();
+    assert.deepEqual(log, ["reset plays"]);
+  });
+});
+
+test("the main view and the Danger view have no Reset total views button", async () => {
+  await withPanel({ view: "main" }, ({ container }) => {
+    assert.equal(panelOf(container).querySelector("button.fivehearts-reset-plays"), null);
+  });
+  await withPanel({ view: "danger" }, ({ container }) => {
+    assert.equal(panelOf(container).querySelector("button.fivehearts-reset-plays"), null);
   });
 });
 

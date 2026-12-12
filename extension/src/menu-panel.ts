@@ -31,6 +31,7 @@ export type MenuPanelProps = {
   onSync: (on: boolean) => void;
   onView: (view: PanelView) => void;
   onReset: () => void;
+  onResetPlays: () => void;
 };
 
 // One category: a pick button, then an edit and a delete button unless the category is the default one.
@@ -124,7 +125,7 @@ function mainView(props: MenuPanelProps): VNode<any>[] {
   ];
 }
 
-// The Settings view: the ratings export and import, with a way back to the main list.
+// The Settings view: the ratings export and import, the play-count reset, with a way back to the main list.
 function settingsView(props: MenuPanelProps): VNode<any>[] {
   return [
     h(
@@ -142,6 +143,15 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
       "button",
       { type: "button", className: "fivehearts-item fivehearts-import", onClick: () => props.onImport() },
       "Import ratings",
+    ),
+    h(
+      "button",
+      {
+        type: "button",
+        className: "fivehearts-item fivehearts-reset-plays",
+        onClick: () => props.onResetPlays(),
+      },
+      "Reset total views",
     ),
     h("span", { className: "fivehearts-sync-status" }, props.status),
   ];
