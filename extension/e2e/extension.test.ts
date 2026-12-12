@@ -149,10 +149,13 @@ async function closeTable(): Promise<void> {
   assert.equal(await page.locator("#fivehearts-table").count(), 0);
 }
 
-test("Show songs opens the table on Overall, 1 to 5, sorted by Song ascending", async () => {
+test("Show songs opens the table on All, 1 to 5, sorted by Song ascending", async () => {
   await openTable();
   const category = songTable().getByRole("combobox", { name: "Category" });
-  assert.equal(await category.evaluate((node: HTMLSelectElement) => node.selectedOptions[0]?.textContent), "Overall");
+  // All is the first option of the category select, with the value "", and it is the one selected when the table opens.
+  assert.equal(await category.evaluate((node: HTMLSelectElement) => node.options[0]?.textContent), "All");
+  assert.equal(await category.evaluate((node: HTMLSelectElement) => node.options[0]?.value), "");
+  assert.equal(await category.evaluate((node: HTMLSelectElement) => node.selectedOptions[0]?.textContent), "All");
   assert.equal(await songTable().getByRole("combobox", { name: "Lowest hearts" }).inputValue(), "1");
   assert.equal(await songTable().getByRole("combobox", { name: "Highest hearts" }).inputValue(), "5");
   assert.equal(await columnHeader("Song").getAttribute("aria-sort"), "ascending");

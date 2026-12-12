@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [1]
 owns: [extension/src/page.ts, extension/e2e/extension.test.ts]
 ---
@@ -14,12 +14,12 @@ under All, and the end-to-end suite checks the new default.
 
 ## Acceptance
 
-- [ ] The menu's Show songs opens the table with `category: null` (All), 1 to 5, and the table's own sort. The play category for All is Overall. Checked by reading the opener and by the end-to-end test.
-- [ ] The table's row builder and the category names in `page.ts` accept `null` and keep their label for Overall.
-- [ ] The end-to-end test that opened the table on Overall now expects All. Its other checks stay, with their expected values updated only where the default changed.
-- [ ] An end-to-end check reads the category select: its first option is All, and it is selected when the table opens.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
+- [x] The menu's Show songs opens the table with `category: null` (All), 1 to 5, and the table's own sort. The play category for All is Overall. Checked by reading the opener and by the end-to-end test.
+- [x] The table's row builder and the category names in `page.ts` accept `null` and keep their label for Overall.
+- [x] The end-to-end test that opened the table on Overall now expects All. Its other checks stay, with their expected values updated only where the default changed.
+- [x] An end-to-end check reads the category select: its first option is All, and it is selected when the table opens.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
 
 ## Notes
 

@@ -346,10 +346,10 @@ export function startPage(): void {
     importText,
     resetEverything,
     resetPlays: () => resetViews(),
-    // The table opens with no filter from the menu: Overall, 1 to 5, and the table's own sort.
+    // The table opens from the menu on All (null), 1 to 5, and the table's own sort. All plays with the Overall loved dates.
     showSongs: () => {
       tableCategory = CATEGORY;
-      dialog.open({ category: CATEGORY, lowest: 1, highest: 5 });
+      dialog.open({ category: null, lowest: 1, highest: 5 });
     },
   });
   appendButtons(menu.current, (_button, level) => {
