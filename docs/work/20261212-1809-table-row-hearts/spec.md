@@ -1,6 +1,6 @@
 ---
 id: 20261212-1809-table-row-hearts
-status: active
+status: done
 created: 2026-12-12T18:09:00+07:00
 kind: feature
 ---
@@ -24,13 +24,13 @@ set the hearts on the row itself. Roadmap row R50.
 
 ## Acceptance
 
-- [ ] Each category cell holds five heart buttons, filled for the count and outlined for the rest. Checked by a unit test of the rows.
-- [ ] A click on button n sets that category's hearts to n, and a click on the current count sets them to 0. Checked by a unit test of the rows and the dialog.
-- [ ] A rating keeps its row in the table, with its hearts updated in place. Checked by a unit test of the dialog.
-- [ ] A rating in the table saves the same way as a page button, and does not change the active category. Checked by the end-to-end test.
-- [ ] The button labels follow D5. Checked by a unit test.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, one end-to-end test sets a row's hearts and sees them change, and the table screenshot is looked at.
+- [x] Each category cell holds five heart buttons, filled for the count and outlined for the rest. Checked by a unit test of the rows.
+- [x] A click on button n sets that category's hearts to n, and a click on the current count sets them to 0. Checked by a unit test of the rows and the dialog.
+- [x] A rating keeps its row in the table, with its hearts updated in place. Checked by a unit test of the dialog.
+- [x] A rating in the table saves the same way as a page button, and does not change the active category. Checked by the end-to-end test.
+- [x] The button labels follow D5. Checked by a unit test.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, one end-to-end test sets a row's hearts and sees them change, and the table screenshot is looked at.
 
 ## Out of scope
 
