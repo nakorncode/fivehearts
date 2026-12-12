@@ -12,6 +12,7 @@ import {
   setLoved,
   type Library,
 } from "../src/library.ts";
+
 const dated = (): Library => setLoved(setHearts({ ...emptyLibrary(), categories: ["fun"] }, "a", "fun", 3), "a", "fun", 100);
 
 test("a date stays through a change of hearts and goes when they are cleared", () => {
