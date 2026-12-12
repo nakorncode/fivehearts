@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/menu.ts, extension/src/menu-panel.ts, extension/test/menu.test.ts, extension/test/menu-panel.test.ts]
 ---
@@ -15,13 +15,13 @@ menu, its controller or its unit tests.
 
 ## Acceptance
 
-- [ ] The Settings view lists, in order: Back, Export ratings, Import ratings, Reset total views, Reset everything, and the status line. The unit test for the Settings order checks it.
-- [ ] Both reset buttons carry the class of the reset control and the red-text style, and neither has a filled-button style. A unit test reads each button's class and the style text.
-- [ ] The view type has only main and settings. The controller has no Danger view and no way to open one.
-- [ ] The Danger note is gone. The reset prompts, typed phrases and notices are unchanged.
-- [ ] `grep -rn "to-danger\|Danger zone\|Danger ›\|openDanger" extension/src extension/test` prints nothing. The end-to-end file is task 02's.
-- [ ] `node --test test/menu.test.ts` and `node --test test/menu-panel.test.ts` each pass alone, with their output sent to a file. The totals are read from those files.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] The Settings view lists, in order: Back, Export ratings, Import ratings, Reset total views, Reset everything, and the status line. The unit test for the Settings order checks it.
+- [x] Both reset buttons carry the class of the reset control and the red-text style, and neither has a filled-button style. A unit test reads each button's class and the style text.
+- [x] The view type has only main and settings. The controller has no Danger view and no way to open one.
+- [x] The Danger note is gone. The reset prompts, typed phrases and notices are unchanged.
+- [x] `grep -rn "to-danger\|Danger zone\|Danger ›\|openDanger" extension/src extension/test` prints nothing. Checked by the grep output in the report. The end-to-end file is task 02's.
+- [x] `node --test test/menu.test.ts` and `node --test test/menu-panel.test.ts` each pass alone, with their output sent to a file. The totals are read from those files.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
 
 ## Notes
 

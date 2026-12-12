@@ -3,8 +3,8 @@
 import { h, type VNode } from "preact";
 import { CATEGORY } from "./library.ts";
 
-// The views of the panel: the everyday list, the Settings view and the Danger view.
-export type PanelView = "main" | "settings" | "danger";
+// The views of the panel: the everyday list and the Settings view.
+export type PanelView = "main" | "settings";
 
 export type MenuPanelProps = {
   // Pairs of [stored name, display name], in the order the menu lists them.
@@ -15,7 +15,7 @@ export type MenuPanelProps = {
   status: string;
   // Whether the panel is hidden; the controller sets it from the open state.
   hidden?: boolean;
-  // The view to draw: main, Settings or Danger.
+  // The view to draw: main or Settings.
   view: PanelView;
   onShowSongs: () => void;
   onChoose: (name: string) => void;
@@ -102,7 +102,7 @@ function mainView(props: MenuPanelProps): VNode<any>[] {
   ];
 }
 
-// The Settings view: the ratings export and import, and the entry to Danger.
+// The Settings view: the ratings export and import, the two resets, and the status line.
 // Its Back button returns to the main list.
 function settingsView(props: MenuPanelProps): VNode<any>[] {
   return [
@@ -124,33 +124,9 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
     ),
     h(
       "button",
-      { type: "button", className: "fivehearts-item fivehearts-to-danger", onClick: () => props.onView("danger") },
-      "Danger ›",
-    ),
-    h("span", { className: "fivehearts-status" }, props.status),
-  ];
-}
-
-// The Danger view: explains what each reset deletes, and holds the two reset buttons.
-// Its Back button returns to Settings.
-function dangerView(props: MenuPanelProps): VNode<any>[] {
-  return [
-    h(
-      "button",
-      { type: "button", className: "fivehearts-item fivehearts-back", onClick: () => props.onView("settings") },
-      "‹ Back",
-    ),
-    h("div", { className: "fivehearts-title" }, "Danger zone"),
-    h(
-      "div",
-      { className: "fivehearts-note" },
-      "Reset total views deletes only the play counts. Reset everything deletes every rating, category, song detail and loved date on this device.",
-    ),
-    h(
-      "button",
       {
         type: "button",
-        className: "fivehearts-item fivehearts-reset-plays",
+        className: "fivehearts-item fivehearts-reset fivehearts-reset-plays",
         onClick: () => props.onResetPlays(),
       },
       "Reset total views",
@@ -159,7 +135,7 @@ function dangerView(props: MenuPanelProps): VNode<any>[] {
       "button",
       {
         type: "button",
-        className: "fivehearts-item fivehearts-danger fivehearts-reset",
+        className: "fivehearts-item fivehearts-reset",
         onClick: () => props.onReset(),
       },
       "Reset everything",
@@ -170,7 +146,6 @@ function dangerView(props: MenuPanelProps): VNode<any>[] {
 
 // Returns the panel element (the one with class fivehearts-menu). The caller decides whether it is shown.
 export function menuPanel(props: MenuPanelProps): VNode<any> {
-  const body =
-    props.view === "settings" ? settingsView(props) : props.view === "danger" ? dangerView(props) : mainView(props);
+  const body = props.view === "settings" ? settingsView(props) : mainView(props);
   return h("div", { className: "fivehearts-menu", hidden: props.hidden }, ...body);
 }

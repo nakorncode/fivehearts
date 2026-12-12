@@ -54,8 +54,7 @@ ${ROOT} hr { border: 0; border-top: 1px solid #383838; margin: 6px 0; }
 ${ROOT} label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
 ${ROOT} .fivehearts-chip { background: rgba(0, 0, 0, 0.85); border-radius: 12px; padding: 2px 8px; color: #ddd; white-space: nowrap; }
 ${ROOT} .fivehearts-status { display: block; padding: 0 8px; color: #aaa; }
-${ROOT} .fivehearts-danger { color: #ff6b6b; }
-${ROOT} .fivehearts-note { padding: 4px 8px; color: #aaa; white-space: normal; }
+${ROOT} .fivehearts-reset { color: #ff6b6b; }
 `;
 
 function element<K extends keyof HTMLElementTagNameMap>(tag: K, className = "", text = ""): HTMLElementTagNameMap[K] {

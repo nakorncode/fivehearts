@@ -108,30 +108,48 @@ test("the chip shows Overall, then the name of a category that becomes active", 
   });
 });
 
-test("Danger is found in Settings, not in the main list, and Reset total views is only in Danger", async () => {
+test("the resets are found in Settings, not in the main list, and there is no Danger entry", async () => {
   await withMenu(async ({ $, doc }) => {
     $(".fivehearts-logo").click();
     await flush();
-    assert.equal(doc.querySelector(".fivehearts-to-danger"), null);
+    assert.equal(doc.querySelector(".fivehearts-reset-plays"), null);
+    assert.equal(doc.querySelector(".fivehearts-reset"), null);
     $(".fivehearts-to-settings").click();
     await flush();
-    assert.ok(doc.querySelector(".fivehearts-to-danger"));
-    assert.equal(doc.querySelector(".fivehearts-reset-plays"), null);
-    $(".fivehearts-to-danger").click();
-    await flush();
     assert.ok(doc.querySelector(".fivehearts-reset-plays"));
+    assert.ok(doc.querySelector(".fivehearts-reset"));
+    assert.equal(doc.body.textContent?.includes("Danger"), false);
   });
 });
 
-test("after Settings › and Danger ›, the reset button exists and a click asks the host to reset", async () => {
+test("the reset buttons are red text on the reset class and have no filled background", async () => {
+  await withMenu(async ({ $, doc }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-settings").click();
+    await flush();
+    assert.equal($(".fivehearts-reset-plays").className, "fivehearts-item fivehearts-reset fivehearts-reset-plays");
+    assert.equal(
+      $(".fivehearts-reset:not(.fivehearts-reset-plays)").className,
+      "fivehearts-item fivehearts-reset",
+    );
+    const css = Array.from(doc.head.querySelectorAll("style"))
+      .map((style) => style.textContent)
+      .join("\n");
+    const rule = /\.fivehearts-reset \{([^}]*)\}/.exec(css);
+    assert.ok(rule, "the style text has a rule for the reset class");
+    assert.match(rule[1], /color: #ff6b6b;/);
+    assert.doesNotMatch(rule[1], /background/);
+  });
+});
+
+test("after Settings ›, the reset everything button exists and a click asks the host to reset", async () => {
   await withMenu(async ({ $, log }) => {
     $(".fivehearts-logo").click();
     await flush();
     $(".fivehearts-to-settings").click();
     await flush();
-    $(".fivehearts-to-danger").click();
-    await flush();
-    const reset = $(".fivehearts-reset");
+    const reset = $(".fivehearts-reset:not(.fivehearts-reset-plays)");
     assert.equal(reset.textContent, "Reset everything");
     assert.equal(reset.hasAttribute("disabled"), false);
     reset.click();
@@ -139,13 +157,11 @@ test("after Settings › and Danger ›, the reset button exists and a click ask
   });
 });
 
-test("in Danger, Reset total views calls the host's resetPlays once and not resetEverything", async () => {
+test("in Settings, Reset total views calls the host's resetPlays once and not resetEverything", async () => {
   await withMenu(async ({ $, log }) => {
     $(".fivehearts-logo").click();
     await flush();
     $(".fivehearts-to-settings").click();
-    await flush();
-    $(".fivehearts-to-danger").click();
     await flush();
     $(".fivehearts-reset-plays").click();
     assert.equal(log.plays, 1);
@@ -158,8 +174,6 @@ test("after closing and reopening the logo, the main view is shown again", async
     $(".fivehearts-logo").click();
     await flush();
     $(".fivehearts-to-settings").click();
-    await flush();
-    $(".fivehearts-to-danger").click();
     await flush();
     assert.ok(doc.querySelector(".fivehearts-reset"));
     $(".fivehearts-logo").click();

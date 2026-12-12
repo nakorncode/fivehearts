@@ -10,10 +10,6 @@ const CATEGORIES: Array<[string, string]> = [
   ["work", "work"],
 ];
 
-// The note of the Danger view: it says what each of its two actions deletes.
-const DANGER_NOTE =
-  "Reset total views deletes only the play counts. Reset everything deletes every rating, category, song detail and loved date on this device.";
-
 // Preact renders in the same tick, but the helper waits one turn anyway, as the table tests do.
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
@@ -130,12 +126,13 @@ test("the main view's other buttons carry their classes and call their callbacks
   });
 });
 
-test("the main view has no Export ratings, no Import ratings and no Reset total views button", async () => {
+test("the main view has no Export ratings, no Import ratings and no reset button", async () => {
   await withPanel({ view: "main" }, ({ container }) => {
     const panel = panelOf(container);
     assert.equal(panel.querySelector("button.fivehearts-export"), null);
     assert.equal(panel.querySelector("button.fivehearts-import"), null);
     assert.equal(panel.querySelector("button.fivehearts-reset-plays"), null);
+    assert.equal(panel.querySelector("button.fivehearts-reset"), null);
     assert.equal(panel.textContent?.includes("Export ratings"), false);
     assert.equal(panel.textContent?.includes("Import ratings"), false);
   });
@@ -145,7 +142,6 @@ test("the main view has no label and no Danger entry", async () => {
   await withPanel({ view: "main" }, ({ container }) => {
     const panel = panelOf(container);
     assert.equal(panel.querySelector("label"), null);
-    assert.equal(panel.querySelector("button.fivehearts-to-danger"), null);
     assert.equal(panel.textContent?.includes("Danger"), false);
   });
 });
@@ -161,7 +157,7 @@ test("Settings › is the entry of the main view that opens Settings, and calls 
   });
 });
 
-test("the Settings view has a Back button, Export ratings, Import ratings and Danger ›, and they call their callbacks", async () => {
+test("the Settings view has a Back button, Export ratings and Import ratings, and they call their callbacks", async () => {
   await withPanel({ view: "settings" }, ({ container, log }) => {
     const panel = panelOf(container);
     const button = (selector: string) => panel.querySelector<HTMLButtonElement>(selector)!;
@@ -171,15 +167,13 @@ test("the Settings view has a Back button, Export ratings, Import ratings and Da
     assert.equal(button("button.fivehearts-export").textContent, "Export ratings");
     assert.equal(button("button.fivehearts-import").className, "fivehearts-item fivehearts-import");
     assert.equal(button("button.fivehearts-import").textContent, "Import ratings");
-    assert.equal(button("button.fivehearts-to-danger").className, "fivehearts-item fivehearts-to-danger");
-    assert.equal(button("button.fivehearts-to-danger").textContent, "Danger ›");
+    assert.equal(panel.textContent?.includes("Danger"), false);
     assert.equal(panel.querySelector("button.fivehearts-show-songs"), null);
 
     button("button.fivehearts-export").click();
     button("button.fivehearts-import").click();
-    button("button.fivehearts-to-danger").click();
     button("button.fivehearts-back").click();
-    assert.deepEqual(log, ["export", "import", "view danger", "view main"]);
+    assert.deepEqual(log, ["export", "import", "view main"]);
   });
 });
 
@@ -191,76 +185,61 @@ test("the Settings view shows its title and the status line", async () => {
   });
 });
 
-test("the Settings view has no Reset total views and no Reset everything button", async () => {
+test("the Settings view has Reset total views and Reset everything, both with the reset class and no filled style", async () => {
   await withPanel({ view: "settings" }, ({ container }) => {
     const panel = panelOf(container);
-    assert.equal(panel.querySelector("button.fivehearts-reset-plays"), null);
-    assert.equal(panel.querySelector("button.fivehearts-reset"), null);
+    const resetPlays = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset-plays")!;
+    const reset = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset:not(.fivehearts-reset-plays)")!;
+    assert.equal(resetPlays.className, "fivehearts-item fivehearts-reset fivehearts-reset-plays");
+    assert.equal(resetPlays.textContent, "Reset total views");
+    assert.equal(reset.className, "fivehearts-item fivehearts-reset");
+    assert.equal(reset.textContent, "Reset everything");
+    assert.equal(panel.querySelector(".fivehearts-danger"), null);
+    assert.equal(panel.querySelector("div.fivehearts-note"), null);
   });
 });
 
-test("the Settings view lists Back, title, Export, Import, Danger and the status line in order", async () => {
+test("the Settings view lists Back, title, Export, Import, both resets and the status line in order", async () => {
   await withPanel({ view: "settings" }, ({ container }) => {
     assert.deepEqual(shapeOf(panelOf(container)), [
       "button.fivehearts-item.fivehearts-back",
       "div.fivehearts-title",
       "button.fivehearts-item.fivehearts-export",
       "button.fivehearts-item.fivehearts-import",
-      "button.fivehearts-item.fivehearts-to-danger",
+      "button.fivehearts-item.fivehearts-reset.fivehearts-reset-plays",
+      "button.fivehearts-item.fivehearts-reset",
       "span.fivehearts-status",
     ]);
   });
 });
 
-test("the main view and the Settings view have no Reset total views button; the Danger view has one", async () => {
+test("the main view and the Settings view differ in the reset buttons: only Settings has them", async () => {
   await withPanel({ view: "main" }, ({ container }) => {
     assert.equal(panelOf(container).querySelector("button.fivehearts-reset-plays"), null);
+    assert.equal(panelOf(container).querySelector("button.fivehearts-reset"), null);
   });
   await withPanel({ view: "settings" }, ({ container }) => {
-    assert.equal(panelOf(container).querySelector("button.fivehearts-reset-plays"), null);
-  });
-  await withPanel({ view: "danger" }, ({ container }) => {
     assert.ok(panelOf(container).querySelector("button.fivehearts-reset-plays"));
+    assert.ok(panelOf(container).querySelector("button.fivehearts-reset"));
   });
 });
 
-test("the Danger view has a Back button, the title, the note, Reset total views, Reset everything and the status line", async () => {
-  await withPanel({ view: "danger", status: "Done" }, ({ container, log }) => {
-    const panel = panelOf(container);
-    assert.deepEqual(shapeOf(panel), [
-      "button.fivehearts-item.fivehearts-back",
-      "div.fivehearts-title",
-      "div.fivehearts-note",
-      "button.fivehearts-item.fivehearts-reset-plays",
-      "button.fivehearts-item.fivehearts-danger.fivehearts-reset",
-      "span.fivehearts-status",
-    ]);
-    assert.equal(panel.querySelector(".fivehearts-title")?.textContent, "Danger zone");
-    assert.equal(panel.querySelector(".fivehearts-note")?.textContent, DANGER_NOTE);
-    assert.equal(panel.querySelector("span.fivehearts-status")?.textContent, "Done");
-    panel.querySelector<HTMLButtonElement>("button.fivehearts-back")!.click();
-    assert.deepEqual(log, ["view settings"]);
-  });
-});
-
-test("the Danger view's Reset total views calls onResetPlays once and not onReset", async () => {
-  await withPanel({ view: "danger" }, ({ container, log }) => {
+test("the Settings view's Reset total views calls onResetPlays once and not onReset", async () => {
+  await withPanel({ view: "settings" }, ({ container, log }) => {
     const resetPlays = panelOf(container).querySelector<HTMLButtonElement>("button.fivehearts-reset-plays")!;
-    assert.equal(resetPlays.className, "fivehearts-item fivehearts-reset-plays");
     assert.equal(resetPlays.textContent, "Reset total views");
     resetPlays.click();
     assert.deepEqual(log, ["reset plays"]);
   });
 });
 
-test("the Danger view's Reset everything is always enabled, and its click calls onReset", async () => {
-  await withPanel({ view: "danger" }, ({ container, log }) => {
+test("the Settings view's Reset everything is always enabled, and its click calls onReset", async () => {
+  await withPanel({ view: "settings" }, ({ container, log }) => {
     const panel = panelOf(container);
-    const reset = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset")!;
+    const reset = panel.querySelector<HTMLButtonElement>("button.fivehearts-reset:not(.fivehearts-reset-plays)")!;
     assert.equal(reset.textContent, "Reset everything");
     assert.equal(reset.disabled, false);
-    const notes = [...panel.querySelectorAll("div.fivehearts-note")].map((node) => node.textContent);
-    assert.deepEqual(notes, [DANGER_NOTE]);
+    assert.equal(panel.querySelector("div.fivehearts-note"), null);
     reset.click();
     assert.deepEqual(log, ["reset"]);
   });
