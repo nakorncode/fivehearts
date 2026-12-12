@@ -28,7 +28,7 @@ Highest id used: R46
 | R42 | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details | done |
 | R44 | Handle a full localStorage when saving | 20261211-1537-storage-refused | done |
 | R45 | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | 20261211-1554-song-datatable | done |
-| R46 | Make categories.test flush after a change, then drop the synchronous paint in menu.ts | none | not started |
+| R46 | Make categories.test flush after a change, then drop the synchronous paint in menu.ts | 20261212-0954-menu-async-render | in progress |
 
 ## 9. Release (always last)
 
