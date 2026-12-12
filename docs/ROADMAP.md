@@ -120,3 +120,5 @@ Artist and album have no ids stored, so they link to a search by name. A link to
 ### R53
 
 The album art source is not known. The page's queue data may hold a thumbnail; check that first, with a research record, before the table changes.
+
+Set aside: loom/20261212-1828-table-album-art. Blocked: the album art source for a song outside the queue is unverified; the owner must capture one queue response in their own browser (see docs/research/20261212-1828-album-art-source.md). R54 waits for this row, since both change the song table.
