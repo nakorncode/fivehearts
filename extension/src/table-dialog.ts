@@ -169,7 +169,7 @@ export function createTableDialog(host: TableHost): TableDialog {
           sort: state.sort.value,
           rows: visible,
           selected,
-          allOnPage: visible.length > 0 && visible.every((row) => selected.has(row.videoId)),
+          allShown: visible.length > 0 && visible.every((row) => selected.has(row.videoId)),
           onSort: (column) => applySort(state, column),
           onToggle: (videoId) => {
             state.selected.value = toggle(state.selected.value, videoId);

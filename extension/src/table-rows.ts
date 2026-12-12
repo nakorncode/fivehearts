@@ -15,12 +15,12 @@ export type TableRowsProps = {
   // Pairs of [column, label]: Song, Artist, Album, then one per category.
   columns: Array<[string, string]>;
   sort: TableSort;
-  // The rows of one page.
+  // The rows drawn now.
   rows: SongRow[];
-  // Video ids of the selected songs, across all pages.
+  // Video ids of the selected songs, whether their rows are drawn or not.
   selected: Set<string>;
-  // True when every row on this page is selected.
-  allOnPage: boolean;
+  // True when every shown row is selected.
+  allShown: boolean;
   onSort: (column: string) => void;
   onToggle: (videoId: string, on: boolean) => void;
   // A click on a heart button: the song, the category and the level the hearts are set to.
@@ -99,7 +99,7 @@ function cellContent(row: SongRow, column: string, label: string, onRate: TableR
 
 // Returns the thead and the tbody, to be placed inside a table element.
 export function tableRows(props: TableRowsProps): VNode {
-  const { columns, sort, rows, selected, allOnPage, onSort, onToggle, onRate, onSelectPage } = props;
+  const { columns, sort, rows, selected, allShown, onSort, onToggle, onRate, onSelectPage } = props;
 
   const headCells = columns.map(([column, label]) =>
     h(
@@ -119,8 +119,8 @@ export function tableRows(props: TableRowsProps): VNode {
         null,
         h("input", {
           type: "checkbox",
-          "aria-label": "Select all on this page",
-          checked: allOnPage,
+          "aria-label": "Select all shown songs",
+          checked: allShown,
           onChange: (event) => onSelectPage(event.currentTarget.checked),
         }),
       ),

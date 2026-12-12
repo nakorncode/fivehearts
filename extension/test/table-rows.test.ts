@@ -48,7 +48,7 @@ async function withTable(
     sort: byTitle,
     rows: [song(0), song(1), song(2)],
     selected: new Set<string>(),
-    allOnPage: false,
+    allShown: false,
     onSort: (column) => calls.sort.push(column),
     onToggle: (videoId, on) => calls.toggle.push([videoId, on]),
     onRate: (videoId, category, level) => calls.rate.push([videoId, category, level]),
@@ -175,9 +175,9 @@ test("a row checkbox is labelled with the title, or with the video id when the t
   });
 });
 
-test("the select-all box is labelled and follows allOnPage", async () => {
-  await withTable({ allOnPage: true }, ({ container }) => {
-    const selectAll = container.querySelector<HTMLInputElement>('thead input[aria-label="Select all on this page"]');
+test("the select-all box is labelled and follows allShown", async () => {
+  await withTable({ allShown: true }, ({ container }) => {
+    const selectAll = container.querySelector<HTMLInputElement>('thead input[aria-label="Select all shown songs"]');
     assert.ok(selectAll);
     assert.equal(selectAll.checked, true);
   });
@@ -196,7 +196,7 @@ test("row checkboxes show the selection, and each change reports the video id an
   });
 });
 
-test("a header click reports the column, and the select-all change reports the page state", async () => {
+test("a header click reports the column, and the select-all change reports the shown state", async () => {
   await withTable({}, ({ container, dom, calls }) => {
     const artist = Array.from(container.querySelectorAll<HTMLButtonElement>("thead button")).find(
       (button) => button.textContent === "Artist",
