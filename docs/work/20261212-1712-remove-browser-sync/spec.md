@@ -37,7 +37,7 @@ storage permission only for that, because it asks for more than the feature need
 - [x] Settings lists, in order, Back, Export ratings, Import ratings, Danger and the status line, with no checkbox. Checked by the menu unit tests and the end-to-end test.
 - [x] Danger holds Reset total views and Reset everything with their typed phrases. Reset everything is always enabled, and no sync hint shows. Checked by unit and end-to-end tests.
 - [x] Opening the page with the two leftover keys set removes both keys once and leaves the library, categories, song details and play keys as they were. Checked by a unit test and an end-to-end test.
-- [x] Export ratings and Import ratings keep working. The export and import unit tests and the end-to-end export test pass.
+- [ ] Export ratings and Import ratings keep working. The export and import unit tests pass. This item first named an end-to-end export test, which the suite never had; the report says so.
 - [x] Reset everything removes the library, category, song detail and play keys. Checked by the reset unit test and the end-to-end test.
 - [x] `npm --prefix extension run check` passes, and its test totals are read from the output file.
 - [x] `npm --prefix extension run e2e` passes, and the screenshots are looked at and described in the report.
