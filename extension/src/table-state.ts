@@ -47,6 +47,14 @@ export function applySort(state: TableState, column: string): void {
   state.shown.value = PAGE_SIZE;
 }
 
+// Returns the rows with one category's hearts of one song set to the level. Every other row is kept as it is, and
+// the rows are neither filtered nor sorted, so a rated row stays in place even when it leaves the filter.
+export function rateRow(rows: SongRow[], videoId: string, category: string, level: number): SongRow[] {
+  return rows.map((row) =>
+    row.videoId === videoId ? { ...row, hearts: { ...row.hearts, [category]: level } } : row,
+  );
+}
+
 // Reads the rows again for the current filter, for example when song details arrive. It keeps the selection, the
 // sort and the shown count.
 export function refreshRows(state: TableState, rowsFor: (filter: TableFilter) => SongRow[]): void {

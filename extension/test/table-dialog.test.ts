@@ -5,7 +5,7 @@ import { createTableDialog, needsMoreRows, type TableFilter, type TableHost } fr
 import { PAGE_SIZE, sortRows, untitled, type SongRow, type TableSort } from "../src/songtable.ts";
 import type { Order } from "../src/play.ts";
 
-type Log = { plays: Array<[string[], Order]>; loads: string[][] };
+type Log = { plays: Array<[string[], Order]>; loads: string[][]; rates: Array<[string, string, number]> };
 
 // A row whose title is "" is untitled; the title is kept as given otherwise.
 function song(i: number, title = `Title ${i}`): SongRow {
@@ -41,11 +41,14 @@ function inRange(row: SongRow, f: TableFilter): boolean {
 function setup(source: SongRow[]) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { plays: [], loads: [] };
+  const log: Log = { plays: [], loads: [], rates: [] };
   const host: TableHost = {
     rows: (f) => source.filter((row) => inRange(row, f)).map((row) => ({ ...row })),
     categories: () => ["overall", "fun"],
     label: (name) => `Label ${name}`,
+    rate: (videoId, category, level) => {
+      log.rates.push([videoId, category, level]);
+    },
     loadDetails: (videoIds) => {
       log.loads.push(videoIds);
       for (const row of source) {
@@ -131,7 +134,20 @@ test("the dialog has its role and label, the header texts, and a row per song", 
     assert.equal(bodyRows().length, 3);
     // The default sort is Song ascending, so the second row is song 1.
     const cells = Array.from(bodyRows()[1].querySelectorAll("td")).map((td) => td.textContent);
-    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "0", "", "♥♥", "-"]);
+    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "0", "", "♥♥♡♡♡", "♡♡♡♡♡"]);
+  });
+});
+
+test("a click on a heart button rates the song through the host and updates its hearts in place, and the row stays", async () => {
+  await withDialog(songs(3), async ({ table, log, doc, bodyRows }) => {
+    table.open(filter);
+    // Song 1 has 2 hearts in overall. A click on the current count sets 0, which is outside the filter 1 to 5.
+    doc.querySelector<HTMLButtonElement>('[aria-label="Rate 2 of 5 hearts: Title 1, Label overall"]')!.click();
+    await flush();
+    assert.deepEqual(log.rates, [["s1", "overall", 0]]);
+    assert.equal(bodyRows().length, 3);
+    const cells = Array.from(bodyRows()[1].querySelectorAll("td")).map((td) => td.textContent);
+    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "0", "", "♡♡♡♡♡", "♡♡♡♡♡"]);
   });
 });
 

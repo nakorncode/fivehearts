@@ -42,7 +42,7 @@ async function withTable(
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
   const doc = dom.window.document;
-  const calls: Record<string, unknown[]> = { sort: [], toggle: [], selectPage: [] };
+  const calls: Record<string, unknown[]> = { sort: [], toggle: [], selectPage: [], rate: [] };
   const full: TableRowsProps = {
     columns: COLUMNS,
     sort: byTitle,
@@ -51,6 +51,7 @@ async function withTable(
     allOnPage: false,
     onSort: (column) => calls.sort.push(column),
     onToggle: (videoId, on) => calls.toggle.push([videoId, on]),
+    onRate: (videoId, category, level) => calls.rate.push([videoId, category, level]),
     onSelectPage: (on) => calls.selectPage.push(on),
     ...props,
   };
@@ -99,7 +100,7 @@ test("the sorted column is ascending when its direction is asc", async () => {
   });
 });
 
-test("a row shows one heart per point in a category, and a dash when the count is zero or missing", async () => {
+test("a category cell shows five hearts, filled for the count and outlined for the rest, and a zero shows five outlined", async () => {
   const rows: SongRow[] = [
     { ...song(0), hearts: { overall: 3, fun: 0 } },
     { ...song(1), hearts: { overall: 5 } },
@@ -107,8 +108,35 @@ test("a row shows one heart per point in a category, and a dash when the count i
   await withTable({ rows }, ({ container }) => {
     const cells = (index: number) =>
       Array.from(container.querySelectorAll("tbody tr")[index].querySelectorAll("td")).map((td) => td.textContent);
-    assert.deepEqual(cells(0), ["", "Title 0", "Artist 0", "Album 0", "3", "", "♥♥♥", "-"]);
-    assert.deepEqual(cells(1), ["", "Title 1", "Artist 1", "Album 1", "3", "", "♥♥♥♥♥", "-"]);
+    assert.deepEqual(cells(0), ["", "Title 0", "Artist 0", "Album 0", "3", "", "♥♥♥♡♡", "♡♡♡♡♡"]);
+    assert.deepEqual(cells(1), ["", "Title 1", "Artist 1", "Album 1", "3", "", "♥♥♥♥♥", "♡♡♡♡♡"]);
+    const buttons = container.querySelectorAll("tbody tr")[0].querySelectorAll("td")[6].querySelectorAll("button");
+    assert.equal(buttons.length, 5);
+  });
+});
+
+test("a click on button n calls onRate with the song, the category and n, and a click on the current count calls it with 0", async () => {
+  await withTable({ rows: [song(0)] }, ({ container, calls }) => {
+    const button = (label: string) =>
+      container.querySelector<HTMLButtonElement>(`[aria-label="${label}"]`)!;
+    // song(0) has 3 hearts in overall and 0 in fun.
+    button("Rate 4 of 5 hearts: Title 0, Label overall").click();
+    button("Rate 3 of 5 hearts: Title 0, Label overall").click();
+    button("Rate 1 of 5 hearts: Title 0, Label fun").click();
+    assert.deepEqual(calls.rate, [
+      ["s0", "overall", 4],
+      ["s0", "overall", 0],
+      ["s0", "fun", 1],
+    ]);
+  });
+});
+
+test("each heart button is labelled with its level, the song title and the category label", async () => {
+  await withTable({ rows: [song(0)] }, ({ container }) => {
+    const labels = Array.from(container.querySelectorAll("tbody button")).map((button) => button.getAttribute("aria-label"));
+    assert.equal(labels.length, 10);
+    assert.equal(labels[0], "Rate 1 of 5 hearts: Title 0, Label overall");
+    assert.equal(labels[9], "Rate 5 of 5 hearts: Title 0, Label fun");
   });
 });
 

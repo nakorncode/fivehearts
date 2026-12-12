@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { applyFilter, applySort, createTableState, nextSort, refreshRows } from "../src/table-state.ts";
+import { applyFilter, applySort, createTableState, nextSort, rateRow, refreshRows } from "../src/table-state.ts";
 import type { SongRow } from "../src/songtable.ts";
 import type { TableFilter } from "../src/table-state.ts";
 
@@ -108,6 +108,19 @@ test("refreshRows reads the rows again and keeps the selection, the sort and the
   assert.deepEqual([...state.selected.value], ["v7"]);
   assert.deepEqual(state.sort.value, { column: "title", direction: "desc" });
   assert.equal(state.shown.value, 200);
+});
+
+test("rateRow sets one category of one row, keeps the other rows in order, and does not change the input", () => {
+  const rows = [row("a", "Alpha", "Zed", { overall: 2, fun: 1 }), row("b", "Beta", "Amy", { overall: 3 })];
+  const next = rateRow(rows, "a", "overall", 0);
+  // The rated row keeps its other category and is still in the list, though 0 is outside the filter 2 to 4.
+  assert.deepEqual(
+    next.map((r) => r.videoId),
+    ["a", "b"],
+  );
+  assert.deepEqual(next[0].hearts, { overall: 0, fun: 1 });
+  assert.equal(next[1], rows[1]);
+  assert.deepEqual(rows[0].hearts, { overall: 2, fun: 1 });
 });
 
 test("refreshRows keeps the shown count even when fewer rows remain", () => {

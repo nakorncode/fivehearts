@@ -6,7 +6,7 @@ import type { Order } from "./play.ts";
 import { nextShown, setAll, shownRows, toggle, untitled, type SongRow } from "./songtable.ts";
 import { tableBars } from "./table-bars.ts";
 import { tableRows } from "./table-rows.ts";
-import { applyFilter, applySort, createTableState, refreshRows, type TableFilter } from "./table-state.ts";
+import { applyFilter, applySort, createTableState, rateRow, refreshRows, type TableFilter } from "./table-state.ts";
 
 export type { TableFilter } from "./table-state.ts";
 
@@ -16,6 +16,8 @@ export type TableHost = {
   // The header text of a category column.
   label: (name: string) => string;
   loadDetails: (videoIds: string[]) => Promise<void>;
+  // Sets one category's hearts of a song; the dialog then updates that row's hearts in place.
+  rate: (videoId: string, category: string, level: number) => void;
   // Resolves with the message to show.
   play: (videoIds: string[], order: Order) => Promise<string>;
 };
@@ -168,6 +170,10 @@ export function createTableDialog(host: TableHost): TableDialog {
           onSort: (column) => applySort(state, column),
           onToggle: (videoId) => {
             state.selected.value = toggle(state.selected.value, videoId);
+          },
+          onRate: (videoId, category, level) => {
+            host.rate(videoId, category, level);
+            state.rows.value = rateRow(state.rows.value, videoId, category, level);
           },
           onSelectPage: (on) => {
             state.selected.value = setAll(
