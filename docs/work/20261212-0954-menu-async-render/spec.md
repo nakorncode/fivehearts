@@ -1,6 +1,6 @@
 ---
 id: 20261212-0954-menu-async-render
-status: active
+status: done
 created: 2026-12-12T09:54+07:00
 kind: chore
 ---
@@ -23,10 +23,10 @@ Withdrawn: keep the synchronous draw (rejected: it repeats the work of the signa
 
 ## Acceptance
 
-- [ ] After creation, the menu's framework trees are redrawn only by the signals; no later call draws them by hand. Proven by reading the menu module and by a search of it for the removed draw.
-- [ ] The menu and categories tests wait one turn before they read the DOM after a change, and no assertion is changed. Proven by the test diff.
-- [ ] The check passes: `npm --prefix extension run check` exits 0 with every test passing.
-- [ ] The end-to-end tests pass, and the menu screenshot is viewed. Proven by `npm --prefix extension run e2e` and by the screenshot.
+- [x] After creation, the menu's framework trees are redrawn only by the signals; no later call draws them by hand. Proven by reading the menu module and by a search of it for the removed draw.
+- [x] The menu and categories tests wait one turn before they read the DOM after a change, and no assertion is changed. Proven by the test diff.
+- [x] The check passes: `npm --prefix extension run check` exits 0 with every test passing.
+- [x] The end-to-end tests pass, and the menu screenshot is viewed. Proven by `npm --prefix extension run e2e` and by the screenshot.
 
 ## Out of scope
 
