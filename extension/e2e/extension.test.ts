@@ -8,7 +8,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chromium, type BrowserContext, type Page } from "playwright";
 import { build } from "../build.ts";
-import { EMPTY, FILLED } from "../src/library.ts";
+import { CATEGORY_KEY, EMPTY, FILLED } from "../src/library.ts";
 import { queueData } from "../test/fixtures.ts";
 
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -163,6 +163,21 @@ test("Show songs opens the table on All, 1 to 5, sorted by Song ascending", asyn
   assert.deepEqual(await tableTitles(), ["Sparkle", "前前前世"]);
   assert.equal(await songTable().locator(".fivehearts-table-showing").textContent(), "Showing 2 of 2");
   await page.screenshot({ path: path.join(SHOTS, "table.png") });
+  await closeTable();
+});
+
+test("a heart in the table rates that row's category, and the active category does not change", async () => {
+  await openTable();
+  const activeBefore = await page.evaluate((key) => localStorage.getItem(key), CATEGORY_KEY);
+  // Sparkle has 4 Overall hearts from the first test; heart 3 sets it to 3 and the row stays in the table.
+  await songTable().getByRole("button", { name: "Rate 3 of 5 hearts: Sparkle, Overall" }).click();
+  assert.equal(await songTable().getByRole("button", { name: "Rate 3 of 5 hearts: Sparkle, Overall" }).textContent(), FILLED);
+  assert.equal(await songTable().getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle, Overall" }).textContent(), EMPTY);
+  assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 3);
+  assert.equal(await page.evaluate((key) => localStorage.getItem(key), CATEGORY_KEY), activeBefore);
+  // Sets Sparkle back to 4 hearts, which the tests after this one expect.
+  await songTable().getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle, Overall" }).click();
+  assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 4);
   await closeTable();
 });
 

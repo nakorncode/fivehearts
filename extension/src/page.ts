@@ -163,12 +163,13 @@ export function startPage(): void {
     refreshAll();
   }
 
-  // Sets the hearts for a song from a clicked level, then redraws every control.
-  function rate(songId: string, clicked: number): void {
-    const current = getHearts(state.library, songId, state.category);
-    state.library = setHearts(state.library, songId, state.category, nextHearts(current, clicked));
+  // Sets the hearts for a song in a category (the active one unless the table names another) from a clicked level, then redraws every control.
+  // The active category is not changed here.
+  function rate(songId: string, clicked: number, category: string = state.category): void {
+    const current = getHearts(state.library, songId, category);
+    state.library = setHearts(state.library, songId, category, nextHearts(current, clicked));
     if (current === 0) {
-      state.library = setLoved(state.library, songId, state.category, Math.floor(Date.now() / 1000));
+      state.library = setLoved(state.library, songId, category, Math.floor(Date.now() / 1000));
     }
     persist();
     refreshAll();
@@ -326,6 +327,8 @@ export function startPage(): void {
         // The table works without titles; a failed answer leaves them empty.
       }
     },
+    // The table rates the category of its cell; the active category stays as it is.
+    rate: (videoId, category, level) => rate(videoId, level, category),
     play: (videoIds, order) =>
       playChoices(
         appQueue(document),

@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [1]
 owns: [extension/src/page.ts, extension/e2e/extension.test.ts]
 ---
@@ -14,12 +14,12 @@ suite sets a row's hearts and sees them change.
 
 ## Acceptance
 
-- [ ] The page's rate function takes an optional category and saves with it, falling back to the active category when none is given. The loved-date rule stays the same. The active category is not changed by a rating from the table.
-- [ ] The table host in `page.ts` passes a rate function that calls it with the category of the cell. Checked by reading the wiring.
-- [ ] One end-to-end test opens the table, clicks a heart of a row, and checks that the row's hearts show the new count and that the saved ratings changed.
-- [ ] Existing end-to-end tests pass, with their expected values updated only where the hearts display changed to five buttons.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
+- [x] The page's rate function takes an optional category and saves with it, falling back to the active category when none is given. The loved-date rule stays the same. The active category is not changed by a rating from the table.
+- [x] The table host in `page.ts` passes a rate function that calls it with the category of the cell. Checked by reading the wiring.
+- [x] One end-to-end test opens the table, clicks a heart of a row, and checks that the row's hearts show the new count and that the saved ratings changed.
+- [x] Existing end-to-end tests pass, with their expected values updated only where the hearts display changed to five buttons.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
 
 ## Notes
 
