@@ -1,6 +1,6 @@
 ---
 id: 20261212-1712-remove-browser-sync
-status: active
+status: done
 created: 2026-12-12T17:12:00+07:00
 kind: feature
 ---
@@ -32,16 +32,16 @@ storage permission only for that, because it asks for more than the feature need
 
 ## Acceptance
 
-- [ ] No file in the source, the tests, the build script or the manifest names the browser storage, the bridge, the relay or the syncer: `grep -rn "chrome.storage\|relay\|bridge\|syncer" extension/src extension/test extension/build.ts extension/manifest.json` prints nothing.
-- [ ] The built manifest asks for no permission and declares one content script, for the page, in the page's own world. Checked by the build unit test.
-- [ ] Settings lists, in order, Back, Export ratings, Import ratings, Danger and the status line, with no checkbox. Checked by the menu unit tests and the end-to-end test.
-- [ ] Danger holds Reset total views and Reset everything with their typed phrases. Reset everything is always enabled, and no sync hint shows. Checked by unit and end-to-end tests.
-- [ ] Opening the page with the two leftover keys set removes both keys once and leaves the library, categories, song details and play keys as they were. Checked by a unit test and an end-to-end test.
-- [ ] Export ratings and Import ratings keep working. The export and import unit tests and the end-to-end export test pass.
-- [ ] Reset everything removes the library, category, song detail and play keys. Checked by the reset unit test and the end-to-end test.
-- [ ] `npm --prefix extension run check` passes, and its test totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, and the screenshots are looked at and described in the report.
-- [ ] The extension README, the store text and the glossary no longer describe the browser sync or the storage permission. Checked by reading them, and by `grep -in "sync" extension/README.md extension/STORE.md GLOSSARY.md` showing only lines that are still true.
+- [x] No file in the source, the tests, the build script or the manifest names the browser storage, the bridge, the relay or the syncer: `grep -rn "chrome.storage\|relay\|bridge\|syncer" extension/src extension/test extension/build.ts extension/manifest.json` prints nothing.
+- [x] The built manifest asks for no permission and declares one content script, for the page, in the page's own world. Checked by the build unit test.
+- [x] Settings lists, in order, Back, Export ratings, Import ratings, Danger and the status line, with no checkbox. Checked by the menu unit tests and the end-to-end test.
+- [x] Danger holds Reset total views and Reset everything with their typed phrases. Reset everything is always enabled, and no sync hint shows. Checked by unit and end-to-end tests.
+- [x] Opening the page with the two leftover keys set removes both keys once and leaves the library, categories, song details and play keys as they were. Checked by a unit test and an end-to-end test.
+- [x] Export ratings and Import ratings keep working. The export and import unit tests and the end-to-end export test pass.
+- [x] Reset everything removes the library, category, song detail and play keys. Checked by the reset unit test and the end-to-end test.
+- [x] `npm --prefix extension run check` passes, and its test totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, and the screenshots are looked at and described in the report.
+- [x] The extension README, the store text and the glossary no longer describe the browser sync or the storage permission. Checked by reading them, and by `grep -in "sync" extension/README.md extension/STORE.md GLOSSARY.md` showing only lines that are still true.
 
 ## Out of scope
 
