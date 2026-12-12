@@ -1,6 +1,6 @@
 ---
 id: 20261212-1405-menu-danger-under-settings
-status: active
+status: done
 created: 2026-12-12T14:05+07:00
 kind: feature
 ---
@@ -31,12 +31,12 @@ D3 of that item (the OK dialog). Answers D6 of 20261212-1300-play-history.
 
 ## Acceptance
 
-- [ ] The main list shows Show songs, the categories, + Create category and Settings ›, and the status line, and no Danger entry and no sync checkbox. Proof: the menu panel tests and the menu screenshot viewed.
-- [ ] The Settings view shows Back, Export ratings, Import ratings, the sync checkbox labelled Sync with browser account, Danger ›, and the status line. Back returns to the main list. Proof: the menu panel tests and the end-to-end test.
-- [ ] The Danger view shows Back (to Settings), its title, its note, Reset total views, Reset everything, and the status line. Reset everything is disabled with the hint while sync is on. Proof: the menu panel tests, and the Danger screenshot viewed.
-- [ ] Reset everything asks for `delete everything`: the exact text deletes this device's data; Cancel, an empty answer and other text delete nothing and show the notice of D4. Proof: the typed-phrase tests, and the end-to-end test that types the right text and one that types the wrong text.
-- [ ] Reset total views asks for `delete views` and deletes only the play counts. Proof: the typed-phrase tests, and the end-to-end test.
-- [ ] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals, and the screenshots viewed.
+- [x] The main list shows Show songs, the categories, + Create category and Settings ›, and the status line, and no Danger entry and no sync checkbox. Proof: the menu panel tests and the menu screenshot viewed.
+- [x] The Settings view shows Back, Export ratings, Import ratings, the sync checkbox labelled Sync with browser account, Danger ›, and the status line. Back returns to the main list. Proof: the menu panel tests and the end-to-end test.
+- [x] The Danger view shows Back (to Settings), its title, its note, Reset total views, Reset everything, and the status line. Reset everything is disabled with the hint while sync is on. Proof: the menu panel tests, and the Danger screenshot viewed.
+- [x] Reset everything asks for `delete everything`: the exact text deletes this device's data; Cancel, an empty answer and other text delete nothing and show the notice of D4. Proof: the typed-phrase tests, and the end-to-end test that types the right text and one that types the wrong text.
+- [x] Reset total views asks for `delete views` and deletes only the play counts. Proof: the typed-phrase tests, and the end-to-end test.
+- [x] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals, and the screenshots viewed.
 
 ## Out of scope
 
