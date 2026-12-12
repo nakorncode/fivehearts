@@ -1,6 +1,6 @@
 ---
 id: 20261212-1829-table-shown-wording
-status: active
+status: done
 created: 2026-12-12T18:29:00+07:00
 kind: change
 ---
@@ -23,12 +23,12 @@ R55, and review finding F1 of 20261212-1729-table-playback-close-scroll.
 
 ## Acceptance
 
-- [ ] The select-all box's accessible name is "Select all shown songs". Checked by the unit test of the table rows.
-- [ ] The property is `allShown` in the table rows and the table dialog, and its comment says "shown". Checked by a search and by the unit tests.
-- [ ] A search of `extension/` (excluding node_modules) finds no "on this page" and no "allOnPage". Checked by the search.
-- [ ] The behaviour is unchanged: the select-all box still selects the shown rows. Checked by the existing unit tests of the table dialog, which pass without a change to their expected behaviour.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes.
+- [x] The select-all box's accessible name is "Select all shown songs". Checked by the unit test of the table rows.
+- [x] The property is `allShown` in the table rows and the table dialog, and its comment says "shown". Checked by a search and by the unit tests.
+- [x] A search of `extension/` (excluding node_modules) finds no "on this page" and no "allOnPage". Checked by the search.
+- [x] The behaviour is unchanged: the select-all box still selects the shown rows. Checked by the existing unit tests of the table dialog, which pass without a change to their expected behaviour.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes.
 
 ## Out of scope
 
