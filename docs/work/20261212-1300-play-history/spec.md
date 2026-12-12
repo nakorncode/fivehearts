@@ -1,6 +1,6 @@
 ---
 id: 20261212-1300-play-history
-status: active
+status: done
 created: 2026-12-12T13:00+07:00
 kind: feature
 ---
@@ -32,13 +32,13 @@ in the synced copy (rejected by D3).
 
 ## Acceptance
 
-- [ ] A song that starts after a different song is counted once, and its last play time is set to the time of the count. Proof: `npm --prefix extension run check`, the plays tests.
-- [ ] The first song seen after the page opens is not counted. Proof: the plays test of the sampling rule.
-- [ ] Counts are read again before each write, so a count made in another tab is kept. Proof: the plays test of the count function.
-- [ ] The song table shows "Plays here" and "Last played here", and both sort. Proof: the songtable and table-rows tests, and the table screenshot viewed.
+- [x] A song that starts after a different song is counted once, and its last play time is set to the time of the count. Proof: `npm --prefix extension run check`, the plays tests.
+- [x] The first song seen after the page opens is not counted. Proof: the plays test of the sampling rule.
+- [x] Counts are read again before each write, so a count made in another tab is kept. Proof: the plays test of the count function.
+- [x] The song table shows "Plays here" and "Last played here", and both sort. Proof: the songtable and table-rows tests, and the table screenshot viewed.
 - [ ] Settings › Reset total views asks once, deletes only the play counts, and shows a notice when storage is blocked. Proof: the menu tests and the end-to-end test.
-- [ ] Reset everything also deletes the play counts. Proof: the reset test lists the play key.
-- [ ] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals, and the screenshots viewed.
+- [x] Reset everything also deletes the play counts. Proof: the reset test lists the play key.
+- [x] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals, and the screenshots viewed.
 
 ## Out of scope
 

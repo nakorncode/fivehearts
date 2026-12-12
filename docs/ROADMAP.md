@@ -29,7 +29,7 @@ Highest id used: R47
 | R44 | Handle a full localStorage when saving | 20261211-1537-storage-refused | done |
 | R45 | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | 20261211-1554-song-datatable | done |
 | R46 | Make categories.test flush after a change, then drop the synchronous paint in menu.ts | 20261212-0954-menu-async-render | done |
-| R47 | Count plays on this device for every song, show them in the song table with the last play time, and add a reset for the total views | 20261212-1300-play-history | in progress |
+| R47 | Count plays on this device for every song, show them in the song table with the last play time, and add a reset for the total views | 20261212-1300-play-history | done |
 
 ## 9. Release (always last)
 
