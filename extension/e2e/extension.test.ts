@@ -135,13 +135,13 @@ async function openTable(titles: string[] = ["Sparkle", "前前前世"]): Promis
   }
 }
 
-// Opens the Settings view, where the sync checkbox sits. The menu is opened only when closed, from the main list.
+// Opens the Settings view, where the Danger entry sits. The menu is opened only when closed, from the main list.
 async function openSettings(): Promise<void> {
   if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
     await menuLogo().click();
   }
   await page.locator("button.fivehearts-to-settings").click();
-  await page.locator("input.fivehearts-sync").waitFor({ state: "attached" });
+  await page.locator("button.fivehearts-to-danger").waitFor({ state: "attached" });
 }
 
 // Opens the Danger view from Settings, where the two resets sit.
@@ -246,50 +246,35 @@ test("a save the browser refuses shows a notice and keeps the heart; a later sav
   try {
     const heart = page.getByRole("button", { name: "Rate 1 of 5 hearts: เพลงทดสอบ" });
     await heart.click();
-    await page.locator(".fivehearts-sync-status", { hasText: NOTICE }).waitFor({ state: "attached" });
+    await page.locator(".fivehearts-status", { hasText: NOTICE }).waitFor({ state: "attached" });
     assert.equal(await heart.textContent(), FILLED);
     await page.getByRole("button", { name: "fivehearts menu" }).click();
-    await page.locator(".fivehearts-sync-status", { hasText: NOTICE }).waitFor();
+    await page.locator(".fivehearts-status", { hasText: NOTICE }).waitFor();
     await page.screenshot({ path: path.join(SHOTS, "notice.png") });
 
     await page.evaluate(() => localStorage.removeItem("filler"));
     await page.getByRole("button", { name: "Rate 2 of 5 hearts: เพลงทดสอบ" }).click();
     assert.ok((await library()).ratings.ccccccccccc);
-    const status = await page.locator(".fivehearts-sync-status").textContent();
+    const status = await page.locator(".fivehearts-status").textContent();
     assert.doesNotMatch(status ?? "", /Not saved/);
   } finally {
     await page.evaluate(() => localStorage.removeItem("filler"));
   }
 });
 
-test("Danger reset removes this device's ratings, and turning sync on afterwards brings them back", async () => {
+test("Reset everything removes this device's ratings", async () => {
   try {
     // Rates Sparkle 5 hearts, so the reset has a rating to remove.
     await page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" }).click();
     const saved = await library();
     assert.equal(saved.ratings.aaaaaaaaaaa.overall, 5);
 
-    // Turns sync on from Settings; the status then shows Synced.
-    await openSettings();
-    await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
-    await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
-
-    // With sync on, Reset everything is disabled and the hint explains why.
-    await page.locator("button.fivehearts-to-danger").click();
-    assert.equal(await page.locator("button.fivehearts-reset").isDisabled(), true);
-    await page.getByText("Turn off Sync with browser account first.").waitFor();
-    await page.screenshot({ path: path.join(SHOTS, "danger.png") });
-
-    // Back to Settings, then turns sync off.
-    await page.locator("button.fivehearts-back").click();
-    await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
-    await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === "off");
-
     // Reset everything asks for the typed phrase. A wrong answer deletes nothing and shows the notice.
-    await page.locator("button.fivehearts-to-danger").click();
+    await openDanger();
+    await page.screenshot({ path: path.join(SHOTS, "danger.png") });
     page.once("dialog", (dialog) => void dialog.accept("delete"));
     await page.locator("button.fivehearts-reset").click();
-    await page.locator(".fivehearts-sync-status", {
+    await page.locator(".fivehearts-status", {
       hasText: "Nothing was deleted. Type \"delete everything\" exactly, in lowercase with no extra words or spaces, to confirm.",
     }).waitFor({ state: "attached" });
     assert.deepEqual((await library()).ratings, saved.ratings);
@@ -301,24 +286,12 @@ test("Danger reset removes this device's ratings, and turning sync on afterwards
     const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
     assert.equal(await heart.textContent(), EMPTY);
 
-    // Back to Settings, then turns sync on again: the synced copy brings the ratings back.
-    await page.locator("button.fivehearts-back").click();
-    await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
-    await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
-    await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") !== null);
-    assert.deepEqual((await library()).ratings, saved.ratings);
+    // Reset everything is always enabled, and no hint shows.
+    assert.equal(await page.locator("button.fivehearts-reset").isDisabled(), false);
+    assert.equal(await page.getByText("Turn off Sync with browser account first.").count(), 0);
   } finally {
-    // Leaves sync off for the next test, then closes the menu, so the next test starts with it closed.
-    // The menu may be open on any view and a failed step may leave it in Danger, so it is closed first:
-    // opening it again shows the main list, and openSettings() then reaches the checkbox.
-    if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
-      await menuLogo().click();
-    }
-    if ((await page.evaluate(() => localStorage.getItem("fivehearts.sync.v1"))) === "on") {
-      await openSettings();
-      await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
-      await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === "off");
-    }
+    // Closes the menu, so the next test starts with it closed. The menu may be open on any view,
+    // so it is closed from there.
     if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
       await menuLogo().click();
     }
@@ -381,7 +354,6 @@ test("song plays are counted on this device, shown in the song table, and cleare
       await menuLogo().click();
     }
     assert.equal(await menuLogo().getAttribute("aria-expanded"), "false");
-    assert.notEqual(await page.evaluate(() => localStorage.getItem("fivehearts.sync.v1")), "on");
   } finally {
     // Restores the fixture's player, which reported no song until this test set one.
     await page.evaluate(() => {
@@ -391,17 +363,25 @@ test("song plays are counted on this device, shown in the song table, and cleare
   }
 });
 
-test("ratings come back from the browser's sync store after the site data is cleared", async () => {
-  const saved = await library();
-  await openSettings();
-  await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
-  await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
+test("leftover sync keys are removed on load and the ratings stay", async () => {
+  // Rates Sparkle 5 hearts, so there is a rating to keep through the reload.
+  await page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" }).click();
+  assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 5);
+
+  // Sets the two keys that an earlier version of the extension left in the page's local storage.
   await page.evaluate(() => {
-    localStorage.clear();
     localStorage.setItem("fivehearts.sync.v1", "on");
+    localStorage.setItem("fivehearts.syncbase.v1", "{}");
   });
   await page.reload();
-  await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") !== null);
-  assert.deepEqual(await library(), saved);
+  await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === null);
+  await page.waitForFunction(() => localStorage.getItem("fivehearts.syncbase.v1") === null);
+  assert.deepEqual(
+    await page.evaluate(() => [localStorage.getItem("fivehearts.sync.v1"), localStorage.getItem("fivehearts.syncbase.v1")]),
+    [null, null],
+  );
+  const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
+  assert.equal(await heart.textContent(), FILLED);
+  assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 5);
   assert.deepEqual(errors, []);
 });
