@@ -20,18 +20,18 @@ test("nextSort on the same column flips the direction", () => {
   assert.deepEqual(nextSort({ column: "title", direction: "desc" }, "title"), { column: "title", direction: "asc" });
 });
 
-test("createTableState holds the five signals with the initial filter and sort", () => {
+test("createTableState holds the signals with the initial filter, sort and a shown count of 100", () => {
   const state = createTableState();
   assert.deepEqual(state.filter.value, { category: "", lowest: 1, highest: 5 });
   assert.deepEqual(state.sort.value, { column: "title", direction: "asc" });
-  assert.equal(state.page.value, 0);
+  assert.equal(state.shown.value, 100);
   assert.deepEqual([...state.selected.value], []);
   assert.deepEqual(state.rows.value, []);
 });
 
-test("applyFilter sets the filter, the sorted rows, clears the selection and returns to page 0", () => {
+test("applyFilter sets the filter and the sorted rows, clears the selection and shows 100 rows again", () => {
   const state = createTableState();
-  state.page.value = 3;
+  state.shown.value = 300;
   state.selected.value = new Set(["old"]);
   const found = [row("b", "Beta", "x"), row("a", "Alpha", "y")];
   let asked: TableFilter | undefined;
@@ -46,7 +46,15 @@ test("applyFilter sets the filter, the sorted rows, clears the selection and ret
     ["a", "b"],
   );
   assert.deepEqual([...state.selected.value], []);
-  assert.equal(state.page.value, 0);
+  assert.equal(state.shown.value, 100);
+});
+
+test("applyFilter resets the shown count to 100 when the filter changes", () => {
+  const state = createTableState();
+  applyFilter(state, FILTER, () => [row("a", "Alpha", "Zed")]);
+  state.shown.value = 200;
+  applyFilter(state, { category: "fun", lowest: 1, highest: 5 }, () => [row("b", "Beta", "Amy")]);
+  assert.equal(state.shown.value, 100);
 });
 
 test("applyFilter sorts the new rows by the current sort", () => {
@@ -59,10 +67,10 @@ test("applyFilter sorts the new rows by the current sort", () => {
   );
 });
 
-test("applySort sorts the rows and keeps the selection and the page", () => {
+test("applySort sorts the rows, keeps the selection and resets the shown count to 100", () => {
   const state = createTableState();
   applyFilter(state, FILTER, () => [row("a", "Alpha", "Zed"), row("b", "Beta", "Amy"), row("c", "Gamma", "Mia")]);
-  state.page.value = 2;
+  state.shown.value = 200;
   state.selected.value = new Set(["c"]);
   applySort(state, "artist");
   assert.deepEqual(state.sort.value, { column: "artist", direction: "asc" });
@@ -71,7 +79,7 @@ test("applySort sorts the rows and keeps the selection and the page", () => {
     ["b", "c", "a"],
   );
   assert.deepEqual([...state.selected.value], ["c"]);
-  assert.equal(state.page.value, 2);
+  assert.equal(state.shown.value, 100);
 });
 
 test("applySort on the same column reverses the rows", () => {
@@ -85,12 +93,12 @@ test("applySort on the same column reverses the rows", () => {
   );
 });
 
-test("refreshRows reads the rows again and keeps the selection, the sort and the page", () => {
+test("refreshRows reads the rows again and keeps the selection, the sort and the shown count", () => {
   const state = createTableState();
   const many = Array.from({ length: 120 }, (_, i) => row(`v${i}`, `T${String(i).padStart(3, "0")}`, "A"));
   applyFilter(state, FILTER, () => many);
   applySort(state, "title");
-  state.page.value = 1;
+  state.shown.value = 200;
   state.selected.value = new Set(["v7"]);
   refreshRows(state, (filter) => {
     assert.deepEqual(filter, FILTER);
@@ -99,14 +107,15 @@ test("refreshRows reads the rows again and keeps the selection, the sort and the
   assert.equal(state.rows.value[0].title, "XT119");
   assert.deepEqual([...state.selected.value], ["v7"]);
   assert.deepEqual(state.sort.value, { column: "title", direction: "desc" });
-  assert.equal(state.page.value, 1);
+  assert.equal(state.shown.value, 200);
 });
 
-test("refreshRows pulls the page back when fewer rows remain", () => {
+test("refreshRows keeps the shown count even when fewer rows remain", () => {
   const state = createTableState();
   const many = Array.from({ length: 120 }, (_, i) => row(`v${i}`, `T${i}`, "A"));
   applyFilter(state, FILTER, () => many);
-  state.page.value = 2;
+  state.shown.value = 200;
   refreshRows(state, () => [row("a", "Alpha", "Z")]);
-  assert.equal(state.page.value, 0);
+  assert.equal(state.rows.value.length, 1);
+  assert.equal(state.shown.value, 200);
 });

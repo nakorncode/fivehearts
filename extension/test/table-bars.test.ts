@@ -23,18 +23,15 @@ async function withBars(
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
   const doc = dom.window.document;
-  const calls: Record<string, unknown[]> = { close: [], previous: [], next: [], filter: [], play: [] };
+  const calls: Record<string, unknown[]> = { close: [], filter: [], play: [] };
   const full: TableBarsProps = {
-    page: 0,
-    pages: 3,
+    shown: 3,
     filter: FILTER,
     categories: CATEGORIES,
     selected: [],
     matching: ["a", "b", "c"],
     result: "",
     onClose: () => calls.close.push(true),
-    onPrevious: () => calls.previous.push(true),
-    onNext: () => calls.next.push(true),
     onFilter: (next) => calls.filter.push(next),
     onPlay: (videoIds, order) => calls.play.push([videoIds, order]),
     ...props,
@@ -60,30 +57,24 @@ function buttonByText(container: Element, text: string): HTMLButtonElement {
   return found;
 }
 
-test("the page text reads Page X of Y, counting pages from 1", async () => {
-  await withBars({ page: 0, pages: 3 }, ({ container }) => {
-    assert.equal(container.querySelector(".fivehearts-table-page")!.textContent, "Page 1 of 3");
+function rowsOf(count: number): string[] {
+  return Array.from({ length: count }, (_, i) => `v${i}`);
+}
+
+test("the footer shows Showing X of Y, with X the shown count and Y the total rows", async () => {
+  await withBars({ shown: 100, matching: rowsOf(250) }, ({ container }) => {
+    assert.equal(container.querySelector(".fivehearts-table-showing")!.textContent, "Showing 100 of 250");
   });
-  await withBars({ page: 2, pages: 3 }, ({ container }) => {
-    assert.equal(container.querySelector(".fivehearts-table-page")!.textContent, "Page 3 of 3");
+  await withBars({ shown: 3, matching: rowsOf(3) }, ({ container }) => {
+    assert.equal(container.querySelector(".fivehearts-table-showing")!.textContent, "Showing 3 of 3");
   });
 });
 
-test("Previous is disabled on the first page and enabled after it", async () => {
-  await withBars({ page: 0, pages: 3 }, ({ container }) => {
-    assert.equal(buttonByText(container, "Previous").disabled, true);
-  });
-  await withBars({ page: 1, pages: 3 }, ({ container }) => {
-    assert.equal(buttonByText(container, "Previous").disabled, false);
-  });
-});
-
-test("Next is disabled on the last page and enabled before it", async () => {
-  await withBars({ page: 2, pages: 3 }, ({ container }) => {
-    assert.equal(buttonByText(container, "Next").disabled, true);
-  });
-  await withBars({ page: 1, pages: 3 }, ({ container }) => {
-    assert.equal(buttonByText(container, "Next").disabled, false);
+test("the bars have no paging controls, only Close and the play buttons", async () => {
+  await withBars({ shown: 100, matching: rowsOf(250) }, ({ container }) => {
+    const labels = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
+    assert.deepEqual(labels, ["Close", "Play selected (0)", "Play selected shuffled (0)", "Play all matching (250)", "Play all matching shuffled (250)"]);
+    assert.equal(container.querySelector(".fivehearts-table-page"), null);
   });
 });
 
@@ -139,25 +130,49 @@ test("a change of a filter select reports the whole new filter", async () => {
   });
 });
 
-test("Play selected is disabled when no song is selected, and shows the count when some are", async () => {
-  await withBars({ selected: [] }, ({ container }) => {
-    const button = buttonByText(container, "Play selected (0)");
-    assert.equal(button.disabled, true);
-  });
-  await withBars({ selected: ["a", "c"] }, ({ container }) => {
-    const button = buttonByText(container, "Play selected (2)");
-    assert.equal(button.disabled, false);
+test("the footer holds two pairs of play buttons: Selected first, then All matching", async () => {
+  await withBars({ selected: ["a"], matching: ["a", "b", "c"] }, ({ container }) => {
+    const labels = Array.from(container.querySelectorAll("button"))
+      .map((button) => button.textContent)
+      .filter((text) => text!.startsWith("Play"));
+    assert.deepEqual(labels, [
+      "Play selected (1)",
+      "Play selected shuffled (1)",
+      "Play all matching (3)",
+      "Play all matching shuffled (3)",
+    ]);
+    const pairs = container.querySelectorAll(".fivehearts-table-pair");
+    assert.equal(pairs.length, 2);
+    assert.deepEqual(
+      Array.from(pairs[0].querySelectorAll("button"), (button) => button.textContent),
+      ["Play selected (1)", "Play selected shuffled (1)"],
+    );
+    assert.deepEqual(
+      Array.from(pairs[1].querySelectorAll("button"), (button) => button.textContent),
+      ["Play all matching (3)", "Play all matching shuffled (3)"],
+    );
   });
 });
 
-test("Play all matching and Play all matching, shuffled are disabled when no rows match", async () => {
+test("the Selected pair is disabled when no song is selected, and shows the count when some are", async () => {
+  await withBars({ selected: [] }, ({ container }) => {
+    assert.equal(buttonByText(container, "Play selected (0)").disabled, true);
+    assert.equal(buttonByText(container, "Play selected shuffled (0)").disabled, true);
+  });
+  await withBars({ selected: ["a", "c"] }, ({ container }) => {
+    assert.equal(buttonByText(container, "Play selected (2)").disabled, false);
+    assert.equal(buttonByText(container, "Play selected shuffled (2)").disabled, false);
+  });
+});
+
+test("the All matching pair is disabled when no rows match, and enabled when some do", async () => {
   await withBars({ matching: [] }, ({ container }) => {
     assert.equal(buttonByText(container, "Play all matching (0)").disabled, true);
-    assert.equal(buttonByText(container, "Play all matching, shuffled (0)").disabled, true);
+    assert.equal(buttonByText(container, "Play all matching shuffled (0)").disabled, true);
   });
   await withBars({ matching: ["a", "b", "c"] }, ({ container }) => {
     assert.equal(buttonByText(container, "Play all matching (3)").disabled, false);
-    assert.equal(buttonByText(container, "Play all matching, shuffled (3)").disabled, false);
+    assert.equal(buttonByText(container, "Play all matching shuffled (3)").disabled, false);
   });
 });
 
@@ -175,6 +190,13 @@ test("Play selected reports the selected ids with the given order", async () => 
   });
 });
 
+test("Play selected shuffled reports the selected ids with the shuffle order", async () => {
+  await withBars({ selected: ["a", "c"] }, ({ container, calls }) => {
+    buttonByText(container, "Play selected shuffled (2)").click();
+    assert.deepEqual(calls.play, [[["a", "c"], "shuffle"]]);
+  });
+});
+
 test("Play all matching reports every matching id with the given order", async () => {
   await withBars({ matching: ["a", "b", "c"] }, ({ container, calls }) => {
     buttonByText(container, "Play all matching (3)").click();
@@ -182,9 +204,9 @@ test("Play all matching reports every matching id with the given order", async (
   });
 });
 
-test("Play all matching, shuffled reports every matching id with the shuffle order", async () => {
+test("Play all matching shuffled reports every matching id with the shuffle order", async () => {
   await withBars({ matching: ["a", "b", "c"] }, ({ container, calls }) => {
-    buttonByText(container, "Play all matching, shuffled (3)").click();
+    buttonByText(container, "Play all matching shuffled (3)").click();
     assert.deepEqual(calls.play, [[["a", "b", "c"], "shuffle"]]);
   });
 });
@@ -196,13 +218,9 @@ test("the body is drawn between the filter bar and the footer", async () => {
   });
 });
 
-test("Close, Previous and Next report their clicks", async () => {
-  await withBars({ page: 1, pages: 3 }, ({ container, calls }) => {
+test("Close reports its click", async () => {
+  await withBars({}, ({ container, calls }) => {
     buttonByText(container, "Close").click();
-    buttonByText(container, "Previous").click();
-    buttonByText(container, "Next").click();
     assert.deepEqual(calls.close, [true]);
-    assert.deepEqual(calls.previous, [true]);
-    assert.deepEqual(calls.next, [true]);
   });
 });

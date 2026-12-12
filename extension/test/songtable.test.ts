@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { pageOf, setAll, sortRows, tableRows, toggle, untitled, type SongRow } from "../src/songtable.ts";
+import { nextShown, PAGE_SIZE, setAll, shownRows, sortRows, tableRows, toggle, untitled, type SongRow } from "../src/songtable.ts";
 import { emptyLibrary, setHearts, setLoved, type Library } from "../src/library.ts";
 import type { DetailsMap } from "../src/details.ts";
 import type { PlaysMap } from "../src/plays.ts";
@@ -89,33 +89,47 @@ function numbered(count: number): number[] {
   return Array.from({ length: count }, (_, index) => index);
 }
 
-test("pageOf cuts 250 rows into pages of 100, 100 and 50", () => {
-  const rows = numbered(250);
-  const first = pageOf(rows, 0);
-  const second = pageOf(rows, 1);
-  const third = pageOf(rows, 2);
-  assert.equal(first.pages, 3);
-  assert.equal(first.rows.length, 100);
-  assert.equal(second.rows.length, 100);
-  assert.equal(second.rows[0], 100);
-  assert.equal(third.rows.length, 50);
-  assert.equal(third.rows[0], 200);
-  assert.equal(third.page, 2);
+test("the batch size is 100", () => {
+  assert.equal(PAGE_SIZE, 100);
 });
 
-test("pageOf clamps a page past the end and a negative page", () => {
+test("shownRows cuts the first rows for a shown count", () => {
   const rows = numbered(250);
-  const past = pageOf(rows, 9);
-  assert.equal(past.page, 2);
-  assert.equal(past.rows.length, 50);
-  const before = pageOf(rows, -4);
-  assert.equal(before.page, 0);
-  assert.equal(before.rows[0], 0);
+  const first = shownRows(rows, 100);
+  assert.equal(first.length, 100);
+  assert.equal(first[0], 0);
+  assert.equal(first[99], 99);
+  const more = shownRows(rows, 200);
+  assert.equal(more.length, 200);
+  assert.equal(more[199], 199);
 });
 
-test("pageOf gives one empty page for an empty list", () => {
-  const result = pageOf([], 3);
-  assert.deepEqual(result, { rows: [], page: 0, pages: 1 });
+test("shownRows gives every row when the shown count is larger than the total", () => {
+  assert.deepEqual(shownRows(numbered(3), 100), [0, 1, 2]);
+  assert.deepEqual(shownRows(numbered(250), 1000).length, 250);
+});
+
+test("shownRows gives no rows for an empty list or a count below one", () => {
+  assert.deepEqual(shownRows([], 100), []);
+  assert.deepEqual(shownRows(numbered(3), 0), []);
+  assert.deepEqual(shownRows(numbered(3), -4), []);
+  assert.deepEqual(shownRows(numbered(3), Number.NaN), []);
+});
+
+test("nextShown adds 100 to the shown count", () => {
+  assert.equal(nextShown(0, 250), 100);
+  assert.equal(nextShown(100, 250), 200);
+});
+
+test("nextShown never gives more than the total", () => {
+  assert.equal(nextShown(200, 250), 250);
+  assert.equal(nextShown(250, 250), 250);
+  assert.equal(nextShown(100, 3), 3);
+});
+
+test("nextShown gives zero for an empty list", () => {
+  assert.equal(nextShown(100, 0), 0);
+  assert.equal(nextShown(0, 0), 0);
 });
 
 test("toggle and setAll return new sets and leave the input unchanged", () => {

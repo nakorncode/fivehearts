@@ -4,13 +4,12 @@ import type { Order } from "./play.ts";
 import type { TableFilter } from "./table-state.ts";
 
 export type TableBarsProps = {
-  // The page shown, counted from 0.
-  page: number;
-  pages: number;
+  // The number of rows shown so far, out of the total in matching.
+  shown: number;
   filter: TableFilter;
   // Pairs of [category name, label], as the category select shows them.
   categories: Array<[string, string]>;
-  // Video ids of the selected songs, across all pages.
+  // Video ids of the selected songs, across all rows.
   selected: string[];
   // Video ids of every song that matches the filter.
   matching: string[];
@@ -19,8 +18,6 @@ export type TableBarsProps = {
   // The scroll area with the rows; drawn between the filter bar and the footer.
   body?: ComponentChildren;
   onClose: () => void;
-  onPrevious: () => void;
-  onNext: () => void;
   // Called with the whole new filter after one of the filter controls changes.
   onFilter: (filter: TableFilter) => void;
   onPlay: (videoIds: string[], order: Order) => void;
@@ -35,21 +32,7 @@ function selectValue(event: Event): string {
 
 // Returns the top bar, the filter bar, the body and the footer, in that order, as one fragment.
 export function tableBars(props: TableBarsProps): VNode {
-  const {
-    page,
-    pages,
-    filter,
-    categories,
-    selected,
-    matching,
-    result,
-    body,
-    onClose,
-    onPrevious,
-    onNext,
-    onFilter,
-    onPlay,
-  } = props;
+  const { shown, filter, categories, selected, matching, result, body, onClose, onFilter, onPlay } = props;
   const picked = selected.length;
   const rows = matching.length;
 
@@ -57,9 +40,6 @@ export function tableBars(props: TableBarsProps): VNode {
     "div",
     { className: "fivehearts-table-bar" },
     h("button", { type: "button", onClick: () => onClose() }, "Close"),
-    h("button", { type: "button", disabled: page === 0, onClick: () => onPrevious() }, "Previous"),
-    h("span", { className: "fivehearts-table-page" }, `Page ${page + 1} of ${pages}`),
-    h("button", { type: "button", disabled: page >= pages - 1, onClick: () => onNext() }, "Next"),
   );
 
   const filters = h(
@@ -101,20 +81,34 @@ export function tableBars(props: TableBarsProps): VNode {
     "div",
     { className: "fivehearts-table-bar" },
     h("span", { className: "fivehearts-table-summary" }, `${rows} songs, ${picked} selected`),
+    h("span", { className: "fivehearts-table-showing" }, `Showing ${shown} of ${rows}`),
     h(
-      "button",
-      { type: "button", disabled: picked === 0, onClick: () => onPlay(selected, "given") },
-      `Play selected (${picked})`,
+      "div",
+      { className: "fivehearts-table-pair" },
+      h(
+        "button",
+        { type: "button", disabled: picked === 0, onClick: () => onPlay(selected, "given") },
+        `Play selected (${picked})`,
+      ),
+      h(
+        "button",
+        { type: "button", disabled: picked === 0, onClick: () => onPlay(selected, "shuffle") },
+        `Play selected shuffled (${picked})`,
+      ),
     ),
     h(
-      "button",
-      { type: "button", disabled: rows === 0, onClick: () => onPlay(matching, "given") },
-      `Play all matching (${rows})`,
-    ),
-    h(
-      "button",
-      { type: "button", disabled: rows === 0, onClick: () => onPlay(matching, "shuffle") },
-      `Play all matching, shuffled (${rows})`,
+      "div",
+      { className: "fivehearts-table-pair" },
+      h(
+        "button",
+        { type: "button", disabled: rows === 0, onClick: () => onPlay(matching, "given") },
+        `Play all matching (${rows})`,
+      ),
+      h(
+        "button",
+        { type: "button", disabled: rows === 0, onClick: () => onPlay(matching, "shuffle") },
+        `Play all matching shuffled (${rows})`,
+      ),
     ),
     h("span", { className: "fivehearts-table-result" }, result),
   );

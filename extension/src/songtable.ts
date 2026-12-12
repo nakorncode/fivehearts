@@ -50,12 +50,15 @@ export function tableRows(
   });
 }
 
-// The page is clamped to the range of pages; there is always at least one page.
-export function pageOf<T>(rows: T[], page: number, size = PAGE_SIZE): { rows: T[]; page: number; pages: number } {
-  const pages = Math.max(1, Math.ceil(rows.length / size));
-  const wanted = Number.isFinite(page) ? Math.floor(page) : 0;
-  const current = Math.min(Math.max(0, wanted), pages - 1);
-  return { rows: rows.slice(current * size, (current + 1) * size), page: current, pages };
+// The first rows for a shown count. A count past the end gives every row; a count below one gives none.
+export function shownRows<T>(rows: T[], shown: number): T[] {
+  const count = Number.isFinite(shown) ? Math.max(0, Math.floor(shown)) : 0;
+  return rows.slice(0, count);
+}
+
+// The shown count after one more batch of PAGE_SIZE rows, never more than the total.
+export function nextShown(shown: number, total: number): number {
+  return Math.min(shown + PAGE_SIZE, total);
 }
 
 // Returns a new set; the argument is not changed.

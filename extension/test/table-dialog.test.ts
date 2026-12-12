@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { createTableDialog, type TableFilter, type TableHost } from "../src/table-dialog.ts";
+import { createTableDialog, needsMoreRows, type TableFilter, type TableHost } from "../src/table-dialog.ts";
 import { PAGE_SIZE, sortRows, untitled, type SongRow, type TableSort } from "../src/songtable.ts";
 import type { Order } from "../src/play.ts";
 
@@ -78,7 +78,16 @@ function setup(source: SongRow[]) {
     select.value = value;
     select.dispatchEvent(new dom.window.Event("change"));
   };
-  return { dom, doc, host, log, table, $, buttonNamed, headerNamed, headerCell, bodyRows, tick, choose };
+  // Lays the body out as a browser would (1000 pixels of rows in a 400 pixel view), scrolls it to the given
+  // offset and fires the scroll event.
+  const scrollBody = (top: number) => {
+    const area = $<HTMLElement>(".fivehearts-table-scroll");
+    Object.defineProperty(area, "scrollHeight", { value: 1000, configurable: true });
+    Object.defineProperty(area, "clientHeight", { value: 400, configurable: true });
+    Object.defineProperty(area, "scrollTop", { value: top, configurable: true });
+    area.dispatchEvent(new dom.window.Event("scroll"));
+  };
+  return { dom, doc, host, log, table, $, buttonNamed, headerNamed, headerCell, bodyRows, tick, choose, scrollBody };
 }
 
 // Runs the check on a fresh dialog and always closes the page afterwards.
@@ -92,6 +101,21 @@ async function withDialog(source: SongRow[], run: (page: ReturnType<typeof setup
   }
 }
 
+test("needsMoreRows asks for rows only when rows are hidden and the body is within 200 pixels of its end", () => {
+  // 1000 pixels of content, 400 visible: the distance to the end is 1000 - (scrollTop + 400).
+  assert.equal(needsMoreRows(100, 250, 0, 400, 1000), false, "600 pixels from the end");
+  assert.equal(needsMoreRows(100, 250, 399, 400, 1000), false, "201 pixels from the end");
+  assert.equal(needsMoreRows(100, 250, 400, 400, 1000), true, "200 pixels from the end");
+  assert.equal(needsMoreRows(100, 250, 401, 400, 1000), true, "199 pixels from the end");
+  assert.equal(needsMoreRows(100, 250, 600, 400, 1000), true, "at the end");
+});
+
+test("needsMoreRows asks for nothing when every row is shown", () => {
+  assert.equal(needsMoreRows(250, 250, 600, 400, 1000), false);
+  assert.equal(needsMoreRows(300, 250, 600, 400, 1000), false);
+  assert.equal(needsMoreRows(0, 0, 0, 0, 0), false);
+});
+
 test("the dialog has its role and label, the header texts, and a row per song", async () => {
   await withDialog(songs(3), ({ table, $, doc, bodyRows }) => {
     table.open(filter);
@@ -100,6 +124,7 @@ test("the dialog has its role and label, the header texts, and a row per song", 
     assert.equal(root.getAttribute("aria-modal"), "true");
     assert.equal(root.getAttribute("aria-label"), "Songs");
     assert.equal(root.parentElement, doc.body);
+    assert.ok(root.querySelector(".fivehearts-table-panel"), "the table sits in a panel");
     const heads = Array.from(doc.querySelectorAll("#fivehearts-table th")).map((th) => th.textContent);
     assert.deepEqual(heads, ["", "Song", "Artist", "Album", "Plays here", "Last played here", "Label overall", "Label fun"]);
     assert.equal(bodyRows().length, 3);
@@ -109,47 +134,119 @@ test("the dialog has its role and label, the header texts, and a row per song", 
   });
 });
 
-test("the table shows 100 rows at a time, and Previous and Next page through them", async () => {
-  await withDialog(songs(250), async ({ table, $, buttonNamed, bodyRows }) => {
+test("the table shows the first 100 rows, then 100 more as the body nears its end", async () => {
+  await withDialog(songs(250), async ({ table, $, bodyRows, scrollBody }) => {
     const sorted = sortRows(songs(250), byTitle);
     table.open(filter);
     assert.equal(bodyRows().length, PAGE_SIZE);
-    assert.equal($(".fivehearts-table-page").textContent, "Page 1 of 3");
-    assert.equal(buttonNamed("Previous").disabled, true);
-    buttonNamed("Next").click();
+    assert.equal($(".fivehearts-table-showing").textContent, "Showing 100 of 250");
+    // 600 pixels from the end: nothing more is shown.
+    scrollBody(0);
     await flush();
-    assert.equal($(".fivehearts-table-page").textContent, "Page 2 of 3");
-    assert.equal(bodyRows().length, PAGE_SIZE);
-    assert.equal(bodyRows()[0].querySelectorAll("td")[1].textContent, sorted[100].title);
-    buttonNamed("Next").click();
+    assert.equal(bodyRows().length, 100);
+    // 200 pixels from the end: the next batch is shown.
+    scrollBody(400);
     await flush();
-    assert.equal(bodyRows().length, 50);
-    assert.equal(buttonNamed("Next").disabled, true);
-    buttonNamed("Previous").click();
+    assert.equal(bodyRows().length, 200);
+    assert.equal($(".fivehearts-table-showing").textContent, "Showing 200 of 250");
+    assert.equal(bodyRows()[100].querySelectorAll("td")[1].textContent, sorted[100].title);
+    // The last batch is cut to the total.
+    scrollBody(600);
     await flush();
-    assert.equal($(".fivehearts-table-page").textContent, "Page 2 of 3");
+    assert.equal(bodyRows().length, 250);
+    assert.equal($(".fivehearts-table-showing").textContent, "Showing 250 of 250");
+    // Every row is shown, so a scroll to the end adds nothing.
+    scrollBody(600);
+    await flush();
+    assert.equal(bodyRows().length, 250);
   });
 });
 
-test("select all selects only the page, and checked songs stay checked across pages", async () => {
-  await withDialog(songs(250), async ({ table, $, bodyRows, buttonNamed, tick }) => {
+test("scrolling near the end adds nothing when every row is already shown", async () => {
+  await withDialog(songs(3), async ({ table, $, bodyRows, scrollBody }) => {
+    table.open(filter);
+    scrollBody(600);
+    await flush();
+    assert.equal(bodyRows().length, 3);
+    assert.equal($(".fivehearts-table-showing").textContent, "Showing 3 of 3");
+  });
+});
+
+test("the scroll listener is removed when the table closes", async () => {
+  await withDialog(songs(250), ({ table, $, buttonNamed }) => {
+    table.open(filter);
+    const area = $<HTMLElement>(".fivehearts-table-scroll");
+    const removed: string[] = [];
+    const remove = area.removeEventListener.bind(area);
+    area.removeEventListener = (type: string, listener: EventListenerOrEventListenerObject, options?: EventListenerOptions | boolean) => {
+      removed.push(type);
+      remove(type, listener, options);
+    };
+    buttonNamed("Close").click();
+    assert.deepEqual(removed, ["scroll"]);
+  });
+});
+
+test("select all selects the shown rows, and the rows that come up after a scroll are not selected", async () => {
+  await withDialog(songs(250), async ({ table, $, bodyRows, tick, scrollBody }) => {
     table.open(filter);
     const selectAll = $<HTMLInputElement>("#fivehearts-table thead input");
     const summary = $(".fivehearts-table-summary");
-    assert.equal(summary.textContent, "250 songs, 0 selected");
     tick(selectAll, true);
     await flush();
     assert.equal(summary.textContent, "250 songs, 100 selected");
     assert.equal(bodyRows().every((tr) => tr.querySelector("input")!.checked), true);
-    assert.equal(selectAll.checked, true);
-    buttonNamed("Next").click();
+    scrollBody(400);
     await flush();
-    // Page 2 has no checked rows, so select all is off there.
+    assert.equal(bodyRows().length, 200);
+    // The second batch is not selected, so select all is off.
     assert.equal(selectAll.checked, false);
     assert.equal(summary.textContent, "250 songs, 100 selected");
-    tick(bodyRows()[0].querySelector("input")!, true);
+    tick(selectAll, true);
     await flush();
-    assert.equal(summary.textContent, "250 songs, 101 selected");
+    assert.equal(summary.textContent, "250 songs, 200 selected");
+  });
+});
+
+test("a press and release on the backdrop closes the table, and a press inside the panel does not", async () => {
+  await withDialog(songs(3), ({ table, $, doc, dom }) => {
+    table.open(filter);
+    // A press is a mousedown on the element, then a click on it, as a user makes them.
+    const press = (target: Element) => {
+      target.dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true }));
+      target.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    };
+    press($("#fivehearts-table .fivehearts-table-panel"));
+    assert.equal(table.isOpen(), true);
+    assert.ok(doc.getElementById("fivehearts-table"));
+    press($("#fivehearts-table"));
+    assert.equal(table.isOpen(), false);
+    assert.equal(doc.getElementById("fivehearts-table"), null);
+  });
+});
+
+test("a drag that starts inside the panel and ends on the backdrop does not close the table", async () => {
+  await withDialog(songs(3), ({ table, $, dom }) => {
+    table.open(filter);
+    // The press lands in the panel; the release over the backdrop makes the click's target the backdrop.
+    $("#fivehearts-table .fivehearts-table-panel").dispatchEvent(new dom.window.MouseEvent("mousedown", { bubbles: true }));
+    $("#fivehearts-table").dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+    assert.equal(table.isOpen(), true);
+  });
+});
+
+test("a body too short to scroll fills up to the end, one batch at a time", async () => {
+  await withDialog(songs(250), async ({ table, $, bodyRows }) => {
+    table.open(filter);
+    // The body is 400 pixels of rows in a 400 pixel view, so it cannot scroll and no scroll event comes.
+    const area = $<HTMLElement>(".fivehearts-table-scroll");
+    Object.defineProperty(area, "scrollHeight", { value: 400, configurable: true });
+    Object.defineProperty(area, "clientHeight", { value: 400, configurable: true });
+    for (let turn = 0; turn < 5; turn += 1) {
+      await flush();
+    }
+    assert.equal(bodyRows().length, 250);
+    assert.equal($(".fivehearts-table-showing").textContent, "Showing 250 of 250");
   });
 });
 
@@ -173,6 +270,18 @@ test("a header click sorts by that column, a second click reverses it, and aria-
     await flush();
     assert.equal(headerCell("Artist").getAttribute("aria-sort"), "descending");
     assert.deepEqual(titles(), ["Title 2", "Title 1", "Title 0"]);
+  });
+});
+
+test("sorting uses every row, not only the shown rows", async () => {
+  await withDialog(songs(250), async ({ table, $, headerNamed, bodyRows }) => {
+    const last = sortRows(songs(250), { column: "title", direction: "desc" })[0];
+    table.open(filter);
+    headerNamed("Song").click();
+    await flush();
+    // The first row of the descending sort is the last song of the ascending sort, which is not among the first 100 rows.
+    assert.equal(bodyRows()[0].querySelectorAll("td")[1].textContent, last.title);
+    assert.equal($(".fivehearts-table-showing").textContent, "Showing 100 of 250");
   });
 });
 
@@ -211,63 +320,65 @@ test("the sort starts on Song ascending for a new dialog, and the last sort stay
   });
 });
 
-test("changing the Lowest or Highest hearts returns to page 1 and clears the selection", async () => {
-  await withDialog(songs(250), async ({ table, $, bodyRows, buttonNamed, tick, choose }) => {
+test("changing the Lowest or Highest hearts shows the first 100 rows again and clears the selection", async () => {
+  await withDialog(songs(250), async ({ table, $, bodyRows, tick, choose, scrollBody }) => {
     table.open(filter);
     const lowest = $<HTMLSelectElement>('#fivehearts-table select[aria-label="Lowest hearts"]');
     const highest = $<HTMLSelectElement>('#fivehearts-table select[aria-label="Highest hearts"]');
     const summary = $(".fivehearts-table-summary");
-    const pageText = $(".fivehearts-table-page");
-    buttonNamed("Next").click();
+    const showing = $(".fivehearts-table-showing");
+    scrollBody(400);
     await flush();
+    assert.equal(bodyRows().length, 200);
     tick(bodyRows()[0].querySelector("input")!, true);
     await flush();
     assert.equal(summary.textContent, "250 songs, 1 selected");
     // Hearts 3 to 5 keep three of every five songs.
     choose(lowest, "3");
     await flush();
-    assert.equal(pageText.textContent, "Page 1 of 2");
+    assert.equal(showing.textContent, "Showing 100 of 150");
     assert.equal(summary.textContent, "150 songs, 0 selected");
-    buttonNamed("Next").click();
+    scrollBody(400);
     await flush();
-    tick(bodyRows()[0].querySelector("input")!, true);
-    await flush();
+    assert.equal(bodyRows().length, 150);
+    // Hearts 3 and 4 keep two of every five songs.
     choose(highest, "4");
     await flush();
-    assert.equal(pageText.textContent, "Page 1 of 1");
+    assert.equal(showing.textContent, "Showing 100 of 100");
     assert.equal(summary.textContent, "100 songs, 0 selected");
     assert.equal(bodyRows().length, 100);
   });
 });
 
-test("changing the category returns to page 1 and clears the selection", async () => {
-  await withDialog(songs(250), async ({ table, $, bodyRows, buttonNamed, tick, choose }) => {
+test("changing the category clears the selection and shows the first 100 rows again", async () => {
+  await withDialog(songs(250), async ({ table, $, bodyRows, tick, choose, scrollBody }) => {
     table.open(filter);
     const category = $<HTMLSelectElement>('#fivehearts-table select[aria-label="Category"]');
     const summary = $(".fivehearts-table-summary");
-    const pageText = $(".fivehearts-table-page");
-    buttonNamed("Next").click();
+    const showing = $(".fivehearts-table-showing");
+    scrollBody(400);
     await flush();
     tick(bodyRows()[0].querySelector("input")!, true);
     await flush();
-    assert.equal(pageText.textContent, "Page 2 of 3");
+    assert.equal(summary.textContent, "250 songs, 1 selected");
     // Every song has 0 hearts in "fun", so no song matches the default range 1 to 5.
     choose(category, "fun");
     await flush();
-    assert.equal(pageText.textContent, "Page 1 of 1");
+    assert.equal(showing.textContent, "Showing 0 of 0");
     assert.equal(summary.textContent, "0 songs, 0 selected");
   });
 });
 
-test("Play selected plays the checked ids in the sort order, Play all matching plays every row", async () => {
-  await withDialog(songs(250), async ({ table, $, log, buttonNamed, tick, bodyRows }) => {
+test("Play selected plays the checked ids in the sort order, and Play all matching plays every row", async () => {
+  await withDialog(songs(250), async ({ table, $, log, buttonNamed, tick, bodyRows, scrollBody }) => {
     const sorted = sortRows(songs(250), byTitle).map((row) => row.videoId);
     table.open(filter);
     tick($<HTMLInputElement>("#fivehearts-table thead input"), true);
     await flush();
-    buttonNamed("Next").click();
+    scrollBody(400);
     await flush();
-    tick(bodyRows()[0].querySelector("input")!, true);
+    // The 101st row is the first of the second batch.
+    tick(bodyRows()[100].querySelector("input")!, true);
     await flush();
     buttonNamed("Play selected (101)").click();
     assert.deepEqual(log.plays.at(-1), [sorted.slice(0, 101), "given"]);
@@ -293,11 +404,36 @@ test("Play selected follows a reversed sort", async () => {
   });
 });
 
-test("Play all matching, shuffled plays every matching song once with the order shuffle", async () => {
+test("Play selected shuffled plays the checked ids with the shuffle order", async () => {
+  await withDialog(songs(3), async ({ table, log, bodyRows, tick, buttonNamed }) => {
+    table.open(filter);
+    tick(bodyRows()[0].querySelector("input")!, true);
+    await flush();
+    tick(bodyRows()[2].querySelector("input")!, true);
+    await flush();
+    buttonNamed("Play selected shuffled (2)").click();
+    assert.deepEqual(log.plays.at(-1), [["s0", "s2"], "shuffle"]);
+  });
+});
+
+test("Play all matching uses every row, even when only 100 are shown", async () => {
+  await withDialog(songs(250), ({ table, log, bodyRows, buttonNamed }) => {
+    const ids = sortRows(songs(250), byTitle).map((row) => row.videoId);
+    table.open(filter);
+    assert.equal(bodyRows().length, PAGE_SIZE);
+    buttonNamed("Play all matching (250)").click();
+    const [played, order] = log.plays.at(-1)!;
+    assert.equal(order, "given");
+    assert.equal(played.length, 250);
+    assert.deepEqual([...played].sort(), [...ids].sort());
+  });
+});
+
+test("Play all matching shuffled plays every matching song once with the shuffle order", async () => {
   await withDialog(songs(250), ({ table, log, buttonNamed }) => {
     const ids = sortRows(songs(250), byTitle).map((row) => row.videoId);
     table.open(filter);
-    buttonNamed("Play all matching, shuffled (250)").click();
+    buttonNamed("Play all matching shuffled (250)").click();
     const [played, order] = log.plays.at(-1)!;
     assert.equal(order, "shuffle");
     assert.equal(played.length, 250);
@@ -306,22 +442,22 @@ test("Play all matching, shuffled plays every matching song once with the order 
   });
 });
 
-test("loadDetails gets only the untitled ids of the visible page, then the rows redraw", async () => {
+test("loadDetails gets only the untitled ids of the shown rows, then the rows redraw", async () => {
   const source = Array.from({ length: 150 }, (_, i) => song(i, i % 2 === 0 ? "" : `Title ${i}`));
-  await withDialog(source, async ({ table, log, doc, buttonNamed }) => {
+  await withDialog(source, async ({ table, log, doc, scrollBody }) => {
     const sorted = () => sortRows(source, byTitle);
-    const firstPage = untitled(sorted().slice(0, PAGE_SIZE));
+    const firstBatch = untitled(sorted().slice(0, PAGE_SIZE));
     table.open(filter);
     await flush();
-    assert.deepEqual(log.loads, [firstPage]);
-    assert.ok(doc.querySelector(`[aria-label="Select Fetched ${firstPage[0]}"]`));
-    const secondPage = untitled(sorted().slice(PAGE_SIZE));
-    buttonNamed("Next").click();
+    assert.deepEqual(log.loads, [firstBatch]);
+    assert.ok(doc.querySelector(`[aria-label="Select Fetched ${firstBatch[0]}"]`));
+    // The fetched titles moved those rows up the sort; the rows still hidden are the untitled ones left.
+    const remaining = untitled(sorted());
+    scrollBody(400);
     await flush();
     assert.equal(log.loads.length, 2);
-    assert.deepEqual(log.loads[1], secondPage);
-    // The fetched titles moved those rows up the sort, so check the source rather than the visible page.
-    assert.equal(source.find((row) => row.videoId === secondPage[0])!.title, `Fetched ${secondPage[0]}`);
+    assert.deepEqual(log.loads[1], remaining);
+    assert.equal(source.find((row) => row.videoId === firstBatch[0])!.title, `Fetched ${firstBatch[0]}`);
   });
 });
 
