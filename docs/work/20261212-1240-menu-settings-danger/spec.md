@@ -1,6 +1,6 @@
 ---
 id: 20261212-1240-menu-settings-danger
-status: active
+status: done
 created: 2026-12-12T12:40+07:00
 kind: feature
 ---
@@ -31,14 +31,14 @@ because the confirm dialog already exists in this app).
 
 ## Acceptance
 
-- [ ] The main menu lists Settings and Danger, and no longer lists Export ratings or Import ratings. Proof: `npm --prefix extension run test`, the menu panel cases, and the menu screenshot.
-- [ ] The Settings view has a Back button, Export ratings and Import ratings. Back returns to the main list. Export still saves fivehearts-ratings.json as before. Proof: the menu panel cases, and reading that the export code did not change.
-- [ ] The Danger view explains what is deleted and that the synced copy stays, and has a Reset everything button. Proof: the menu panel cases, and the Danger screenshot viewed.
-- [ ] Reset everything is disabled while sync is on, with the text "Turn off Sync with browser account first.". Proof: the menu panel cases and the end-to-end test.
-- [ ] Reset everything asks once. After OK it removes the four device keys and the hearts show Overall with none set. Cancel changes nothing. Proof: the reset cases, and the end-to-end test.
-- [ ] After a reset with sync off, turning sync on brings the ratings back. Proof: the end-to-end test.
-- [ ] The panel opens on the main view, both after a visit to Danger and after closing. Proof: the menu cases.
-- [ ] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals, and the two screenshots viewed.
+- [x] The main menu lists Settings and Danger, and no longer lists Export ratings or Import ratings. Proof: `npm --prefix extension run test`, the menu panel cases, and the menu screenshot.
+- [x] The Settings view has a Back button, Export ratings and Import ratings. Back returns to the main list. Export still saves fivehearts-ratings.json as before. Proof: the menu panel cases, and reading that the export code did not change.
+- [x] The Danger view explains what is deleted and that the synced copy stays, and has a Reset everything button. Proof: the menu panel cases, and the Danger screenshot viewed.
+- [x] Reset everything is disabled while sync is on, with the text "Turn off Sync with browser account first.". Proof: the menu panel cases and the end-to-end test.
+- [x] Reset everything asks once. After OK it removes the four device keys and the hearts show Overall with none set. Cancel changes nothing. Proof: the reset cases, and the end-to-end test.
+- [x] After a reset with sync off, turning sync on brings the ratings back. Proof: the end-to-end test.
+- [x] The panel opens on the main view, both after a visit to Danger and after closing. Proof: the menu cases.
+- [x] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals, and the two screenshots viewed.
 
 ## Out of scope
 
