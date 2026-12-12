@@ -1,8 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { DETAILS_KEY, loadDetails, mergeDetails, saveDetails, type DetailsMap } from "../src/details.ts";
-import { CATEGORY_KEY, STORAGE_KEY, emptyLibrary, setHearts } from "../src/library.ts";
-import { toItems } from "../src/sync.ts";
+import { CATEGORY_KEY, STORAGE_KEY } from "../src/library.ts";
 
 class MemoryStorage {
   items = new Map<string, string>();
@@ -36,12 +35,6 @@ test("the details key is its own, not the library key", () => {
   assert.equal(DETAILS_KEY, "fivehearts.details.v1");
   assert.notEqual(DETAILS_KEY, STORAGE_KEY);
   assert.notEqual(DETAILS_KEY, CATEGORY_KEY);
-});
-
-test("sync output does not carry the details", () => {
-  const library = setHearts(emptyLibrary(), "a", "overall", 3);
-  const text = JSON.stringify(toItems(library));
-  assert.equal(text.includes("title"), false);
 });
 
 test("a null storage loads as an empty map", () => {

@@ -42,26 +42,21 @@ function pngSize(file: string): { width: number; height: number } {
   return { width: bytes.readUInt32BE(16), height: bytes.readUInt32BE(20) };
 }
 
-test("built manifest declares the relay and the page script for YouTube Music only", () => {
+test("built manifest declares the page script for YouTube Music only", () => {
   const manifest = readBuiltManifest();
   assert.equal(manifest.manifest_version, 3);
   assert.equal(manifest.name, "fivehearts");
-  assert.equal(manifest.content_scripts.length, 2);
-  const [relay, page] = manifest.content_scripts;
-  for (const script of manifest.content_scripts) {
-    assert.deepEqual(script.matches, ["https://music.youtube.com/*"]);
-  }
-  assert.deepEqual(relay!.js, ["bridge.js"]);
-  assert.equal(relay!.world, undefined);
-  assert.equal(relay!.run_at, "document_start");
+  assert.equal(manifest.content_scripts.length, 1);
+  const [page] = manifest.content_scripts;
+  assert.deepEqual(page!.matches, ["https://music.youtube.com/*"]);
   assert.deepEqual(page!.js, ["content.js"]);
   assert.equal(page!.world, "MAIN");
   assert.equal(page!.run_at, "document_idle");
 });
 
-test("built manifest asks for storage and nothing else", () => {
+test("built manifest asks for no permissions", () => {
   const manifest = readBuiltManifest();
-  assert.deepEqual(manifest.permissions, ["storage"]);
+  assert.equal(manifest.permissions, undefined);
   assert.equal(manifest.host_permissions, undefined);
 });
 
@@ -83,7 +78,6 @@ test("built manifest names Chrome 111 as the minimum and lists the icons", () =>
 
 test("build writes content.js and icons of the right PNG sizes", () => {
   assert.ok(fs.statSync(path.join(outDir, "content.js")).isFile());
-  assert.ok(fs.statSync(path.join(outDir, "bridge.js")).isFile());
   for (const size of ICON_SIZES) {
     const file = path.join(outDir, "icons", size + ".png");
     assert.deepEqual(pngSize(file), { width: size, height: size });

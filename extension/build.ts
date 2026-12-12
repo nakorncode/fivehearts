@@ -1,4 +1,4 @@
-// Builds the unpacked extension into extension/dist: content.js, bridge.js, manifest.json and icons/.
+// Builds the unpacked extension into extension/dist: content.js, manifest.json and icons/.
 import { build as bundle } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +12,7 @@ export async function build(outDir: string = DEFAULT_OUT_DIR): Promise<void> {
   fs.mkdirSync(outDir, { recursive: true });
 
   await bundle({
-    entryPoints: [path.join(EXTENSION_DIR, "src", "content.ts"), path.join(EXTENSION_DIR, "src", "bridge.ts")],
+    entryPoints: [path.join(EXTENSION_DIR, "src", "content.ts")],
     bundle: true,
     format: "iife",
     target: "chrome111",
