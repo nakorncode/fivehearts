@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { h, render } from "preact";
-import { tableRows, type TableRowsProps } from "../src/table-rows.ts";
+import { searchUrl, tableRows, type TableRowsProps, watchUrl } from "../src/table-rows.ts";
 import type { SongRow, TableSort } from "../src/songtable.ts";
 import { lastPlayedText } from "../src/plays.ts";
 
@@ -171,5 +171,63 @@ test("a header click reports the column, and the select-all change reports the p
     selectAll.checked = true;
     selectAll.dispatchEvent(new dom.window.Event("change"));
     assert.deepEqual(calls.selectPage, [true]);
+  });
+});
+
+test("the title is a link to the watch page of its video id, opening in a new tab with rel noopener", async () => {
+  await withTable({ rows: [song(0)] }, ({ container }) => {
+    const link = container.querySelector<HTMLAnchorElement>("tbody td:nth-child(2) a");
+    assert.ok(link);
+    assert.equal(link.textContent, "Title 0");
+    assert.equal(link.getAttribute("href"), "https://music.youtube.com/watch?v=s0");
+    assert.equal(link.getAttribute("target"), "_blank");
+    assert.equal(link.getAttribute("rel"), "noopener");
+  });
+});
+
+test("the watch URL and the search URL encode their values", () => {
+  assert.equal(watchUrl("aaaaaaaaaaa"), "https://music.youtube.com/watch?v=aaaaaaaaaaa");
+  assert.equal(watchUrl("a b&c"), "https://music.youtube.com/watch?v=a%20b%26c");
+  assert.equal(searchUrl("Your Name"), "https://music.youtube.com/search?q=Your%20Name");
+});
+
+test("the artist and the album link to a search for their name, with spaces and non-ASCII encoded", async () => {
+  const rows: SongRow[] = [{ ...song(0), artist: "Your Name 前前前世", album: "Ado & 夜" }];
+  await withTable({ rows }, ({ container }) => {
+    const artist = container.querySelector<HTMLAnchorElement>("tbody td:nth-child(3) a");
+    const album = container.querySelector<HTMLAnchorElement>("tbody td:nth-child(4) a");
+    assert.equal(artist?.textContent, "Your Name 前前前世");
+    assert.equal(
+      artist?.getAttribute("href"),
+      "https://music.youtube.com/search?q=Your%20Name%20%E5%89%8D%E5%89%8D%E5%89%8D%E4%B8%96",
+    );
+    assert.equal(artist?.getAttribute("target"), "_blank");
+    assert.equal(artist?.getAttribute("rel"), "noopener");
+    assert.equal(album?.textContent, "Ado & 夜");
+    assert.equal(album?.getAttribute("href"), searchUrl("Ado & 夜"));
+    assert.equal(album?.getAttribute("href"), "https://music.youtube.com/search?q=Ado%20%26%20%E5%A4%9C");
+  });
+});
+
+test("an empty artist or album renders plain text with no link", async () => {
+  const rows: SongRow[] = [{ ...song(0), artist: "", album: "" }];
+  await withTable({ rows }, ({ container }) => {
+    const cells = Array.from(container.querySelectorAll("tbody tr")[0].querySelectorAll("td"));
+    assert.equal(cells[2].querySelector("a"), null);
+    assert.equal(cells[2].textContent, "");
+    assert.equal(cells[3].querySelector("a"), null);
+    assert.equal(cells[3].textContent, "");
+  });
+});
+
+test("a click on a link does not change the row's checkbox or report a toggle", async () => {
+  await withTable({ rows: [song(0)] }, ({ container, calls }) => {
+    const box = container.querySelector<HTMLInputElement>("tbody input")!;
+    const link = container.querySelector<HTMLAnchorElement>("tbody td:nth-child(2) a")!;
+    // jsdom does not navigate; the anchor's default action is prevented so the test stays quiet.
+    link.addEventListener("click", (event) => event.preventDefault());
+    link.click();
+    assert.equal(box.checked, false);
+    assert.deepEqual(calls.toggle, []);
   });
 });

@@ -58,6 +58,7 @@ const STYLE = `
 #fivehearts-table button:disabled { opacity: 0.4; }
 #fivehearts-table th button { background: none; padding: 0; font-weight: bold; }
 #fivehearts-table select { font: inherit; color: inherit; background: #303030; border: 0; border-radius: 6px; padding: 2px 6px; }
+#fivehearts-table a { color: inherit; text-decoration: none; } #fivehearts-table a:hover { text-decoration: underline; }
 `;
 
 // The three song columns and the two play columns; the category columns follow them.

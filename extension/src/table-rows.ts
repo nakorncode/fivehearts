@@ -1,5 +1,5 @@
 // The song table's header and rows, drawn with Preact. The component takes props and holds no state.
-import { Fragment, h, type VNode } from "preact";
+import { Fragment, h, type ComponentChild, type VNode } from "preact";
 import { FILLED } from "./library.ts";
 import { lastPlayedText } from "./plays.ts";
 import type { SongRow, TableSort } from "./songtable.ts";
@@ -18,6 +18,16 @@ export type TableRowsProps = {
   onToggle: (videoId: string, on: boolean) => void;
   onSelectPage: (on: boolean) => void;
 };
+
+// The watch page of a song, from its video id.
+export function watchUrl(videoId: string): string {
+  return `https://music.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
+}
+
+// The YouTube Music search for a name, such as an artist or an album.
+export function searchUrl(name: string): string {
+  return `https://music.youtube.com/search?q=${encodeURIComponent(name)}`;
+}
 
 // One heart per point; a song with no hearts in a category shows a dash.
 function heartsText(count: number | undefined): string {
@@ -41,6 +51,19 @@ function cellText(row: SongRow, column: string): string {
   if (column === "plays") return String(row.plays);
   if (column === "lastPlayed") return lastPlayedText(row.lastPlayed);
   return heartsText(Object.hasOwn(row.hearts, column) ? row.hearts[column] : undefined);
+}
+
+// The content of one body cell: the title links to its watch page, and the artist and album link to a search for
+// their name when the name is not empty. Other cells, and an empty name, show plain text.
+function cellContent(row: SongRow, column: string): ComponentChild {
+  const text = cellText(row, column);
+  if (column === "title") {
+    return h("a", { href: watchUrl(row.videoId), target: "_blank", rel: "noopener" }, text);
+  }
+  if ((column === "artist" || column === "album") && text !== "") {
+    return h("a", { href: searchUrl(text), target: "_blank", rel: "noopener" }, text);
+  }
+  return text;
 }
 
 // Returns the thead and the tbody, to be placed inside a table element.
@@ -88,7 +111,7 @@ export function tableRows(props: TableRowsProps): VNode {
           onChange: (event) => onToggle(row.videoId, event.currentTarget.checked),
         }),
       ),
-      ...columns.map(([column]) => h("td", { key: column }, cellText(row, column))),
+      ...columns.map(([column]) => h("td", { key: column }, cellContent(row, column))),
     ),
   );
 

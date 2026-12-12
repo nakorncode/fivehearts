@@ -163,6 +163,13 @@ test("Show songs opens the table on Overall, 1 to 5, sorted by Song ascending", 
   await closeTable();
 });
 
+test("the title link of Sparkle points to its watch page", async () => {
+  await openTable();
+  const titleLink = page.locator("#fivehearts-table tbody tr", { hasText: "Sparkle" }).locator("td:nth-child(2) a");
+  assert.equal(await titleLink.getAttribute("href"), "https://music.youtube.com/watch?v=aaaaaaaaaaa");
+  await closeTable();
+});
+
 test("a press inside the table's panel keeps it open, and a press on the backdrop closes it", async () => {
   await openTable();
   // The footer's summary text sits inside the panel and is not a button, so this press changes nothing.
