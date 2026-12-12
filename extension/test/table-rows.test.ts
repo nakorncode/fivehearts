@@ -10,8 +10,8 @@ const COLUMNS: Array<[string, string]> = [
   ["title", "Song"],
   ["artist", "Artist"],
   ["album", "Album"],
-  ["plays", "Plays here"],
-  ["lastPlayed", "Last played here"],
+  ["plays", "Total played"],
+  ["lastPlayed", "Last played"],
   ["overall", "Label overall"],
   ["fun", "Label fun"],
 ];
@@ -80,14 +80,14 @@ test("the header has one sortable button per column, and aria-sort marks only th
     const buttons = Array.from(container.querySelectorAll("thead button"));
     assert.deepEqual(
       buttons.map((button) => button.textContent),
-      ["Song", "Artist", "Album", "Plays here", "Last played here", "Label overall", "Label fun"],
+      ["Song", "Artist", "Album", "Total played", "Last played", "Label overall", "Label fun"],
     );
     const sortOf = (text: string) => buttons.find((button) => button.textContent === text)!.closest("th")!.getAttribute("aria-sort");
     assert.equal(sortOf("Artist"), "descending");
     assert.equal(sortOf("Song"), "none");
     assert.equal(sortOf("Album"), "none");
-    assert.equal(sortOf("Plays here"), "none");
-    assert.equal(sortOf("Last played here"), "none");
+    assert.equal(sortOf("Total played"), "none");
+    assert.equal(sortOf("Last played"), "none");
     assert.equal(sortOf("Label overall"), "none");
     assert.equal(sortOf("Label fun"), "none");
   });

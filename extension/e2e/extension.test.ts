@@ -399,8 +399,8 @@ test("song plays are counted on this device, shown in the song table, and cleare
 
     // The table shows the new columns; Plays is the fifth cell of a row (checkbox, Song, Artist, Album, Plays).
     await openTable(["Sparkle"]);
-    await columnHeader("Plays here").waitFor();
-    await columnHeader("Last played here").waitFor();
+    await columnHeader("Total played").waitFor();
+    await columnHeader("Last played").waitFor();
     const songA = page.locator("#fivehearts-table tbody tr", { hasText: "Sparkle" });
     assert.equal((await songA.locator("td:nth-child(5)").textContent())?.trim(), "1");
     await page.screenshot({ path: path.join(SHOTS, "plays.png") });

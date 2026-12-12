@@ -71,8 +71,8 @@ const SONG_COLUMNS: Array<[string, string]> = [
   ["title", "Song"],
   ["artist", "Artist"],
   ["album", "Album"],
-  ["plays", "Plays here"],
-  ["lastPlayed", "Last played here"],
+  ["plays", "Total played"],
+  ["lastPlayed", "Last played"],
 ];
 
 export function createTableDialog(host: TableHost): TableDialog {

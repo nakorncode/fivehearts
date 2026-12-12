@@ -130,7 +130,7 @@ test("the dialog has its role and label, the header texts, and a row per song", 
     assert.equal(root.parentElement, doc.body);
     assert.ok(root.querySelector(".fivehearts-table-panel"), "the table sits in a panel");
     const heads = Array.from(doc.querySelectorAll("#fivehearts-table th")).map((th) => th.textContent);
-    assert.deepEqual(heads, ["", "Song", "Artist", "Album", "Plays here", "Last played here", "Label overall", "Label fun"]);
+    assert.deepEqual(heads, ["", "Song", "Artist", "Album", "Total played", "Last played", "Label overall", "Label fun"]);
     assert.equal(bodyRows().length, 3);
     // The default sort is Song ascending, so the second row is song 1.
     const cells = Array.from(bodyRows()[1].querySelectorAll("td")).map((td) => td.textContent);
