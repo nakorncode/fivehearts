@@ -4,7 +4,7 @@ Optional notes on what may come next. Status follows each row's Work and is writ
 
 The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the vision](VISION.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by R37. The release phase stays last.
 
-Highest id used: R47
+Highest id used: R55
 
 ## 5. Compact view
 
@@ -30,6 +30,19 @@ Highest id used: R47
 | R45 | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | 20261211-1554-song-datatable | done |
 | R46 | Make categories.test flush after a change, then drop the synchronous paint in menu.ts | 20261212-0954-menu-async-render | done |
 | R47 | Count plays on this device for every song, show them in the song table with the last play time, and add a reset for the total views | 20261212-1300-play-history | done |
+
+## Song table
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R48 | Link the song title to its YouTube Music watch page, and the artist and album to a YouTube Music search by name | none | not started |
+| R49 | Make All the default category in the song table, and count hearts from every category | none | not started |
+| R50 | Set a song's hearts directly on its table row | none | not started |
+| R51 | Show a sort arrow on the sorted column, with its direction | none | not started |
+| R52 | Rename the Plays here and Last played here headers to Total played and Last played; the data stays on this device | none | not started |
+| R53 | Full table mode with small album art; the current table stays as the compact mode | none | not started |
+| R54 | Polish the UI with the installed frontend-design skill | none | not started |
+| R55 | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | none | not started |
 
 ## 9. Release (always last)
 
@@ -99,3 +112,11 @@ Found in the interview of R42 (plan step 2). The saves in `extension/src/library
 ### R46
 
 Kept from `20261211-1734-ui-framework` (review F2). `extension/test/categories.test.ts` belongs to no task of that item and reads the menu panel right after a change, so `paint()` in `extension/src/menu.ts` renders synchronously. The test would flush instead, and the synchronous paint would go.
+
+### R48
+
+Artist and album have no ids stored, so they link to a search by name. A link to the artist or album page would need the ids, which the extension does not keep today (assumption).
+
+### R53
+
+The album art source is not known. The page's queue data may hold a thumbnail; check that first, with a research record, before the table changes.
