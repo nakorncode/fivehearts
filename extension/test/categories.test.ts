@@ -42,6 +42,8 @@ function page(stored: object | null) {
 }
 
 const press = (document: Document, label: string) => document.querySelector<HTMLButtonElement>(`button[aria-label="${label}"]`)!.click();
+// The menu renders through the framework after a change, so a check reads the DOM after one turn.
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
 test("renaming moves the hearts and refuses a taken or empty name", () => {
   const next = renameCategory(library, "fun", " Party ");
@@ -97,7 +99,7 @@ test("choosing a category changes the hearts shown on the page", () => {
   }
 });
 
-test("the menu opens from the logo and closes on Escape or a click outside", () => {
+test("the menu opens from the logo and closes on Escape or a click outside", async () => {
   const { dom, run, document } = page(library);
   try {
     run();
@@ -105,16 +107,20 @@ test("the menu opens from the logo and closes on Escape or a click outside", () 
     const menu = document.querySelector<HTMLElement>(".fivehearts-menu")!;
     assert.equal(menu.hidden, true);
     logo.click();
+    await flush();
     assert.equal(menu.hidden, false);
     logo.dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+    await flush();
     assert.equal(menu.hidden, true);
     logo.click();
     document.body.click();
+    await flush();
     assert.equal(menu.hidden, true);
     logo.click();
     const stops = document.body.appendChild(document.createElement("button"));
     stops.addEventListener("click", (event) => event.stopPropagation());
     stops.click();
+    await flush();
     assert.equal(menu.hidden, true);
   } finally {
     dom.window.close();

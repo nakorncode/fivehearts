@@ -8,6 +8,9 @@ type Log = {
   shows: number[];
 };
 
+// The menu renders through the framework after a change, so a check reads the DOM after one turn.
+const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+
 // Builds the menu on a fresh page with a host stub that records the Show songs clicks.
 function setup() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
@@ -44,19 +47,20 @@ function setup() {
 }
 
 // Runs the check on a fresh menu and always closes the page afterwards.
-function withMenu(run: (page: ReturnType<typeof setup>) => void): void {
+async function withMenu(run: (page: ReturnType<typeof setup>) => void | Promise<void>): Promise<void> {
   const page = setup();
   try {
-    run(page);
+    await run(page);
   } finally {
     page.dom.window.close();
     Reflect.deleteProperty(globalThis, "document");
   }
 }
 
-test("the menu lists Show songs and no Play by hearts, Back button or browse panel", () => {
-  withMenu(({ $, doc }) => {
+test("the menu lists Show songs and no Play by hearts, Back button or browse panel", async () => {
+  await withMenu(async ({ $, doc }) => {
     $(".fivehearts-logo").click();
+    await flush();
     assert.equal($(".fivehearts-show-songs").textContent, "Show songs ›");
     assert.equal(doc.querySelector(".fivehearts-open-browse"), null);
     assert.equal(doc.querySelector(".fivehearts-back"), null);
@@ -72,20 +76,22 @@ test("Overall is shown by its name while its value stays overall", () => {
   });
 });
 
-test("Show songs opens the table with no argument, so no filter comes from the menu", () => {
-  withMenu(({ $, log }) => {
+test("Show songs opens the table with no argument, so no filter comes from the menu", async () => {
+  await withMenu(({ $, log }) => {
     $(".fivehearts-logo").click();
     $(".fivehearts-show-songs").click();
     assert.deepEqual(log.shows, [0]);
   });
 });
 
-test("the chip shows Overall, then the name of a category that becomes active", () => {
-  withMenu(({ $, byText }) => {
+test("the chip shows Overall, then the name of a category that becomes active", async () => {
+  await withMenu(async ({ $, byText }) => {
     assert.equal($(".fivehearts-chip").textContent, "Overall");
     $(".fivehearts-logo").click();
     $(".fivehearts-create").click();
+    await flush();
     byText(".fivehearts-pick", "fun").click();
+    await flush();
     assert.equal($(".fivehearts-chip").textContent, "fun");
   });
 });
