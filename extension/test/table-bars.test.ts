@@ -101,17 +101,44 @@ test("the hearts selects offer the options 1 to 5 and show the filter values", a
   });
 });
 
-test("the category select lists the categories with their labels and shows the filter category", async () => {
+test("the category select lists All first, then the categories with their labels, and shows the filter category", async () => {
   await withBars({ filter: { category: "fun", lowest: 1, highest: 5 } }, ({ container }) => {
     const category = container.querySelector<HTMLSelectElement>('select[aria-label="Category"]')!;
     assert.deepEqual(
       Array.from(category.options).map((option) => [option.value, option.textContent]),
       [
+        ["", "All"],
         ["overall", "Label overall"],
         ["fun", "Label fun"],
       ],
     );
     assert.equal(category.value, "fun");
+  });
+});
+
+test("the category select shows All when the filter category is null", async () => {
+  await withBars({ filter: { category: null, lowest: 1, highest: 5 } }, ({ container }) => {
+    const category = container.querySelector<HTMLSelectElement>('select[aria-label="Category"]')!;
+    assert.equal(category.value, "");
+  });
+});
+
+test("choosing All in the category select reports the filter with a null category", async () => {
+  await withBars({ filter: { category: "fun", lowest: 2, highest: 4 } }, ({ container, dom, calls }) => {
+    const category = container.querySelector<HTMLSelectElement>('select[aria-label="Category"]')!;
+    category.value = "";
+    category.dispatchEvent(new dom.window.Event("change"));
+    assert.deepEqual(calls.filter, [{ category: null, lowest: 2, highest: 4 }]);
+  });
+});
+
+test("a category named All keeps its own name in the select and in the filter", async () => {
+  await withBars({ filter: { category: "All", lowest: 1, highest: 5 }, categories: [["All", "Label All"]] }, ({ container, dom, calls }) => {
+    const category = container.querySelector<HTMLSelectElement>('select[aria-label="Category"]')!;
+    assert.equal(category.value, "All");
+    category.value = "All";
+    category.dispatchEvent(new dom.window.Event("change"));
+    assert.deepEqual(calls.filter, [{ category: "All", lowest: 1, highest: 5 }]);
   });
 });
 

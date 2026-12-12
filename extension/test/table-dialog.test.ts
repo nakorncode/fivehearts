@@ -30,10 +30,11 @@ const byTitle: TableSort = { column: "title", direction: "asc" };
 // The dialog renders through the framework after a change, so a check reads the DOM after one turn.
 const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 
-// Mirrors the filter that the real rows() applies: a song counts when its hearts in the category are in range.
+// Mirrors the filter that the real rows() applies: a song counts when its hearts in the category are in range,
+// and under All when any category's hearts are.
 function inRange(row: SongRow, f: TableFilter): boolean {
-  const hearts = row.hearts[f.category] ?? 0;
-  return hearts >= f.lowest && hearts <= f.highest;
+  const counts = f.category === null ? Object.values(row.hearts) : [row.hearts[f.category] ?? 0];
+  return counts.some((hearts) => hearts >= f.lowest && hearts <= f.highest);
 }
 
 // Builds the dialog on a fresh page. loadDetails fills in the titles of the source rows, and rows() copies them.

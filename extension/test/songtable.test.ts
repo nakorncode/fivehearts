@@ -57,6 +57,46 @@ test("tableRows reads the date of the category it filters on", () => {
   assert.equal(rows[0]!.loved, undefined);
 });
 
+test("tableRows with All keeps a song rated in any category, and drops a song rated 0 everywhere", () => {
+  let library = twoCategories();
+  library = { ...library, ratings: { ...library.ratings, z: {} } };
+  const rows = tableRows(library, {}, null, 1, 5, {});
+  assert.deepEqual(
+    rows.map((row) => row.videoId),
+    ["a", "b", "c", "d"],
+  );
+  assert.deepEqual(rows[0]!.hearts, { overall: 2, Sad: 5 });
+});
+
+test("tableRows with All keeps a song rated 5 in one category and 0 in the others, for the range 5 to 5", () => {
+  let library: Library = { ...emptyLibrary(), categories: ["Sad"] };
+  library = setHearts(library, "a", "Sad", 5);
+  library = setHearts(library, "b", "overall", 4);
+  assert.deepEqual(
+    tableRows(library, {}, null, 5, 5, {}).map((row) => row.videoId),
+    ["a"],
+  );
+});
+
+test("tableRows with All reads the loved dates from Overall", () => {
+  let library = twoCategories();
+  library = setLoved(library, "b", "overall", 1700000000);
+  library = setLoved(library, "a", "Sad", 1600000000);
+  const rows = tableRows(library, {}, null, 1, 5, {});
+  assert.equal(rows[1]!.loved, 1700000000);
+  assert.equal(rows[0]!.loved, undefined);
+});
+
+test("tableRows filters a category named All by that category's own hearts", () => {
+  let library: Library = { ...emptyLibrary(), categories: ["All"] };
+  library = setHearts(library, "a", "All", 3);
+  library = setHearts(library, "b", "overall", 5);
+  library = setLoved(library, "a", "All", 1600000000);
+  const rows = tableRows(library, {}, "All", 1, 5, {});
+  assert.deepEqual(rows.map((row) => row.videoId), ["a"]);
+  assert.equal(rows[0]!.loved, 1600000000);
+});
+
 test("tableRows gives the count and the last play time of a played song", () => {
   const plays: PlaysMap = { a: { total: 3, last: 1700000000000 } };
   const rows = tableRows(twoCategories(), {}, "overall", 1, 5, plays);

@@ -16,6 +16,8 @@ import {
   exportText,
   parseImport,
   mergeLibrary,
+  selectSongs,
+  setLoved,
 } from "../src/library.ts";
 import type { Library, StorageLike } from "../src/library.ts";
 
@@ -192,6 +194,39 @@ test("addCategory does not mutate the argument library", () => {
   assert.equal(result.error, null);
   assert.deepEqual(result.library?.categories, ["Calm", "Workout"]);
   assert.equal(JSON.stringify(rated), before);
+});
+
+test("selectSongs with All keeps a song rated in any category within the range", () => {
+  let library: Library = { version: 1, categories: ["Sad"], ratings: {} };
+  library = setHearts(library, "a", "Sad", 5);
+  library = setHearts(library, "b", "overall", 5);
+  library = setHearts(library, "c", "Sad", 1);
+  assert.deepEqual(selectSongs(library, null, 5, 5).map((song) => song.videoId), ["a", "b"]);
+  assert.deepEqual(selectSongs(library, null, 1, 5).map((song) => song.videoId), ["a", "b", "c"]);
+  assert.deepEqual(selectSongs(library, null, 2, 4).map((song) => song.videoId), []);
+});
+
+test("selectSongs with All drops a song rated 0 in every category", () => {
+  const library: Library = { version: 1, categories: ["Sad"], ratings: { z: {} } };
+  assert.deepEqual(selectSongs(library, null, 1, 5), []);
+});
+
+test("selectSongs with All reads the loved dates from Overall", () => {
+  let library: Library = { version: 1, categories: ["Sad"], ratings: {} };
+  library = setHearts(library, "a", "Sad", 3);
+  library = setHearts(library, "a", "overall", 2);
+  library = setLoved(library, "a", "Sad", 1600000000);
+  library = setLoved(library, "a", "overall", 1700000000);
+  assert.deepEqual(selectSongs(library, null, 1, 5), [{ videoId: "a", loved: 1700000000 }]);
+  assert.deepEqual(selectSongs(library, "Sad", 1, 5), [{ videoId: "a", loved: 1600000000 }]);
+});
+
+test("selectSongs filters a category named All by that category's own hearts", () => {
+  let library: Library = { version: 1, categories: ["All"], ratings: {} };
+  library = setHearts(library, "a", "All", 3);
+  library = setHearts(library, "b", "overall", 4);
+  assert.deepEqual(selectSongs(library, "All", 1, 5).map((song) => song.videoId), ["a"]);
+  assert.deepEqual(selectSongs(library, null, 1, 5).map((song) => song.videoId), ["a", "b"]);
 });
 
 test("categoryNames lists overall first, then names once each", () => {

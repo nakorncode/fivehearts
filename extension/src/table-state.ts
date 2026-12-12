@@ -2,8 +2,8 @@
 import { signal, type Signal } from "@preact/signals";
 import { PAGE_SIZE, sortRows, type SongRow, type TableSort } from "./songtable.ts";
 
-// The filter of the song table; the dialog module re-exports it.
-export type TableFilter = { category: string; lowest: number; highest: number };
+// The filter of the song table; the dialog module re-exports it. A null category is All.
+export type TableFilter = { category: string | null; lowest: number; highest: number };
 
 export type TableState = {
   filter: Signal<TableFilter>;
@@ -24,7 +24,7 @@ export function nextSort(current: TableSort, column: string): TableSort {
 
 export function createTableState(): TableState {
   return {
-    filter: signal<TableFilter>({ category: "", lowest: 1, highest: 5 }),
+    filter: signal<TableFilter>({ category: null, lowest: 1, highest: 5 }),
     sort: signal<TableSort>({ column: "title", direction: "asc" }),
     shown: signal(PAGE_SIZE),
     selected: signal(new Set<string>()),

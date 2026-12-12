@@ -1,5 +1,5 @@
 // Pure rows, paging and selection for the song table. No storage or DOM calls.
-import { categoryNames, getHearts, getLoved, selectSongs, type Library } from "./library.ts";
+import { CATEGORY, categoryNames, getHearts, getLoved, selectSongs, type Library } from "./library.ts";
 import type { DetailsMap } from "./details.ts";
 import type { PlaysMap } from "./plays.ts";
 
@@ -19,11 +19,12 @@ export type SongRow = {
 export const PAGE_SIZE = 100;
 
 // The songs the filter selects, in selectSongs order. A song without details has empty text.
-// A song without a play entry has 0 plays and 0 as its last play time.
+// A song without a play entry has 0 plays and 0 as its last play time. A null category is All, and its
+// loved dates are Overall's.
 export function tableRows(
   library: Library,
   details: DetailsMap,
-  category: string,
+  category: string | null,
   lowest: number,
   highest: number,
   plays: PlaysMap,
@@ -44,7 +45,7 @@ export function tableRows(
       album: known?.album ?? "",
       plays: played?.total ?? 0,
       lastPlayed: played?.last ?? 0,
-      loved: getLoved(library, song.videoId, category),
+      loved: getLoved(library, song.videoId, category ?? CATEGORY),
       hearts,
     };
   });

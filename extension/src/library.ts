@@ -242,12 +242,22 @@ export function addCategory(library: Library, name: unknown): { library: Library
 }
 
 // The songs whose hearts in the category lie within lowest and highest, with their dates.
-export function selectSongs(library: Library, category: string, lowest: number, highest: number): Array<{ videoId: string; loved: number | undefined }> {
+// A null category is All: a song counts when any known category's hearts lie in range, and its date is Overall's.
+export function selectSongs(
+  library: Library,
+  category: string | null,
+  lowest: number,
+  highest: number,
+): Array<{ videoId: string; loved: number | undefined }> {
+  const inRange = (hearts: number) => hearts > 0 && hearts >= lowest && hearts <= highest;
+  if (category === null) {
+    const names = categoryNames(library);
+    return Object.keys(library.ratings)
+      .filter((videoId) => names.some((name) => inRange(getHearts(library, videoId, name))))
+      .map((videoId) => ({ videoId, loved: getLoved(library, videoId, CATEGORY) }));
+  }
   return Object.keys(library.ratings)
-    .filter((videoId) => {
-      const hearts = getHearts(library, videoId, category);
-      return hearts > 0 && hearts >= lowest && hearts <= highest;
-    })
+    .filter((videoId) => inRange(getHearts(library, videoId, category)))
     .map((videoId) => ({ videoId, loved: getLoved(library, videoId, category) }));
 }
 

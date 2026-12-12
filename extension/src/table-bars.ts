@@ -50,10 +50,14 @@ export function tableBars(props: TableBarsProps): VNode {
       "select",
       {
         "aria-label": "Category",
-        value: filter.category,
-        onChange: (event: Event) => onFilter({ ...filter, category: selectValue(event) }),
+        value: filter.category ?? "",
+        onChange: (event: Event) => {
+          const value = selectValue(event);
+          onFilter({ ...filter, category: value === "" ? null : value });
+        },
       },
-      categories.map(([name, label]) => h("option", { key: name, value: name }, label)),
+      // All comes first and has the value "", which means null in the filter.
+      [["", "All"] as [string, string], ...categories].map(([name, label]) => h("option", { key: name, value: name }, label)),
     ),
     h("span", null, "Lowest hearts"),
     h(

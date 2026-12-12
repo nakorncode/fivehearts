@@ -22,7 +22,7 @@ test("nextSort on the same column flips the direction", () => {
 
 test("createTableState holds the signals with the initial filter, sort and a shown count of 100", () => {
   const state = createTableState();
-  assert.deepEqual(state.filter.value, { category: "", lowest: 1, highest: 5 });
+  assert.deepEqual(state.filter.value, { category: null, lowest: 1, highest: 5 });
   assert.deepEqual(state.sort.value, { column: "title", direction: "asc" });
   assert.equal(state.shown.value, 100);
   assert.deepEqual([...state.selected.value], []);
