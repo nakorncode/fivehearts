@@ -92,9 +92,9 @@ test("typedMatches returns true for the exact phrase", () => {
   assert.equal(typedMatches("delete views", VIEWS_PHRASE), true);
 });
 
-test("typedMatches returns true for the exact phrase with spaces around it", () => {
-  assert.equal(typedMatches("  delete everything  ", EVERYTHING_PHRASE), true);
-  assert.equal(typedMatches("\tdelete views ", VIEWS_PHRASE), true);
+test("typedMatches refuses the phrase with spaces around it", () => {
+  assert.equal(typedMatches("  delete everything  ", EVERYTHING_PHRASE), false);
+  assert.equal(typedMatches("\tdelete views ", VIEWS_PHRASE), false);
 });
 
 test("typedMatches returns false for each phrase typed against the other one", () => {

@@ -210,8 +210,11 @@ export function startPage(): void {
   const RESET_BLOCKED = "Could not delete: browser storage is blocked.";
   const RESET_DONE = "Everything on this device was deleted.";
   const RESET_MEMORY_ONLY = "Cleared this page only: browser storage is blocked, so nothing stored was deleted.";
-  // Shown in the menu's status line when a typed phrase is not typed exactly, or the prompt is cancelled.
-  const RESET_NOT_CONFIRMED = "Nothing was deleted: type the phrase exactly to confirm.";
+  // Shown in the menu's status line when the typed phrase is not typed exactly, or the prompt is cancelled.
+  const RESET_NOT_CONFIRMED_EVERYTHING =
+    "Nothing was deleted. Type \"delete everything\" exactly, in lowercase with no extra words or spaces, to confirm.";
+  const RESET_NOT_CONFIRMED_VIEWS =
+    "Nothing was deleted. Type \"delete views\" exactly, in lowercase with no extra words or spaces, to confirm.";
 
   // Shown in the menu's status line when Reset total views is accepted.
   const PLAYS_DELETED = "Play counts were deleted.";
@@ -224,9 +227,11 @@ export function startPage(): void {
       menu.status(RESET_NEEDS_SYNC_OFF);
       return;
     }
-    const answer = window.prompt("Type delete everything to delete everything on this device. This cannot be undone.");
+    const answer = window.prompt(
+      "Type \"delete everything\" exactly to confirm.\n\nThis deletes every rating, category, song detail and loved date on this device. It cannot be undone.",
+    );
     if (!typedMatches(answer, EVERYTHING_PHRASE)) {
-      menu.status(RESET_NOT_CONFIRMED);
+      menu.status(RESET_NOT_CONFIRMED_EVERYTHING);
       return;
     }
     try {
@@ -251,9 +256,11 @@ export function startPage(): void {
 
   // Deletes the play counts on this device after the user confirms. Ratings and songs are left as they are.
   function resetViews(): void {
-    const answer = window.prompt("Type delete views to delete every play count on this device. Ratings and songs stay.");
+    const answer = window.prompt(
+      "Type \"delete views\" exactly to confirm.\n\nThis deletes every play count on this device. Ratings and songs stay.",
+    );
     if (!typedMatches(answer, VIEWS_PHRASE)) {
-      menu.status(RESET_NOT_CONFIRMED);
+      menu.status(RESET_NOT_CONFIRMED_VIEWS);
       return;
     }
     menu.status(resetPlays(detailsStore) ? PLAYS_DELETED : PLAYS_BLOCKED);

@@ -290,7 +290,7 @@ test("Danger reset removes this device's ratings, and turning sync on afterwards
     page.once("dialog", (dialog) => void dialog.accept("delete"));
     await page.locator("button.fivehearts-reset").click();
     await page.locator(".fivehearts-sync-status", {
-      hasText: "Nothing was deleted: type the phrase exactly to confirm.",
+      hasText: "Nothing was deleted. Type \"delete everything\" exactly, in lowercase with no extra words or spaces, to confirm.",
     }).waitFor({ state: "attached" });
     assert.deepEqual((await library()).ratings, saved.ratings);
 

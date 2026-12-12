@@ -18,10 +18,11 @@ export function clearDevice(storage: { removeItem(key: string): void }): void {
 export const EVERYTHING_PHRASE = "delete everything";
 export const VIEWS_PHRASE = "delete views";
 
-// True only when the typed answer, with spaces at both ends trimmed, equals the phrase. A null answer means Cancel.
+// True only when the typed answer equals the phrase exactly: same letters, lowercase, no extra spaces. A null answer
+// means Cancel.
 export function typedMatches(answer: string | null, phrase: string): boolean {
   if (answer === null) {
     return false;
   }
-  return answer.trim() === phrase;
+  return answer === phrase;
 }
