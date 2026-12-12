@@ -1,6 +1,6 @@
 ---
 id: 20261212-1814-table-sort-arrows
-status: active
+status: done
 created: 2026-12-12T18:14:00+07:00
 kind: feature
 ---
@@ -22,11 +22,11 @@ direction. The owner asked for an icon that shows both. Roadmap row R51.
 
 ## Acceptance
 
-- [ ] The sorted header shows an up triangle when `aria-sort` is ascending and a down triangle when it is descending. Checked by an end-to-end test that reads the border widths of the header button's `::after`.
-- [ ] The other headers show no triangle. Checked by the same end-to-end test.
-- [ ] The header text and the accessible names are unchanged, so the existing tests pass without a change to their expected text. Checked by the end-to-end suite.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
+- [x] The sorted header shows an up triangle when `aria-sort` is ascending and a down triangle when it is descending. Checked by an end-to-end test that reads the border widths of the header button's `::after`.
+- [x] The other headers show no triangle. Checked by the same end-to-end test.
+- [x] The header text and the accessible names are unchanged, so the existing tests pass without a change to their expected text. Checked by the end-to-end suite.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, and the table screenshot is looked at.
 
 ## Out of scope
 
