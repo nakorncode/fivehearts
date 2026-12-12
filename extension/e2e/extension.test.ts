@@ -135,6 +135,22 @@ async function openTable(titles: string[] = ["Sparkle", "前前前世"]): Promis
   }
 }
 
+// Opens the Settings view, where the sync checkbox sits. The menu is opened only when closed, from the main list.
+async function openSettings(): Promise<void> {
+  if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
+    await menuLogo().click();
+  }
+  await page.locator("button.fivehearts-to-settings").click();
+  await page.locator("input.fivehearts-sync").waitFor({ state: "attached" });
+}
+
+// Opens the Danger view from Settings, where the two resets sit.
+async function openDanger(): Promise<void> {
+  await openSettings();
+  await page.locator("button.fivehearts-to-danger").click();
+  await page.locator("button.fivehearts-reset").waitFor({ state: "attached" });
+}
+
 async function closeTable(): Promise<void> {
   await page.keyboard.press("Escape");
   assert.equal(await page.locator("#fivehearts-table").count(), 0);
@@ -253,10 +269,8 @@ test("Danger reset removes this device's ratings, and turning sync on afterwards
     const saved = await library();
     assert.equal(saved.ratings.aaaaaaaaaaa.overall, 5);
 
-    // Turns sync on from the main list; the status then shows Synced.
-    if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
-      await menuLogo().click();
-    }
+    // Turns sync on from Settings; the status then shows Synced.
+    await openSettings();
     await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
     await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
 
@@ -266,30 +280,47 @@ test("Danger reset removes this device's ratings, and turning sync on afterwards
     await page.getByText("Turn off Sync with browser account first.").waitFor();
     await page.screenshot({ path: path.join(SHOTS, "danger.png") });
 
-    // Back to the main list, then turns sync off.
+    // Back to Settings, then turns sync off.
     await page.locator("button.fivehearts-back").click();
     await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
     await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === "off");
 
-    // Reset everything asks once; OK removes this device's ratings.
+    // Reset everything asks for the typed phrase. A wrong answer deletes nothing and shows the notice.
     await page.locator("button.fivehearts-to-danger").click();
-    page.once("dialog", (dialog) => dialog.accept());
+    page.once("dialog", (dialog) => void dialog.accept("delete"));
+    await page.locator("button.fivehearts-reset").click();
+    await page.locator(".fivehearts-sync-status", {
+      hasText: "Nothing was deleted: type the phrase exactly to confirm.",
+    }).waitFor({ state: "attached" });
+    assert.deepEqual((await library()).ratings, saved.ratings);
+
+    // The exact phrase deletes this device's ratings.
+    page.once("dialog", (dialog) => void dialog.accept("delete everything"));
     await page.locator("button.fivehearts-reset").click();
     await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") === null);
     const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
     assert.equal(await heart.textContent(), EMPTY);
 
-    // Back to the main list, then turns sync on again: the synced copy brings the ratings back.
+    // Back to Settings, then turns sync on again: the synced copy brings the ratings back.
     await page.locator("button.fivehearts-back").click();
     await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
     await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
     await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") !== null);
     assert.deepEqual((await library()).ratings, saved.ratings);
   } finally {
-    // Leaves sync off for the next test.
+    // Leaves sync off for the next test, then closes the menu, so the next test starts with it closed.
+    // The menu may be open on any view and a failed step may leave it in Danger, so it is closed first:
+    // opening it again shows the main list, and openSettings() then reaches the checkbox.
+    if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
+      await menuLogo().click();
+    }
     if ((await page.evaluate(() => localStorage.getItem("fivehearts.sync.v1"))) === "on") {
+      await openSettings();
       await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
       await page.waitForFunction(() => localStorage.getItem("fivehearts.sync.v1") === "off");
+    }
+    if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
+      await menuLogo().click();
     }
   }
 });
@@ -335,18 +366,16 @@ test("song plays are counted on this device, shown in the song table, and cleare
     await page.screenshot({ path: path.join(SHOTS, "plays.png") });
     await closeTable();
 
-    // Reset total views asks once; OK removes the play counts and leaves the ratings.
+    // Reset total views asks for the typed phrase; the exact phrase removes the play counts and leaves the ratings.
     const ratings = (await library()).ratings;
-    if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
-      await menuLogo().click();
-    }
-    await page.locator("button.fivehearts-to-settings").click();
-    page.once("dialog", (dialog) => dialog.accept());
+    await openDanger();
+    page.once("dialog", (dialog) => void dialog.accept("delete views"));
     await page.locator("button.fivehearts-reset-plays").click();
     await page.waitForFunction(() => localStorage.getItem("fivehearts.plays.v1") === null);
     assert.deepEqual((await library()).ratings, ratings);
 
-    // Back to the main list, then closes the menu.
+    // Back to Settings, then back to the main list, then closes the menu.
+    await page.locator("button.fivehearts-back").click();
     await page.locator("button.fivehearts-back").click();
     if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
       await menuLogo().click();
@@ -364,6 +393,7 @@ test("song plays are counted on this device, shown in the song table, and cleare
 
 test("ratings come back from the browser's sync store after the site data is cleared", async () => {
   const saved = await library();
+  await openSettings();
   await page.locator("input.fivehearts-sync").evaluate((box: HTMLInputElement) => box.click());
   await page.locator(".fivehearts-sync-status", { hasText: "Synced" }).waitFor({ state: "attached" });
   await page.evaluate(() => {
