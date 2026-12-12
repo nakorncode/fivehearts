@@ -1,6 +1,6 @@
 ---
 id: 20261212-1425-typed-phrase-wording
-status: active
+status: done
 created: 2026-12-12T14:25+07:00
 kind: change
 ---
@@ -26,11 +26,11 @@ rule that Cancel and any other text delete nothing still holds.
 
 ## Acceptance
 
-- [ ] The everything prompt and the views prompt read as D1, with the phrase in quotes first. Proof: read in `extension/src/page.ts`.
-- [ ] The two notices read as D2, one per reset. Proof: read in `extension/src/page.ts`, and the end-to-end Danger test checks the everything notice.
-- [ ] `typedMatches` is exact as D3: a phrase with a space at either end, and a phrase in another case, return false. Proof: unit tests in `extension/test/reset.test.ts` ran and passed.
-- [ ] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals.
-- [ ] A reviewer pass on the deletion guard before the merge. Proof: review.md, read.
+- [x] The everything prompt and the views prompt read as D1, with the phrase in quotes first. Proof: read in `extension/src/page.ts`.
+- [x] The two notices read as D2, one per reset. Proof: read in `extension/src/page.ts`, and the end-to-end Danger test checks the everything notice.
+- [x] `typedMatches` is exact as D3: a phrase with a space at either end, and a phrase in another case, return false. Proof: unit tests in `extension/test/reset.test.ts` ran and passed.
+- [x] `npm --prefix extension run check` exits 0 with every test passing, and `npm --prefix extension run e2e` exits 0 with every test passing. Proof: both output files, read for their totals.
+- [x] A reviewer pass on the deletion guard before the merge. Proof: review.md, read.
 
 ## Out of scope
 
