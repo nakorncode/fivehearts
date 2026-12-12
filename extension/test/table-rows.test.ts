@@ -131,6 +131,14 @@ test("a click on button n calls onRate with the song, the category and n, and a 
   });
 });
 
+test("a heart button of an untitled row is labelled with the video id", async () => {
+  await withTable({ rows: [song(0, "")] }, ({ container }) => {
+    const labels = Array.from(container.querySelectorAll("tbody button")).map((button) => button.getAttribute("aria-label"));
+    assert.equal(labels[0], "Rate 1 of 5 hearts: s0, Label overall");
+    assert.equal(labels[9], "Rate 5 of 5 hearts: s0, Label fun");
+  });
+});
+
 test("each heart button is labelled with its level, the song title and the category label", async () => {
   await withTable({ rows: [song(0)] }, ({ container }) => {
     const labels = Array.from(container.querySelectorAll("tbody button")).map((button) => button.getAttribute("aria-label"));
