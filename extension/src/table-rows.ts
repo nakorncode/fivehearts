@@ -1,6 +1,7 @@
 // The song table's header and rows, drawn with Preact. The component takes props and holds no state.
 import { Fragment, h, type VNode } from "preact";
 import { FILLED } from "./library.ts";
+import { lastPlayedText } from "./plays.ts";
 import type { SongRow, TableSort } from "./songtable.ts";
 
 export type TableRowsProps = {
@@ -31,11 +32,14 @@ function ariaSort(sort: TableSort, column: string): string {
   return sort.direction === "asc" ? "ascending" : "descending";
 }
 
-// The text of one body cell: the three song columns show their text, a category shows its hearts.
+// The text of one body cell: the three song columns show their text, the two play columns show their count and
+// last play date, and a category shows its hearts.
 function cellText(row: SongRow, column: string): string {
   if (column === "title") return row.title;
   if (column === "artist") return row.artist;
   if (column === "album") return row.album;
+  if (column === "plays") return String(row.plays);
+  if (column === "lastPlayed") return lastPlayedText(row.lastPlayed);
   return heartsText(Object.hasOwn(row.hearts, column) ? row.hearts[column] : undefined);
 }
 

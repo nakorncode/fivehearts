@@ -5,7 +5,7 @@ import type { SongRow } from "../src/songtable.ts";
 import type { TableFilter } from "../src/table-state.ts";
 
 function row(videoId: string, title: string, artist: string, hearts: Record<string, number> = {}): SongRow {
-  return { videoId, title, artist, album: "", loved: undefined, hearts };
+  return { videoId, title, artist, album: "", plays: 0, lastPlayed: 0, loved: undefined, hearts };
 }
 
 const FILTER: TableFilter = { category: "overall", lowest: 2, highest: 4 };

@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { pageOf, setAll, sortRows, tableRows, toggle, untitled, type SongRow } from "../src/songtable.ts";
 import { emptyLibrary, setHearts, setLoved, type Library } from "../src/library.ts";
 import type { DetailsMap } from "../src/details.ts";
+import type { PlaysMap } from "../src/plays.ts";
 
 function twoCategories(): Library {
   let library: Library = { ...emptyLibrary(), categories: ["Sad"] };
@@ -16,7 +17,7 @@ function twoCategories(): Library {
 
 test("tableRows keeps the selectSongs order and gives one hearts column per category", () => {
   const library = twoCategories();
-  const rows = tableRows(library, {}, "overall", 1, 5);
+  const rows = tableRows(library, {}, "overall", 1, 5, {});
   assert.deepEqual(
     rows.map((row) => row.videoId),
     ["a", "b", "d"],
@@ -28,19 +29,21 @@ test("tableRows keeps the selectSongs order and gives one hearts column per cate
 
 test("tableRows fills title, artist and album from details", () => {
   const details: DetailsMap = { a: { title: "Song A", artist: "Artist A", album: "Album A" } };
-  const rows = tableRows(twoCategories(), details, "overall", 1, 5);
+  const rows = tableRows(twoCategories(), details, "overall", 1, 5, {});
   assert.deepEqual(rows[0], {
     videoId: "a",
     title: "Song A",
     artist: "Artist A",
     album: "Album A",
+    plays: 0,
+    lastPlayed: 0,
     loved: undefined,
     hearts: { overall: 2, Sad: 5 },
   });
 });
 
 test("tableRows gives empty text for a song without details", () => {
-  const rows = tableRows(twoCategories(), {}, "overall", 1, 5);
+  const rows = tableRows(twoCategories(), {}, "overall", 1, 5, {});
   assert.equal(rows[1]!.title, "");
   assert.equal(rows[1]!.artist, "");
   assert.equal(rows[1]!.album, "");
@@ -49,9 +52,37 @@ test("tableRows gives empty text for a song without details", () => {
 test("tableRows reads the date of the category it filters on", () => {
   let library = twoCategories();
   library = setLoved(library, "b", "overall", 1700000000);
-  const rows = tableRows(library, {}, "overall", 1, 5);
+  const rows = tableRows(library, {}, "overall", 1, 5, {});
   assert.equal(rows[1]!.loved, 1700000000);
   assert.equal(rows[0]!.loved, undefined);
+});
+
+test("tableRows gives the count and the last play time of a played song", () => {
+  const plays: PlaysMap = { a: { total: 3, last: 1700000000000 } };
+  const rows = tableRows(twoCategories(), {}, "overall", 1, 5, plays);
+  assert.equal(rows[0]!.plays, 3);
+  assert.equal(rows[0]!.lastPlayed, 1700000000000);
+});
+
+test("tableRows gives zero for a song that was never played", () => {
+  const plays: PlaysMap = { a: { total: 3, last: 1700000000000 } };
+  const rows = tableRows(twoCategories(), {}, "overall", 1, 5, plays);
+  assert.equal(rows[1]!.videoId, "b");
+  assert.equal(rows[1]!.plays, 0);
+  assert.equal(rows[1]!.lastPlayed, 0);
+});
+
+test("tableRows ignores an entry for a song that is not in the rows", () => {
+  const plays: PlaysMap = { z: { total: 9, last: 5 } };
+  const rows = tableRows(twoCategories(), {}, "overall", 1, 5, plays);
+  assert.deepEqual(
+    rows.map((row) => [row.videoId, row.plays, row.lastPlayed]),
+    [
+      ["a", 0, 0],
+      ["b", 0, 0],
+      ["d", 0, 0],
+    ],
+  );
 });
 
 function numbered(count: number): number[] {
@@ -113,16 +144,16 @@ test("toggle and setAll return new sets and leave the input unchanged", () => {
 
 test("untitled lists only the rows with an empty title", () => {
   const rows: SongRow[] = [
-    { videoId: "a", title: "Song A", artist: "", album: "", loved: undefined, hearts: {} },
-    { videoId: "b", title: "", artist: "Artist B", album: "", loved: undefined, hearts: {} },
-    { videoId: "c", title: "", artist: "", album: "", loved: undefined, hearts: {} },
+    { videoId: "a", title: "Song A", artist: "", album: "", plays: 0, lastPlayed: 0, loved: undefined, hearts: {} },
+    { videoId: "b", title: "", artist: "Artist B", album: "", plays: 0, lastPlayed: 0, loved: undefined, hearts: {} },
+    { videoId: "c", title: "", artist: "", album: "", plays: 0, lastPlayed: 0, loved: undefined, hearts: {} },
   ];
   assert.deepEqual(untitled(rows), ["b", "c"]);
   assert.deepEqual(untitled([]), []);
 });
 
 function sortRow(videoId: string, title: string, artist: string, album: string, hearts: Record<string, number> = {}): SongRow {
-  return { videoId, title, artist, album, loved: undefined, hearts };
+  return { videoId, title, artist, album, plays: 0, lastPlayed: 0, loved: undefined, hearts };
 }
 
 function idsOf(rows: SongRow[]): string[] {
@@ -153,6 +184,35 @@ test("sortRows sorts a category column by hearts ascending and descending", () =
   assert.deepEqual(idsOf(sortRows(rows, { column: "overall", direction: "desc" })), ["a", "c", "b"]);
   assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "asc" })), ["a", "b", "c"]);
   assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "desc" })), ["b", "c", "a"]);
+});
+
+test("sortRows sorts the plays column as numbers, ascending and descending", () => {
+  const rows = [
+    { ...sortRow("a", "A", "", ""), plays: 10 },
+    { ...sortRow("b", "B", "", ""), plays: 2 },
+    { ...sortRow("c", "C", "", ""), plays: 0 },
+  ];
+  // As text "10" sorts before "2"; the numbers must give 0, 2, 10.
+  assert.deepEqual(idsOf(sortRows(rows, { column: "plays", direction: "asc" })), ["c", "b", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "plays", direction: "desc" })), ["a", "b", "c"]);
+});
+
+test("sortRows sorts the lastPlayed column as numbers, ascending and descending", () => {
+  const rows = [
+    { ...sortRow("a", "A", "", ""), lastPlayed: 5 },
+    { ...sortRow("b", "B", "", ""), lastPlayed: 100 },
+    { ...sortRow("c", "C", "", ""), lastPlayed: 0 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "lastPlayed", direction: "asc" })), ["c", "a", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "lastPlayed", direction: "desc" })), ["b", "a", "c"]);
+});
+
+test("sortRows reads the plays field, not a hearts entry with the same name", () => {
+  const rows = [
+    { ...sortRow("x", "X", "", "", { plays: 9 }), plays: 1 },
+    { ...sortRow("y", "Y", "", "", { plays: 0 }), plays: 5 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "plays", direction: "asc" })), ["x", "y"]);
 });
 
 test("sortRows puts empty text last in both directions", () => {

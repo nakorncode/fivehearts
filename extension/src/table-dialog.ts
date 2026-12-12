@@ -39,11 +39,13 @@ const STYLE = `
 #fivehearts-table select { font: inherit; color: inherit; background: #303030; border: 0; border-radius: 6px; padding: 2px 6px; }
 `;
 
-// The three song columns; the category columns follow them.
+// The three song columns and the two play columns; the category columns follow them.
 const SONG_COLUMNS: Array<[string, string]> = [
   ["title", "Song"],
   ["artist", "Artist"],
   ["album", "Album"],
+  ["plays", "Plays here"],
+  ["lastPlayed", "Last played here"],
 ];
 
 export function createTableDialog(host: TableHost): TableDialog {

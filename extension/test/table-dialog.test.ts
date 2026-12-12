@@ -14,6 +14,8 @@ function song(i: number, title = `Title ${i}`): SongRow {
     title,
     artist: `Artist ${i}`,
     album: `Album ${i}`,
+    plays: 0,
+    lastPlayed: 0,
     loved: undefined,
     hearts: { overall: (i % 5) + 1, fun: 0 },
   };
@@ -99,11 +101,11 @@ test("the dialog has its role and label, the header texts, and a row per song", 
     assert.equal(root.getAttribute("aria-label"), "Songs");
     assert.equal(root.parentElement, doc.body);
     const heads = Array.from(doc.querySelectorAll("#fivehearts-table th")).map((th) => th.textContent);
-    assert.deepEqual(heads, ["", "Song", "Artist", "Album", "Label overall", "Label fun"]);
+    assert.deepEqual(heads, ["", "Song", "Artist", "Album", "Plays here", "Last played here", "Label overall", "Label fun"]);
     assert.equal(bodyRows().length, 3);
     // The default sort is Song ascending, so the second row is song 1.
     const cells = Array.from(bodyRows()[1].querySelectorAll("td")).map((td) => td.textContent);
-    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "♥♥", "-"]);
+    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "0", "", "♥♥", "-"]);
   });
 });
 

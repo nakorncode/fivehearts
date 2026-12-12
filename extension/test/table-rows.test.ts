@@ -4,22 +4,27 @@ import { JSDOM } from "jsdom";
 import { h, render } from "preact";
 import { tableRows, type TableRowsProps } from "../src/table-rows.ts";
 import type { SongRow, TableSort } from "../src/songtable.ts";
+import { lastPlayedText } from "../src/plays.ts";
 
 const COLUMNS: Array<[string, string]> = [
   ["title", "Song"],
   ["artist", "Artist"],
   ["album", "Album"],
+  ["plays", "Plays here"],
+  ["lastPlayed", "Last played here"],
   ["overall", "Label overall"],
   ["fun", "Label fun"],
 ];
 
-// A row with a title; the title is "" for an untitled row.
+// A row with a title; the title is "" for an untitled row. The song has been played 3 times and never on a date.
 function song(i: number, title = `Title ${i}`): SongRow {
   return {
     videoId: `s${i}`,
     title,
     artist: `Artist ${i}`,
     album: `Album ${i}`,
+    plays: 3,
+    lastPlayed: 0,
     loved: undefined,
     hearts: { overall: 3, fun: 0 },
   };
@@ -74,12 +79,14 @@ test("the header has one sortable button per column, and aria-sort marks only th
     const buttons = Array.from(container.querySelectorAll("thead button"));
     assert.deepEqual(
       buttons.map((button) => button.textContent),
-      ["Song", "Artist", "Album", "Label overall", "Label fun"],
+      ["Song", "Artist", "Album", "Plays here", "Last played here", "Label overall", "Label fun"],
     );
     const sortOf = (text: string) => buttons.find((button) => button.textContent === text)!.closest("th")!.getAttribute("aria-sort");
     assert.equal(sortOf("Artist"), "descending");
     assert.equal(sortOf("Song"), "none");
     assert.equal(sortOf("Album"), "none");
+    assert.equal(sortOf("Plays here"), "none");
+    assert.equal(sortOf("Last played here"), "none");
     assert.equal(sortOf("Label overall"), "none");
     assert.equal(sortOf("Label fun"), "none");
   });
@@ -100,8 +107,28 @@ test("a row shows one heart per point in a category, and a dash when the count i
   await withTable({ rows }, ({ container }) => {
     const cells = (index: number) =>
       Array.from(container.querySelectorAll("tbody tr")[index].querySelectorAll("td")).map((td) => td.textContent);
-    assert.deepEqual(cells(0), ["", "Title 0", "Artist 0", "Album 0", "♥♥♥", "-"]);
-    assert.deepEqual(cells(1), ["", "Title 1", "Artist 1", "Album 1", "♥♥♥♥♥", "-"]);
+    assert.deepEqual(cells(0), ["", "Title 0", "Artist 0", "Album 0", "3", "", "♥♥♥", "-"]);
+    assert.deepEqual(cells(1), ["", "Title 1", "Artist 1", "Album 1", "3", "", "♥♥♥♥♥", "-"]);
+  });
+});
+
+test("the plays cell shows the number, and the last-played cell shows the local date of the last play", async () => {
+  const last = 1700000000000;
+  const rows: SongRow[] = [{ ...song(0), plays: 7, lastPlayed: last }];
+  await withTable({ rows }, ({ container }) => {
+    const cells = Array.from(container.querySelectorAll("tbody tr")[0].querySelectorAll("td")).map((td) => td.textContent);
+    assert.equal(cells[4], "7");
+    assert.equal(cells[5], lastPlayedText(last));
+    assert.match(cells[5]!, /^\d{4}-\d{2}-\d{2}$/);
+  });
+});
+
+test("a song never played shows 0 plays and an empty last-played cell", async () => {
+  const rows: SongRow[] = [{ ...song(0), plays: 0, lastPlayed: 0 }];
+  await withTable({ rows }, ({ container }) => {
+    const cells = Array.from(container.querySelectorAll("tbody tr")[0].querySelectorAll("td")).map((td) => td.textContent);
+    assert.equal(cells[4], "0");
+    assert.equal(cells[5], "");
   });
 });
 

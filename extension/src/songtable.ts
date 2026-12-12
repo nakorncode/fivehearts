@@ -1,12 +1,17 @@
 // Pure rows, paging and selection for the song table. No storage or DOM calls.
 import { categoryNames, getHearts, getLoved, selectSongs, type Library } from "./library.ts";
 import type { DetailsMap } from "./details.ts";
+import type { PlaysMap } from "./plays.ts";
 
 export type SongRow = {
   videoId: string;
   title: string;
   artist: string;
   album: string;
+  // Plays on this device; 0 when the song was never played here.
+  plays: number;
+  // The time of the last play on this device; 0 when the song was never played here.
+  lastPlayed: number;
   loved: number | undefined;
   hearts: Record<string, number>;
 };
@@ -14,11 +19,20 @@ export type SongRow = {
 export const PAGE_SIZE = 100;
 
 // The songs the filter selects, in selectSongs order. A song without details has empty text.
-export function tableRows(library: Library, details: DetailsMap, category: string, lowest: number, highest: number): SongRow[] {
+// A song without a play entry has 0 plays and 0 as its last play time.
+export function tableRows(
+  library: Library,
+  details: DetailsMap,
+  category: string,
+  lowest: number,
+  highest: number,
+  plays: PlaysMap,
+): SongRow[] {
   const names = categoryNames(library);
   return selectSongs(library, category, lowest, highest).map((song) => {
     // Own-property lookup, so that an id such as "constructor" does not read the prototype.
     const known = Object.hasOwn(details, song.videoId) ? details[song.videoId] : undefined;
+    const played = Object.hasOwn(plays, song.videoId) ? plays[song.videoId] : undefined;
     const hearts: Record<string, number> = {};
     for (const name of names) {
       hearts[name] = getHearts(library, song.videoId, name);
@@ -28,6 +42,8 @@ export function tableRows(library: Library, details: DetailsMap, category: strin
       title: known?.title ?? "",
       artist: known?.artist ?? "",
       album: known?.album ?? "",
+      plays: played?.total ?? 0,
+      lastPlayed: played?.last ?? 0,
       loved: getLoved(library, song.videoId, category),
       hearts,
     };
@@ -77,6 +93,7 @@ function textOf(row: SongRow, column: string): string {
 }
 
 // Compares one column. Empty text sorts last in both directions; a missing category value counts as 0.
+// The plays and lastPlayed columns compare their numbers, never their text and never the hearts.
 function compareColumn(a: SongRow, b: SongRow, column: string, sign: number): number {
   if (TEXT_COLUMNS.has(column)) {
     const x = textOf(a, column);
@@ -86,6 +103,12 @@ function compareColumn(a: SongRow, b: SongRow, column: string, sign: number): nu
       return x === "" ? 1 : -1;
     }
     return sign * x.localeCompare(y);
+  }
+  if (column === "plays") {
+    return sign * (a.plays - b.plays);
+  }
+  if (column === "lastPlayed") {
+    return sign * (a.lastPlayed - b.lastPlayed);
   }
   const x = Object.hasOwn(a.hearts, column) ? a.hearts[column] : undefined;
   const y = Object.hasOwn(b.hearts, column) ? b.hearts[column] : undefined;
