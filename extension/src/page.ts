@@ -34,7 +34,7 @@ import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
 import { createMenu } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
-import { clearDevice } from "./reset.ts";
+import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, typedMatches } from "./reset.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
 import { createSyncer, relayTransport } from "./syncer.ts";
@@ -210,19 +210,23 @@ export function startPage(): void {
   const RESET_BLOCKED = "Could not delete: browser storage is blocked.";
   const RESET_DONE = "Everything on this device was deleted.";
   const RESET_MEMORY_ONLY = "Cleared this page only: browser storage is blocked, so nothing stored was deleted.";
+  // Shown in the menu's status line when a typed phrase is not typed exactly, or the prompt is cancelled.
+  const RESET_NOT_CONFIRMED = "Nothing was deleted: type the phrase exactly to confirm.";
 
   // Shown in the menu's status line when Reset total views is accepted.
   const PLAYS_DELETED = "Play counts were deleted.";
   const PLAYS_BLOCKED = "Could not delete: browser storage is blocked.";
 
-  // Deletes this device's ratings, categories, song details and sync base after the user confirms.
+  // Deletes this device's ratings, categories, song details and sync base after the owner types the phrase.
   // The synced copy in the browser is kept, so it is not touched here.
   function resetEverything(): void {
     if (syncer?.enabled()) {
       menu.status(RESET_NEEDS_SYNC_OFF);
       return;
     }
-    if (!window.confirm("Delete every rating, category, song detail and loved date on this device? This cannot be undone.")) {
+    const answer = window.prompt("Type delete everything to delete everything on this device. This cannot be undone.");
+    if (!typedMatches(answer, EVERYTHING_PHRASE)) {
+      menu.status(RESET_NOT_CONFIRMED);
       return;
     }
     try {
@@ -247,7 +251,9 @@ export function startPage(): void {
 
   // Deletes the play counts on this device after the user confirms. Ratings and songs are left as they are.
   function resetViews(): void {
-    if (!window.confirm("Reset total views? Every play count on this device is deleted. Ratings and songs stay.")) {
+    const answer = window.prompt("Type delete views to delete every play count on this device. Ratings and songs stay.");
+    if (!typedMatches(answer, VIEWS_PHRASE)) {
+      menu.status(RESET_NOT_CONFIRMED);
       return;
     }
     menu.status(resetPlays(detailsStore) ? PLAYS_DELETED : PLAYS_BLOCKED);
