@@ -135,20 +135,13 @@ async function openTable(titles: string[] = ["Sparkle", "前前前世"]): Promis
   }
 }
 
-// Opens the Settings view, where the Danger entry sits. The menu is opened only when closed, from the main list.
+// Opens the Settings view, where the two resets sit. The menu is opened only when closed, from the main list.
 async function openSettings(): Promise<void> {
   if ((await menuLogo().getAttribute("aria-expanded")) !== "true") {
     await menuLogo().click();
   }
   await page.locator("button.fivehearts-to-settings").click();
-  await page.locator("button.fivehearts-to-danger").waitFor({ state: "attached" });
-}
-
-// Opens the Danger view from Settings, where the two resets sit.
-async function openDanger(): Promise<void> {
-  await openSettings();
-  await page.locator("button.fivehearts-to-danger").click();
-  await page.locator("button.fivehearts-reset").waitFor({ state: "attached" });
+  await page.locator("button.fivehearts-reset:not(.fivehearts-reset-plays)").waitFor({ state: "attached" });
 }
 
 async function closeTable(): Promise<void> {
@@ -270,10 +263,12 @@ test("Reset everything removes this device's ratings", async () => {
     assert.equal(saved.ratings.aaaaaaaaaaa.overall, 5);
 
     // Reset everything asks for the typed phrase. A wrong answer deletes nothing and shows the notice.
-    await openDanger();
-    await page.screenshot({ path: path.join(SHOTS, "danger.png") });
+    await openSettings();
+    await page.locator("button.fivehearts-reset:not(.fivehearts-reset-plays)").waitFor();
+    await page.locator("button.fivehearts-reset-plays").waitFor();
+    await page.screenshot({ path: path.join(SHOTS, "settings.png") });
     page.once("dialog", (dialog) => void dialog.accept("delete"));
-    await page.locator("button.fivehearts-reset").click();
+    await page.locator("button.fivehearts-reset:not(.fivehearts-reset-plays)").click();
     await page.locator(".fivehearts-status", {
       hasText: "Nothing was deleted. Type \"delete everything\" exactly, in lowercase with no extra words or spaces, to confirm.",
     }).waitFor({ state: "attached" });
@@ -281,13 +276,13 @@ test("Reset everything removes this device's ratings", async () => {
 
     // The exact phrase deletes this device's ratings.
     page.once("dialog", (dialog) => void dialog.accept("delete everything"));
-    await page.locator("button.fivehearts-reset").click();
+    await page.locator("button.fivehearts-reset:not(.fivehearts-reset-plays)").click();
     await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") === null);
     const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
     assert.equal(await heart.textContent(), EMPTY);
 
     // Reset everything is always enabled, and no hint shows.
-    assert.equal(await page.locator("button.fivehearts-reset").isDisabled(), false);
+    assert.equal(await page.locator("button.fivehearts-reset:not(.fivehearts-reset-plays)").isDisabled(), false);
     assert.equal(await page.getByText("Turn off Sync with browser account first.").count(), 0);
   } finally {
     // Closes the menu, so the next test starts with it closed. The menu may be open on any view,
@@ -341,14 +336,13 @@ test("song plays are counted on this device, shown in the song table, and cleare
 
     // Reset total views asks for the typed phrase; the exact phrase removes the play counts and leaves the ratings.
     const ratings = (await library()).ratings;
-    await openDanger();
+    await openSettings();
     page.once("dialog", (dialog) => void dialog.accept("delete views"));
     await page.locator("button.fivehearts-reset-plays").click();
     await page.waitForFunction(() => localStorage.getItem("fivehearts.plays.v1") === null);
     assert.deepEqual((await library()).ratings, ratings);
 
-    // Back to Settings, then back to the main list, then closes the menu.
-    await page.locator("button.fivehearts-back").click();
+    // Back to the main list, then closes the menu.
     await page.locator("button.fivehearts-back").click();
     if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
       await menuLogo().click();
