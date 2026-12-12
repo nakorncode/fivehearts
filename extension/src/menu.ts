@@ -164,20 +164,12 @@ export function createMenu(host: MenuHost): Menu {
     }
   });
 
-  // Preact renders in a later turn, so the menu draws synchronously here: the page and the tests read the DOM
-  // right after a change.
-  function paint(): void {
-    render(h(Chip, null), chipHost);
-    render(h(View, null), panelHost);
-  }
-
   function show(open: boolean): void {
     isOpen.value = open;
     logo.setAttribute("aria-expanded", String(open));
     if (open) {
       refresh();
     }
-    paint();
   }
 
   let drawn = "";
@@ -190,24 +182,20 @@ export function createMenu(host: MenuHost): Menu {
     const names = host.categories();
     const active = host.active();
     const synced = host.sync === null ? null : host.sync.enabled();
-    let changed = false;
     const signature = JSON.stringify([names, active]);
     if (signature !== drawn) {
       drawn = signature;
       categoryPairs.value = names.map((name): [string, string] => [name, displayName(name)]);
       activeName.value = active;
-      changed = true;
     }
     if (syncOn.value !== synced) {
       syncOn.value = synced;
-      changed = true;
-    }
-    if (changed) {
-      paint();
     }
   }
 
-  paint();
+  // Each tree is rendered once here; after that the signals redraw it.
+  render(h(Chip, null), chipHost);
+  render(h(View, null), panelHost);
 
   return {
     current,
@@ -215,7 +203,6 @@ export function createMenu(host: MenuHost): Menu {
     status: (text) => {
       if (statusText.value !== text) {
         statusText.value = text;
-        paint();
       }
     },
   };
