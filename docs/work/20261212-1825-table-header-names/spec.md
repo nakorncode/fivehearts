@@ -1,6 +1,6 @@
 ---
 id: 20261212-1825-table-header-names
-status: active
+status: done
 created: 2026-12-12T18:25:00+07:00
 kind: change
 ---
