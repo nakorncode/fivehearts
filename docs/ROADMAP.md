@@ -42,7 +42,7 @@ Highest id used: R55
 | R52 | Rename the Plays here and Last played here headers to Total played and Last played; the data stays on this device | 20261212-1825-table-header-names | done |
 | R53 | Full table mode with small album art; the current table stays as the compact mode | none | not started |
 | R54 | Polish the UI with the installed frontend-design skill | none | not started |
-| R55 | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | none | not started |
+| R55 | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | 20261212-1829-table-shown-wording | in progress |
 
 ## 9. Release (always last)
 
