@@ -1,6 +1,6 @@
 ---
 id: 20261212-1724-settings-resets-red
-status: active
+status: done
 created: 2026-12-12T17:24:32+07:00
 kind: feature
 ---
@@ -29,12 +29,12 @@ Withdrawn: keeping a Danger page and rewording its entry, because the owner chos
 
 ## Acceptance
 
-- [ ] Settings lists, in order, Back, Export ratings, Import ratings, Reset total views, Reset everything and the status line. Checked by the menu panel unit tests and the end-to-end suite.
-- [ ] Both reset buttons carry the red-text style, and no filled button style. Checked by a unit test that reads the class of each button and by the Settings screenshot.
-- [ ] No Danger entry, view or note remains: `grep -rn "to-danger\|Danger zone\|Danger ›\|openDanger" extension/src extension/test extension/e2e` prints nothing.
-- [ ] Reset total views and Reset everything keep their prompts, typed phrases and notices. Checked by the reset unit tests and the end-to-end reset tests.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, and the Settings screenshot is looked at.
+- [x] Settings lists, in order, Back, Export ratings, Import ratings, Reset total views, Reset everything and the status line. Checked by the menu panel unit tests and the end-to-end suite.
+- [x] Both reset buttons carry the red-text style, and no filled button style. Checked by a unit test that reads the class of each button and by the Settings screenshot.
+- [x] No Danger entry, view or note remains: `grep -rn "to-danger\|Danger zone\|Danger ›\|openDanger" extension/src extension/test extension/e2e` prints nothing.
+- [x] Reset total views and Reset everything keep their prompts, typed phrases and notices. Checked by the reset unit tests and the end-to-end reset tests.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, and the Settings screenshot is looked at.
 
 ## Out of scope
 
