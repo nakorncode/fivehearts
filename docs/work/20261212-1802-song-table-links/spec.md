@@ -1,6 +1,6 @@
 ---
 id: 20261212-1802-song-table-links
-status: active
+status: done
 created: 2026-12-12T18:02:00+07:00
 kind: feature
 ---
@@ -23,14 +23,14 @@ The song table shows the title, artist and album as plain text. The owner wants 
 
 ## Acceptance
 
-- [ ] The title cell is a link to `https://music.youtube.com/watch?v=<videoId>`, with target `_blank` and rel `noopener`. Checked by a unit test of the table rows.
-- [ ] The artist and album cells are links to the YouTube Music search for their name, with the name URL-encoded. Checked by a unit test that reads the href of a name with spaces and a non-ASCII character.
-- [ ] An empty artist or album renders no link. Checked by a unit test.
-- [ ] A click on a link does not change the row's checkbox and does not close the table. Checked by a unit test of the row click, and by the dialog test that a click inside the panel keeps it open.
-- [ ] The cell text is unchanged, so the existing sort and filter tests still pass without a change to their expected text.
-- [ ] Links take the table's text colour and show an underline on hover. Checked by reading the style rule in the table dialog module.
-- [ ] `npm --prefix extension run check` passes, and its totals are read from the output file.
-- [ ] `npm --prefix extension run e2e` passes, the title link of Sparkle is checked to point to its watch page, and the table screenshot is looked at.
+- [x] The title cell is a link to `https://music.youtube.com/watch?v=<videoId>`, with target `_blank` and rel `noopener`. Checked by a unit test of the table rows.
+- [x] The artist and album cells are links to the YouTube Music search for their name, with the name URL-encoded. Checked by a unit test that reads the href of a name with spaces and a non-ASCII character.
+- [x] An empty artist or album renders no link. Checked by a unit test.
+- [x] A click on a link does not change the row's checkbox and does not close the table. Checked by a unit test of the row click, and by the dialog test that a click inside the panel keeps it open.
+- [x] The cell text is unchanged, so the existing sort and filter tests still pass without a change to their expected text.
+- [x] Links take the table's text colour and show an underline on hover. Checked by reading the style rule in the table dialog module.
+- [x] `npm --prefix extension run check` passes, and its totals are read from the output file.
+- [x] `npm --prefix extension run e2e` passes, the title link of Sparkle is checked to point to its watch page, and the table screenshot is looked at.
 
 ## Out of scope
 
