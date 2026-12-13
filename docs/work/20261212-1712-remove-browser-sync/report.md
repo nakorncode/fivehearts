@@ -1,6 +1,6 @@
 ---
 work_item: 20261212-1712-remove-browser-sync
-created: 2026-12-12T19:10:00+07:00
+created: 2026-12-12T17:23:22+07:00
 ---
 
 # Report: Remove browser sync; keep export and import as the only transfer
