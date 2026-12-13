@@ -4,6 +4,8 @@ import { JSDOM } from "jsdom";
 import { createTableDialog, needsMoreRows, type TableFilter, type TableHost } from "../src/table-dialog.ts";
 import { PAGE_SIZE, sortRows, untitled, type SongRow, type TableSort } from "../src/songtable.ts";
 import type { Order } from "../src/play.ts";
+import { iconElement, type IconPreset } from "../src/icons.ts";
+import { COLUMNS_KEY } from "../src/table-columns.ts";
 
 type Log = { plays: Array<[string[], Order]>; loads: string[][]; rates: Array<[string, string, number]> };
 
@@ -38,7 +40,7 @@ function inRange(row: SongRow, f: TableFilter): boolean {
 }
 
 // Builds the dialog on a fresh page. loadDetails fills in the titles of the source rows, and rows() copies them.
-function setup(source: SongRow[]) {
+function setup(source: SongRow[], icons: Record<string, IconPreset> = {}) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
   const log: Log = { plays: [], loads: [], rates: [] };
@@ -46,6 +48,7 @@ function setup(source: SongRow[]) {
     rows: (f) => source.filter((row) => inRange(row, f)).map((row) => ({ ...row })),
     categories: () => ["overall", "fun"],
     label: (name) => `Label ${name}`,
+    icons: () => icons,
     rate: (videoId, category, level) => {
       log.rates.push([videoId, category, level]);
     },
@@ -94,9 +97,35 @@ function setup(source: SongRow[]) {
   return { dom, doc, host, log, table, $, buttonNamed, headerNamed, headerCell, bodyRows, tick, choose, scrollBody };
 }
 
+// Installs a memory localStorage for one check, holding the hidden columns when given, and removes it afterwards.
+async function withColumnStorage(hidden: string[] | null, run: (store: Map<string, string>) => void | Promise<void>): Promise<void> {
+  const store = new Map<string, string>();
+  if (hidden !== null) {
+    store.set(COLUMNS_KEY, JSON.stringify(hidden));
+  }
+  Object.defineProperty(globalThis, "localStorage", {
+    value: {
+      getItem: (key: string) => store.get(key) ?? null,
+      setItem: (key: string, value: string) => {
+        store.set(key, String(value));
+      },
+    },
+    configurable: true,
+  });
+  try {
+    await run(store);
+  } finally {
+    Reflect.deleteProperty(globalThis, "localStorage");
+  }
+}
+
 // Runs the check on a fresh dialog and always closes the page afterwards.
-async function withDialog(source: SongRow[], run: (page: ReturnType<typeof setup>) => void | Promise<void>): Promise<void> {
-  const page = setup(source);
+async function withDialog(
+  source: SongRow[],
+  run: (page: ReturnType<typeof setup>) => void | Promise<void>,
+  icons: Record<string, IconPreset> = {},
+): Promise<void> {
+  const page = setup(source, icons);
   try {
     await run(page);
   } finally {
@@ -130,13 +159,30 @@ test("the dialog has its role and label, the header texts, and a row per song", 
     assert.equal(root.parentElement, doc.body);
     assert.ok(root.querySelector(".fivehearts-table-panel"), "the table sits in a panel");
     const heads = Array.from(doc.querySelectorAll("#fivehearts-table th")).map((th) => th.textContent);
-    assert.deepEqual(heads, ["", "Song", "Artist", "Album", "Total played", "Last played", "Label overall", "Label fun"]);
+    assert.deepEqual(heads, [
+      "",
+      "Song",
+      "Artist",
+      "Album",
+      "Total played",
+      "Last played",
+      "Date loved",
+      "Last changed",
+      "Label overall",
+      "Label fun",
+    ]);
     assert.equal(bodyRows().length, 3);
-    // The default sort is Song ascending, so the second row is song 1.
+    // The default sort is Song ascending, so the second row is song 1. Its heart cells hold icons, not text.
     const cells = Array.from(bodyRows()[1].querySelectorAll("td")).map((td) => td.textContent);
-    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "0", "", "♥♥♡♡♡", "♡♡♡♡♡"]);
+    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "0", "", "", "", "", ""]);
+    assert.deepEqual(solidOf(bodyRows()[1].querySelectorAll("td")[8]!), [true, true, false, false, false]);
   });
 });
+
+// Whether each heart button of a cell is solid, which means its icon has a filled path.
+function solidOf(cell: Element): boolean[] {
+  return Array.from(cell.querySelectorAll("button"), (button) => button.querySelector("path")!.getAttribute("fill") === "currentColor");
+}
 
 test("a click on a heart button rates the song through the host and updates its hearts in place, and the row stays", async () => {
   await withDialog(songs(3), async ({ table, log, doc, bodyRows }) => {
@@ -146,9 +192,98 @@ test("a click on a heart button rates the song through the host and updates its 
     await flush();
     assert.deepEqual(log.rates, [["s1", "overall", 0]]);
     assert.equal(bodyRows().length, 3);
-    const cells = Array.from(bodyRows()[1].querySelectorAll("td")).map((td) => td.textContent);
-    assert.deepEqual(cells, ["", "Title 1", "Artist 1", "Album 1", "0", "", "♡♡♡♡♡", "♡♡♡♡♡"]);
+    assert.deepEqual(solidOf(bodyRows()[1].querySelectorAll("td")[8]!), [false, false, false, false, false]);
   });
+});
+
+test("the Song column stays shown when storage lists it as hidden, and hidden columns are not drawn", async () => {
+  await withColumnStorage(["title", "album", "loved"], async () => {
+    await withDialog(songs(3), ({ table, doc, bodyRows }) => {
+      table.open(filter);
+      const heads = Array.from(doc.querySelectorAll("#fivehearts-table thead th")).map((th) => th.textContent);
+      assert.deepEqual(heads, ["", "Song", "Artist", "Total played", "Last played", "Last changed", "Label overall", "Label fun"]);
+      assert.equal(bodyRows()[0].querySelectorAll("td").length, heads.length);
+    });
+  });
+});
+
+test("the Columns button opens a popover with a checkbox per hideable column, and a change saves the choice and redraws", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom, buttonNamed, bodyRows }) => {
+      table.open(filter);
+      assert.equal(doc.querySelector(".fh-popover"), null);
+      buttonNamed("Columns").click();
+      await flush();
+      const popover = doc.querySelector(".fh-popover")!;
+      const labels = Array.from(popover.querySelectorAll("label"), (label) => label.textContent);
+      assert.deepEqual(labels, ["Artist", "Album", "Total played", "Last played", "Date loved", "Last changed", "Label overall", "Label fun"]);
+      const box = (text: string) =>
+        Array.from(popover.querySelectorAll("label"))
+          .find((label) => label.textContent === text)!
+          .querySelector("input")!;
+      assert.equal(box("Album").checked, true);
+      box("Album").checked = false;
+      box("Album").dispatchEvent(new dom.window.Event("change"));
+      await flush();
+      assert.equal(store.get(COLUMNS_KEY), JSON.stringify(["album"]));
+      assert.ok(doc.querySelector(".fh-popover"), "the popover stays open after a change");
+      const heads = Array.from(doc.querySelectorAll("#fivehearts-table thead th")).map((th) => th.textContent);
+      assert.equal(heads.includes("Album"), false);
+      assert.equal(bodyRows()[0].querySelectorAll("td").length, heads.length);
+    });
+  });
+});
+
+test("Escape closes the popover and keeps the table open, and a click outside the popover closes it", async () => {
+  await withColumnStorage(null, async () => {
+    await withDialog(songs(3), async ({ table, doc, dom, buttonNamed, bodyRows }) => {
+      table.open(filter);
+      buttonNamed("Columns").click();
+      await flush();
+      assert.ok(doc.querySelector(".fh-popover"));
+      buttonNamed("Columns").dispatchEvent(new dom.window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+      await flush();
+      assert.equal(doc.querySelector(".fh-popover"), null);
+      assert.equal(table.isOpen(), true);
+      buttonNamed("Columns").click();
+      await flush();
+      // A click inside the popover keeps it open.
+      doc.querySelector(".fh-popover")!.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+      await flush();
+      assert.ok(doc.querySelector(".fh-popover"));
+      // A click on a row, outside the popover, closes it.
+      bodyRows()[0].querySelector("td:nth-child(2)")!.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+      await flush();
+      assert.equal(doc.querySelector(".fh-popover"), null);
+      assert.equal(table.isOpen(), true);
+    });
+  });
+});
+
+test("a date cell shows the medium date and short time of the date in the filtered category", async () => {
+  const source = [{ ...song(0), loved: 1700000000, changed: 1700000100 }];
+  await withDialog(source, ({ table, bodyRows }) => {
+    table.open(filter);
+    const cells = bodyRows()[0].querySelectorAll("td");
+    const format = (seconds: number) =>
+      new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(seconds * 1000));
+    assert.equal(cells[6]!.querySelector("time")!.textContent, format(1700000000));
+    assert.equal(cells[7]!.querySelector("time")!.textContent, format(1700000100));
+  });
+});
+
+test("the heart icons follow the icon map the host gives", async () => {
+  await withDialog(
+    songs(3),
+    ({ table, doc, bodyRows }) => {
+      table.open(filter);
+      const cells = bodyRows()[0].querySelectorAll("td");
+      const pathOf = (cell: Element) => cell.querySelector("button")!.querySelector("path")!.getAttribute("d");
+      assert.equal(pathOf(cells[9]!), iconElement("moon", false, doc).querySelector("path")!.getAttribute("d"));
+      assert.equal(pathOf(cells[8]!), iconElement("heart", false, doc).querySelector("path")!.getAttribute("d"));
+    },
+    { fun: "moon" },
+  );
 });
 
 test("the table shows the first 100 rows, then 100 more as the body nears its end", async () => {

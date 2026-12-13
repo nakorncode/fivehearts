@@ -17,6 +17,8 @@ export type TableBarsProps = {
   result: string;
   // The scroll area with the rows; drawn between the filter bar and the footer.
   body?: ComponentChildren;
+  // The Columns control; drawn in the top bar after Close.
+  columnsMenu?: ComponentChildren;
   onClose: () => void;
   // Called with the whole new filter after one of the filter controls changes.
   onFilter: (filter: TableFilter) => void;
@@ -32,7 +34,7 @@ function selectValue(event: Event): string {
 
 // Returns the top bar, the filter bar, the body and the footer, in that order, as one fragment.
 export function tableBars(props: TableBarsProps): VNode {
-  const { shown, filter, categories, selected, matching, result, body, onClose, onFilter, onPlay } = props;
+  const { shown, filter, categories, selected, matching, result, body, columnsMenu, onClose, onFilter, onPlay } = props;
   const picked = selected.length;
   const rows = matching.length;
 
@@ -40,6 +42,7 @@ export function tableBars(props: TableBarsProps): VNode {
     "div",
     { className: "fivehearts-table-bar" },
     h("button", { type: "button", onClick: () => onClose() }, "Close"),
+    columnsMenu,
   );
 
   const filters = h(
@@ -105,7 +108,12 @@ export function tableBars(props: TableBarsProps): VNode {
       { className: "fivehearts-table-pair" },
       h(
         "button",
-        { type: "button", disabled: rows === 0, onClick: () => onPlay(matching, "given") },
+        {
+          type: "button",
+          className: "fivehearts-table-primary",
+          disabled: rows === 0,
+          onClick: () => onPlay(matching, "given"),
+        },
         `Play all matching (${rows})`,
       ),
       h(

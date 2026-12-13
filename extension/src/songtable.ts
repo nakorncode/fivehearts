@@ -1,5 +1,5 @@
 // Pure rows, paging and selection for the song table. No storage or DOM calls.
-import { CATEGORY, categoryNames, getHearts, getLoved, selectSongs, type Library } from "./library.ts";
+import { CATEGORY, categoryNames, getChanged, getHearts, getLoved, selectSongs, type Library } from "./library.ts";
 import type { DetailsMap } from "./details.ts";
 import type { PlaysMap } from "./plays.ts";
 
@@ -48,6 +48,7 @@ export function tableRows(
       plays: played?.total ?? 0,
       lastPlayed: played?.last ?? 0,
       loved: getLoved(library, song.videoId, category ?? CATEGORY),
+      changed: getChanged(library, song.videoId, category ?? CATEGORY),
       hearts,
     };
   });

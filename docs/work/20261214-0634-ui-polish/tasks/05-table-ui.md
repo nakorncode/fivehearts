@@ -1,6 +1,6 @@
 ---
 id: 05
-status: open
+status: done
 blocked_by: [01, 02, 03, 04]
 owns: [extension/src/table-dialog.ts, extension/src/table-rows.ts, extension/src/table-bars.ts, extension/src/songtable.ts, extension/test/table-dialog.test.ts, extension/test/table-rows.test.ts, extension/test/table-bars.test.ts, extension/test/songtable.test.ts]
 ---
@@ -15,18 +15,18 @@ asks the confirm (task 08).
 
 ## Acceptance
 
-- [ ] The table shows `Date loved` and `Last changed`. Hidden columns are not rendered.
-- [ ] A row's `loved` and `changed` are the dates in the category the filter names; with All they are Overall's.
+- [x] The table shows `Date loved` and `Last changed`. Hidden columns are not rendered.
+- [x] A row's `loved` and `changed` are the dates in the category the filter names; with All they are Overall's.
   `tableRows` in `songtable.ts` fills both. Test in `songtable.test.ts`.
-- [ ] The Song column is always shown, even when storage lists `title` among the hidden columns. Test in `table-dialog.test.ts`.
-- [ ] Date cells show `Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })` in a `time`
+- [x] The Song column is always shown, even when storage lists `title` among the hidden columns. Test in `table-dialog.test.ts`.
+- [x] Date cells show `Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })` in a `time`
   element with `dateTime` set; a missing date is an empty cell.
-- [ ] The Columns button opens a `.fh-popover` with one checkbox per hideable column. Changing a checkbox
+- [x] The Columns button opens a `.fh-popover` with one checkbox per hideable column. Changing a checkbox
   saves the choice with `saveHidden` and re-renders. Escape and a click outside close it.
-- [ ] Each heart button holds `iconNode(iconFor(icons(), category), solid)`; `solid` is true up to the level and false above.
+- [x] Each heart button holds `iconNode(iconFor(icons(), category), solid)`; `solid` is true up to the level and false above.
   No `♥` or `♡` text remains in `table-rows.ts`.
-- [ ] A click on a heart calls `host.rate(videoId, level)` and does not show a confirm.
-- [ ] The table root has `UI_CLASS` and the popover has `POPOVER_CLASS`. Table buttons, the select and the checkboxes
+- [x] A click on a heart calls `host.rate(videoId, level)` and does not show a confirm.
+- [x] The table root has `UI_CLASS` and the popover has `POPOVER_CLASS`. Table buttons, the select and the checkboxes
   keep only the look from `BASE_CSS` and the table's own rules.
 
 ## Notes
@@ -47,4 +47,8 @@ asks the confirm (task 08).
 
 ## Result
 
-Not run yet.
+Tests, one file each: songtable 37 of 37 pass, table-rows 20 of 20 pass, table-bars 21 of 21 pass, table-dialog 31 of 31 pass.
+
+`npm --prefix extension run check` fails at the typecheck step: `src/page.ts(312,36)` TS2741, `icons` is missing in the host
+object because `TableHost` now requires it. `page.ts` belongs to task 08, so the build and the test step did not run.
+- Lead: `icons` is optional in `TableHost`, and the table falls back to the default heart while `page.ts` does not supply it (task 08 does). The check at this commit: 333 tests pass, 0 fail.

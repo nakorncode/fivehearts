@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { nextShown, PAGE_SIZE, setAll, shownRows, sortRows, tableRows, toggle, untitled, type SongRow } from "../src/songtable.ts";
-import { emptyLibrary, setHearts, setLoved, type Library } from "../src/library.ts";
+import { emptyLibrary, setChanged, setHearts, setLoved, type Library } from "../src/library.ts";
 import type { DetailsMap } from "../src/details.ts";
 import type { PlaysMap } from "../src/plays.ts";
 
@@ -38,6 +38,7 @@ test("tableRows fills title, artist and album from details", () => {
     plays: 0,
     lastPlayed: 0,
     loved: undefined,
+    changed: undefined,
     hearts: { overall: 2, Sad: 5 },
   });
 });
@@ -55,6 +56,23 @@ test("tableRows reads the date of the category it filters on", () => {
   const rows = tableRows(library, {}, "overall", 1, 5, {});
   assert.equal(rows[1]!.loved, 1700000000);
   assert.equal(rows[0]!.loved, undefined);
+});
+
+test("tableRows reads the changed date of the category it filters on", () => {
+  let library = twoCategories();
+  library = setChanged(library, "b", "overall", 1700000100);
+  const rows = tableRows(library, {}, "overall", 1, 5, {});
+  assert.equal(rows[1]!.changed, 1700000100);
+  assert.equal(rows[0]!.changed, undefined);
+});
+
+test("tableRows with All reads the changed dates from Overall", () => {
+  let library = twoCategories();
+  library = setChanged(library, "b", "overall", 1700000100);
+  library = setChanged(library, "a", "Sad", 1600000100);
+  const rows = tableRows(library, {}, null, 1, 5, {});
+  assert.equal(rows[1]!.changed, 1700000100);
+  assert.equal(rows[0]!.changed, undefined);
 });
 
 test("tableRows with All keeps a song rated in any category, and drops a song rated 0 everywhere", () => {

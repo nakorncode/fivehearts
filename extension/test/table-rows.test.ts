@@ -5,6 +5,7 @@ import { h, render } from "preact";
 import { searchUrl, tableRows, type TableRowsProps, watchUrl } from "../src/table-rows.ts";
 import type { SongRow, TableSort } from "../src/songtable.ts";
 import { lastPlayedText } from "../src/plays.ts";
+import { iconElement } from "../src/icons.ts";
 
 const COLUMNS: Array<[string, string]> = [
   ["title", "Song"],
@@ -53,6 +54,7 @@ async function withTable(
     onToggle: (videoId, on) => calls.toggle.push([videoId, on]),
     onRate: (videoId, category, level) => calls.rate.push([videoId, category, level]),
     onSelectShown: (on) => calls.selectShown.push(on),
+    icons: {},
     ...props,
   };
   const container = doc.createElement("div");
@@ -100,18 +102,57 @@ test("the sorted column is ascending when its direction is asc", async () => {
   });
 });
 
-test("a category cell shows five hearts, filled for the count and outlined for the rest, and a zero shows five outlined", async () => {
+// Whether each heart button of a cell is solid, which means its icon has a filled path.
+function solidFlags(cell: Element): boolean[] {
+  return Array.from(cell.querySelectorAll("button"), (button) => button.querySelector("path")!.getAttribute("fill") === "currentColor");
+}
+
+test("a category cell shows five heart icons, solid up to the count and outlined above it, and a zero shows five outlined", async () => {
   const rows: SongRow[] = [
     { ...song(0), hearts: { overall: 3, fun: 0 } },
     { ...song(1), hearts: { overall: 5 } },
   ];
   await withTable({ rows }, ({ container }) => {
-    const cells = (index: number) =>
-      Array.from(container.querySelectorAll("tbody tr")[index].querySelectorAll("td")).map((td) => td.textContent);
-    assert.deepEqual(cells(0), ["", "Title 0", "Artist 0", "Album 0", "3", "", "♥♥♥♡♡", "♡♡♡♡♡"]);
-    assert.deepEqual(cells(1), ["", "Title 1", "Artist 1", "Album 1", "3", "", "♥♥♥♥♥", "♡♡♡♡♡"]);
-    const buttons = container.querySelectorAll("tbody tr")[0].querySelectorAll("td")[6].querySelectorAll("button");
-    assert.equal(buttons.length, 5);
+    const cell = (index: number, column: number) => container.querySelectorAll("tbody tr")[index].querySelectorAll("td")[column]!;
+    // Columns: the checkbox, Song, Artist, Album, Total played, Last played, overall, fun.
+    assert.deepEqual(solidFlags(cell(0, 6)), [true, true, true, false, false]);
+    assert.deepEqual(solidFlags(cell(0, 7)), [false, false, false, false, false]);
+    assert.deepEqual(solidFlags(cell(1, 6)), [true, true, true, true, true]);
+    assert.equal(cell(0, 6).querySelectorAll("button").length, 5);
+    assert.equal(cell(0, 6).querySelectorAll("svg").length, 5);
+    assert.equal(cell(0, 6).textContent, "");
+  });
+});
+
+test("each heart button draws the icon of its category from the icon map, and Overall always draws the default heart", async () => {
+  await withTable({ rows: [song(0)], icons: { fun: "moon" } }, ({ container, doc }) => {
+    const cells = container.querySelectorAll("tbody tr")[0].querySelectorAll("td");
+    const pathOf = (cell: Element) => cell.querySelector("button")!.querySelector("path")!.getAttribute("d");
+    assert.equal(pathOf(cells[7]!), iconElement("moon", false, doc).querySelector("path")!.getAttribute("d"));
+    assert.equal(pathOf(cells[6]!), iconElement("heart", false, doc).querySelector("path")!.getAttribute("d"));
+  });
+});
+
+test("the loved and changed cells show the medium date and short time in a time element, and an empty cell when the date is missing", async () => {
+  const loved = 1700000000;
+  const rows: SongRow[] = [{ ...song(0), loved, changed: undefined }];
+  const columns: Array<[string, string]> = [
+    ["title", "Song"],
+    ["loved", "Date loved"],
+    ["changed", "Last changed"],
+    ["overall", "Label overall"],
+  ];
+  await withTable({ rows, columns }, ({ container }) => {
+    // Columns: the checkbox, Song, Date loved, Last changed, overall.
+    const cells = container.querySelectorAll("tbody tr")[0].querySelectorAll("td");
+    const time = cells[2]!.querySelector("time")!;
+    assert.equal(time.getAttribute("datetime"), new Date(loved * 1000).toISOString());
+    assert.equal(
+      time.textContent,
+      new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" }).format(new Date(loved * 1000)),
+    );
+    assert.equal(cells[3]!.textContent, "");
+    assert.equal(cells[3]!.querySelector("time"), null);
   });
 });
 

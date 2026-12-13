@@ -245,6 +245,28 @@ test("the body is drawn between the filter bar and the footer", async () => {
   });
 });
 
+test("the columns menu sits in the top bar after Close", async () => {
+  await withBars({ columnsMenu: h("button", { type: "button" }, "Columns") }, ({ container }) => {
+    const top = container.querySelector(".fivehearts-table-bar")!;
+    assert.deepEqual(
+      Array.from(top.querySelectorAll("button"), (button) => button.textContent),
+      ["Close", "Columns"],
+    );
+  });
+});
+
+test("Play all matching is the only primary button", async () => {
+  await withBars({}, ({ container }) => {
+    const primary = Array.from(container.querySelectorAll<HTMLButtonElement>("button")).filter((button) =>
+      button.classList.contains("fivehearts-table-primary"),
+    );
+    assert.deepEqual(
+      primary.map((button) => button.textContent),
+      ["Play all matching (3)"],
+    );
+  });
+});
+
 test("Close reports its click", async () => {
   await withBars({}, ({ container, calls }) => {
     buttonByText(container, "Close").click();

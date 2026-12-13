@@ -1,15 +1,15 @@
 // The song table's header and rows, drawn with Preact. The component takes props and holds no state.
 import { Fragment, h, type ComponentChild, type VNode } from "preact";
-import { FILLED } from "./library.ts";
+import { iconFor, iconNode, type IconPreset } from "./icons.ts";
 import { lastPlayedText } from "./plays.ts";
 import type { SongRow, TableSort } from "./songtable.ts";
 
-// The outline heart shows the hearts a song does not have in a category.
-const OUTLINE = "♡";
 // Each category has five hearts, so five buttons.
 const HEARTS_MAX = 5;
-// The columns that show song text, not hearts; every other column is a category.
-const SONG_COLUMNS = new Set(["title", "artist", "album", "plays", "lastPlayed"]);
+// The columns that show song text or dates, not hearts; every other column is a category.
+const SONG_COLUMNS = new Set(["title", "artist", "album", "plays", "lastPlayed", "loved", "changed"]);
+// The dates of the loved and changed columns, in the reader's own locale and time zone.
+const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
 export type TableRowsProps = {
   // Pairs of [column, label]: Song, Artist, Album, then one per category.
@@ -21,6 +21,8 @@ export type TableRowsProps = {
   selected: Set<string>;
   // True when every shown row is selected.
   allShown: boolean;
+  // The icon preset of each category; a category without one draws the default heart.
+  icons: Record<string, IconPreset>;
   onSort: (column: string) => void;
   onToggle: (videoId: string, on: boolean) => void;
   // A click on a heart button: the song, the category and the level the hearts are set to.
@@ -56,15 +58,27 @@ function cellText(row: SongRow, column: string): string {
   return lastPlayedText(row.lastPlayed);
 }
 
-// Five heart buttons for one category: filled for the count, outlined for the rest. A click on button n sets the
-// hearts to n, and a click on the current count sets them to 0.
+// A date cell: a time element with the date in machine form, or an empty cell when the date is missing. The date is in
+// seconds.
+function dateCell(seconds: number | undefined): ComponentChild {
+  if (seconds === undefined) {
+    return "";
+  }
+  const when = new Date(seconds * 1000);
+  return h("time", { dateTime: when.toISOString() }, DATE_FORMAT.format(when));
+}
+
+// Five heart buttons for one category: each draws the category's icon, solid up to the count and outlined above it. A
+// click on button n sets the hearts to n, and a click on the current count sets them to 0.
 function heartButtons(
   row: SongRow,
   column: string,
   label: string,
   onRate: TableRowsProps["onRate"],
+  icons: TableRowsProps["icons"],
 ): ComponentChild {
   const count = Object.hasOwn(row.hearts, column) ? (row.hearts[column] ?? 0) : 0;
+  const preset = iconFor(icons, column);
   return Array.from({ length: HEARTS_MAX }, (_, index) => {
     const level = index + 1;
     return h(
@@ -75,17 +89,29 @@ function heartButtons(
         "aria-label": `Rate ${level} of ${HEARTS_MAX} hearts: ${row.title || row.videoId}, ${label}`,
         onClick: () => onRate(row.videoId, column, level === count ? 0 : level),
       },
-      level <= count ? FILLED : OUTLINE,
+      iconNode(preset, level <= count),
     );
   });
 }
 
 // The content of one body cell: the title links to its watch page, and the artist and album link to a search for
-// their name when the name is not empty. A category shows its heart buttons. Other cells, and an empty name, show
-// plain text.
-function cellContent(row: SongRow, column: string, label: string, onRate: TableRowsProps["onRate"]): ComponentChild {
+// their name when the name is not empty. The dates show as dates. A category shows its heart buttons. Other cells, and
+// an empty name, show plain text.
+function cellContent(
+  row: SongRow,
+  column: string,
+  label: string,
+  onRate: TableRowsProps["onRate"],
+  icons: TableRowsProps["icons"],
+): ComponentChild {
+  if (column === "loved") {
+    return dateCell(row.loved);
+  }
+  if (column === "changed") {
+    return dateCell(row.changed);
+  }
   if (!SONG_COLUMNS.has(column)) {
-    return heartButtons(row, column, label, onRate);
+    return heartButtons(row, column, label, onRate, icons);
   }
   const text = cellText(row, column);
   if (column === "title") {
@@ -99,7 +125,7 @@ function cellContent(row: SongRow, column: string, label: string, onRate: TableR
 
 // Returns the thead and the tbody, to be placed inside a table element.
 export function tableRows(props: TableRowsProps): VNode {
-  const { columns, sort, rows, selected, allShown, onSort, onToggle, onRate, onSelectShown } = props;
+  const { columns, sort, rows, selected, allShown, icons, onSort, onToggle, onRate, onSelectShown } = props;
 
   const headCells = columns.map(([column, label]) =>
     h(
@@ -142,7 +168,7 @@ export function tableRows(props: TableRowsProps): VNode {
           onChange: (event) => onToggle(row.videoId, event.currentTarget.checked),
         }),
       ),
-      ...columns.map(([column, label]) => h("td", { key: column }, cellContent(row, column, label, onRate))),
+      ...columns.map(([column, label]) => h("td", { key: column }, cellContent(row, column, label, onRate, icons))),
     ),
   );
 
