@@ -1,6 +1,6 @@
 ---
 id: 20261213-2147-follow-ups
-status: active
+status: done
 created: 2026-12-13T21:47:00+07:00
 kind: chore
 ---
@@ -23,10 +23,10 @@ Withdrawn: none.
 
 ## Acceptance
 
-- [ ] `grep -rn "onSelectPage\|selectPage" extension/src extension/test` prints nothing.
-- [ ] `npm --prefix extension run check` passes with 266 tests passing and none failing, the same count as before the change.
-- [ ] Line 3 of the report of work item 20261212-1712-remove-browser-sync reads created 2026-12-12T17:23:22+07:00, and no other line of that report changes.
-- [ ] The branch changes only the paths its two tasks own, and this work item's folder.
+- [x] `grep -rn "onSelectPage\|selectPage" extension/src extension/test` prints nothing.
+- [x] `npm --prefix extension run check` passes with 266 tests passing and none failing, the same count as before the change.
+- [x] Line 3 of the report of work item 20261212-1712-remove-browser-sync reads created 2026-12-12T17:23:22+07:00, and no other line of that report changes.
+- [x] The branch changes only the paths its two tasks own, and this work item's folder.
 
 ## Out of scope
 
