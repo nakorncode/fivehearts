@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/style.ts, extension/test/style.test.ts]
 ---
@@ -14,14 +14,14 @@ keeps browser default button, select or checkbox looks.
 
 ## Acceptance
 
-- [ ] `UI_CLASS` is `"fh-ui"` and `POPOVER_CLASS` is `"fh-popover"`.
-- [ ] `BASE_CSS` sets the colour tokens with exactly these values on `.fh-ui`: `--fh-ink: #171512`,
+- [x] `UI_CLASS` is `"fh-ui"` and `POPOVER_CLASS` is `"fh-popover"`.
+- [x] `BASE_CSS` sets the colour tokens with exactly these values on `.fh-ui`: `--fh-ink: #171512`,
   `--fh-raised: #221F1A`, `--fh-line: #3B352D`, `--fh-text: #F2ECE4`, `--fh-muted: #9D948A`,
   `--fh-heart: #E4577A`, and `--fh-font` set to `"Segoe UI Variable Text", "Segoe UI", Roboto, system-ui, sans-serif`.
-- [ ] `BASE_CSS` declares `appearance: none` for `button`, `select` and `input[type="checkbox"]` under `.fh-ui`.
-- [ ] `BASE_CSS` has a `:focus-visible` rule with a 2px outline.
-- [ ] `box-shadow` appears exactly once in `BASE_CSS`, inside `.fh-popover`.
-- [ ] `BASE_CSS` has no `text-transform`, no `letter-spacing` and no `font-family: monospace`.
+- [x] `BASE_CSS` declares `appearance: none` for `button`, `select` and `input[type="checkbox"]` under `.fh-ui`.
+- [x] `BASE_CSS` has a `:focus-visible` rule with a 2px outline.
+- [x] `box-shadow` appears exactly once in `BASE_CSS`, inside `.fh-popover`.
+- [x] `BASE_CSS` has no `text-transform`, no `letter-spacing` and no `font-family: monospace`.
 
 ## Notes
 
@@ -45,4 +45,5 @@ keeps browser default button, select or checkbox looks.
 
 ## Result
 
-Not run yet.
+- `node --test test/style.test.ts`: 7 pass, 0 fail (failed before `style.ts` existed, then passed).
+- `npm --prefix extension run check`: pass. 273 tests, 273 pass, 0 fail.
