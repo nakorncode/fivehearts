@@ -25,7 +25,7 @@ export type TableRowsProps = {
   onToggle: (videoId: string, on: boolean) => void;
   // A click on a heart button: the song, the category and the level the hearts are set to.
   onRate: (videoId: string, category: string, level: number) => void;
-  onSelectPage: (on: boolean) => void;
+  onSelectShown: (on: boolean) => void;
 };
 
 // The watch page of a song, from its video id.
@@ -99,7 +99,7 @@ function cellContent(row: SongRow, column: string, label: string, onRate: TableR
 
 // Returns the thead and the tbody, to be placed inside a table element.
 export function tableRows(props: TableRowsProps): VNode {
-  const { columns, sort, rows, selected, allShown, onSort, onToggle, onRate, onSelectPage } = props;
+  const { columns, sort, rows, selected, allShown, onSort, onToggle, onRate, onSelectShown } = props;
 
   const headCells = columns.map(([column, label]) =>
     h(
@@ -121,7 +121,7 @@ export function tableRows(props: TableRowsProps): VNode {
           type: "checkbox",
           "aria-label": "Select all shown songs",
           checked: allShown,
-          onChange: (event) => onSelectPage(event.currentTarget.checked),
+          onChange: (event) => onSelectShown(event.currentTarget.checked),
         }),
       ),
       ...headCells,

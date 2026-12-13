@@ -42,7 +42,7 @@ async function withTable(
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
   const doc = dom.window.document;
-  const calls: Record<string, unknown[]> = { sort: [], toggle: [], selectPage: [], rate: [] };
+  const calls: Record<string, unknown[]> = { sort: [], toggle: [], selectShown: [], rate: [] };
   const full: TableRowsProps = {
     columns: COLUMNS,
     sort: byTitle,
@@ -52,7 +52,7 @@ async function withTable(
     onSort: (column) => calls.sort.push(column),
     onToggle: (videoId, on) => calls.toggle.push([videoId, on]),
     onRate: (videoId, category, level) => calls.rate.push([videoId, category, level]),
-    onSelectPage: (on) => calls.selectPage.push(on),
+    onSelectShown: (on) => calls.selectShown.push(on),
     ...props,
   };
   const container = doc.createElement("div");
@@ -206,7 +206,7 @@ test("a header click reports the column, and the select-all change reports the s
     const selectAll = container.querySelector<HTMLInputElement>("thead input")!;
     selectAll.checked = true;
     selectAll.dispatchEvent(new dom.window.Event("change"));
-    assert.deepEqual(calls.selectPage, [true]);
+    assert.deepEqual(calls.selectShown, [true]);
   });
 });
 

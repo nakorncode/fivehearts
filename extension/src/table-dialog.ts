@@ -178,7 +178,7 @@ export function createTableDialog(host: TableHost): TableDialog {
             host.rate(videoId, category, level);
             state.rows.value = rateRow(state.rows.value, videoId, category, level);
           },
-          onSelectPage: (on) => {
+          onSelectShown: (on) => {
             state.selected.value = setAll(
               state.selected.value,
               visibleRows().map((row) => row.videoId),
