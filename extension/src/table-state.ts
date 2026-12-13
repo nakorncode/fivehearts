@@ -40,7 +40,8 @@ export function applyFilter(state: TableState, next: TableFilter, rowsFor: (filt
   state.shown.value = PAGE_SIZE;
 }
 
-// A sort change re-sorts the rows, keeps the selection and shows the first batch again.
+// A sort change re-sorts the rows, keeps the selection and shows the first batch again. The column may be any
+// column of the song table, including loved and changed.
 export function applySort(state: TableState, column: string): void {
   state.sort.value = nextSort(state.sort.value, column);
   state.rows.value = sortRows(state.rows.value, state.sort.value);

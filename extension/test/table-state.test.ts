@@ -132,3 +132,30 @@ test("refreshRows keeps the shown count even when fewer rows remain", () => {
   assert.equal(state.rows.value.length, 1);
   assert.equal(state.shown.value, 200);
 });
+
+test("applySort sorts the rows by the loved and changed dates, ascending first, with no date last", () => {
+  const state = createTableState();
+  const dated = [
+    { ...row("a", "Alpha", "x"), loved: 300, changed: 30 },
+    { ...row("b", "Beta", "x"), loved: undefined, changed: undefined },
+    { ...row("c", "Gamma", "x"), loved: 100, changed: 10 },
+  ];
+  applyFilter(state, FILTER, () => dated);
+  applySort(state, "loved");
+  assert.deepEqual(state.sort.value, { column: "loved", direction: "asc" });
+  assert.deepEqual(
+    state.rows.value.map((r) => r.videoId),
+    ["c", "a", "b"],
+  );
+  applySort(state, "changed");
+  assert.deepEqual(state.sort.value, { column: "changed", direction: "asc" });
+  assert.deepEqual(
+    state.rows.value.map((r) => r.videoId),
+    ["c", "a", "b"],
+  );
+  applySort(state, "changed");
+  assert.deepEqual(
+    state.rows.value.map((r) => r.videoId),
+    ["a", "c", "b"],
+  );
+});

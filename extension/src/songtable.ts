@@ -13,6 +13,8 @@ export type SongRow = {
   // The time of the last play on this device; 0 when the song was never played here.
   lastPlayed: number;
   loved: number | undefined;
+  // The time the hearts last changed, in seconds; undefined when it is not known.
+  changed?: number;
   hearts: Record<string, number>;
 };
 
@@ -98,6 +100,7 @@ function textOf(row: SongRow, column: string): string {
 
 // Compares one column. Empty text sorts last in both directions; a missing category value counts as 0.
 // The plays and lastPlayed columns compare their numbers, never their text and never the hearts.
+// A missing loved or changed date sorts last in both directions.
 function compareColumn(a: SongRow, b: SongRow, column: string, sign: number): number {
   if (TEXT_COLUMNS.has(column)) {
     const x = textOf(a, column);
@@ -113,6 +116,15 @@ function compareColumn(a: SongRow, b: SongRow, column: string, sign: number): nu
   }
   if (column === "lastPlayed") {
     return sign * (a.lastPlayed - b.lastPlayed);
+  }
+  if (column === "loved" || column === "changed") {
+    const x = column === "loved" ? a.loved : a.changed;
+    const y = column === "loved" ? b.loved : b.changed;
+    if (x === undefined || y === undefined) {
+      if (x === y) return 0;
+      return x === undefined ? 1 : -1;
+    }
+    return sign * (x - y);
   }
   const x = Object.hasOwn(a.hearts, column) ? a.hearts[column] : undefined;
   const y = Object.hasOwn(b.hearts, column) ? b.hearts[column] : undefined;

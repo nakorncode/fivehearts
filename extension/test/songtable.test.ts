@@ -312,3 +312,63 @@ test("sortRows returns a new array and leaves the input unchanged", () => {
   assert.deepEqual(idsOf(result), ["a", "b"]);
   assert.deepEqual(idsOf(rows), ["b", "a"]);
 });
+
+test("sortRows sorts the loved column as numbers, ascending and descending", () => {
+  const rows = [
+    { ...sortRow("a", "A", "", ""), loved: 300 },
+    { ...sortRow("b", "B", "", ""), loved: 100 },
+    { ...sortRow("c", "C", "", ""), loved: 200 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "loved", direction: "asc" })), ["b", "c", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "loved", direction: "desc" })), ["a", "c", "b"]);
+});
+
+test("sortRows puts rows without a loved date last in both directions", () => {
+  const rows = [
+    { ...sortRow("x", "X", "", ""), loved: undefined },
+    { ...sortRow("y", "Y", "", ""), loved: 200 },
+    { ...sortRow("z", "Z", "", ""), loved: 100 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "loved", direction: "asc" })), ["z", "y", "x"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "loved", direction: "desc" })), ["y", "z", "x"]);
+});
+
+test("sortRows breaks loved ties by title, then video id, in both directions", () => {
+  const rows = [
+    { ...sortRow("b", "Two", "", ""), loved: 5 },
+    { ...sortRow("c", "One", "", ""), loved: 5 },
+    { ...sortRow("a", "One", "", ""), loved: 5 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "loved", direction: "asc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "loved", direction: "desc" })), ["a", "c", "b"]);
+});
+
+test("sortRows sorts the changed column as numbers, ascending and descending", () => {
+  const rows = [
+    { ...sortRow("a", "A", "", ""), changed: 300 },
+    { ...sortRow("b", "B", "", ""), changed: 100 },
+    { ...sortRow("c", "C", "", ""), changed: 200 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "changed", direction: "asc" })), ["b", "c", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "changed", direction: "desc" })), ["a", "c", "b"]);
+});
+
+test("sortRows puts rows without a changed date last in both directions", () => {
+  const rows = [
+    { ...sortRow("x", "X", "", ""), changed: undefined },
+    { ...sortRow("y", "Y", "", ""), changed: 200 },
+    { ...sortRow("z", "Z", "", ""), changed: 100 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "changed", direction: "asc" })), ["z", "y", "x"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "changed", direction: "desc" })), ["y", "z", "x"]);
+});
+
+test("sortRows breaks changed ties by title, then video id, in both directions", () => {
+  const rows = [
+    { ...sortRow("b", "Two", "", ""), changed: 5 },
+    { ...sortRow("c", "One", "", ""), changed: 5 },
+    { ...sortRow("a", "One", "", ""), changed: 5 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "changed", direction: "asc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "changed", direction: "desc" })), ["a", "c", "b"]);
+});

@@ -1,6 +1,6 @@
 ---
 id: 04
-status: open
+status: done
 blocked_by: [02]
 owns: [extension/src/table-columns.ts, extension/src/songtable.ts, extension/src/table-state.ts, extension/test/table-columns.test.ts, extension/test/songtable.test.ts, extension/test/table-state.test.ts]
 ---
@@ -14,15 +14,15 @@ changed dates.
 
 ## Acceptance
 
-- [ ] `columnsFor(["overall", "slow"])` labels are, in order: `Song`, `Artist`, `Album`, `Total played`,
+- [x] `columnsFor(["overall", "slow"])` labels are, in order: `Song`, `Artist`, `Album`, `Total played`,
   `Last played`, `Date loved`, `Last changed`, `Overall`, `slow`.
-- [ ] Only `Song` is not hideable. `toggleHidden(hidden, "title")` returns `hidden` unchanged.
-- [ ] `toggleHidden` twice returns the original list; the result has no duplicates and is sorted.
-- [ ] `loadHidden` drops non-string entries and returns `[]` for bad JSON or blocked storage.
-- [ ] `saveHidden` returns `false` and does not throw when `setItem` throws.
-- [ ] `sortRows` by `loved`, asc and desc, puts rows without a date last in both directions; ties fall back to title, then video id.
-- [ ] `sortRows` by `changed` behaves the same way.
-- [ ] The existing `songtable` and `table-state` tests pass.
+- [x] Only `Song` is not hideable. `toggleHidden(hidden, "title")` returns `hidden` unchanged.
+- [x] `toggleHidden` twice returns the original list; the result has no duplicates and is sorted.
+- [x] `loadHidden` drops non-string entries and returns `[]` for bad JSON or blocked storage.
+- [x] `saveHidden` returns `false` and does not throw when `setItem` throws.
+- [x] `sortRows` by `loved`, asc and desc, puts rows without a date last in both directions; ties fall back to title, then video id.
+- [x] `sortRows` by `changed` behaves the same way.
+- [x] The existing `songtable` and `table-state` tests pass.
 
 ## Notes
 
@@ -44,4 +44,8 @@ changed dates.
 
 ## Result
 
-Not run yet.
+- Added `src/table-columns.ts` (columns, hidden list, device store with the icons.ts try rules) and its tests.
+- `src/songtable.ts`: `SongRow.changed?: number`; `compareColumn` sorts `loved` and `changed` as numbers with a missing date last in both directions.
+- `src/table-state.ts`: comment only; `applySort` already takes any column string.
+- Tests: `table-columns.test.ts` 17/17 pass; `songtable.test.ts` 35/35 pass; `table-state.test.ts` 12/12 pass.
+- `npm --prefix extension run check`: exit 0, 322 tests pass, 0 fail.
