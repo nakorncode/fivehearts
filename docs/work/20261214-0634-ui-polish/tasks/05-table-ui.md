@@ -2,7 +2,7 @@
 id: 05
 status: open
 blocked_by: [01, 02, 03, 04]
-owns: [extension/src/table-dialog.ts, extension/src/table-rows.ts, extension/src/table-bars.ts, extension/test/table-dialog.test.ts, extension/test/table-rows.test.ts, extension/test/table-bars.test.ts]
+owns: [extension/src/table-dialog.ts, extension/src/table-rows.ts, extension/src/table-bars.ts, extension/src/songtable.ts, extension/test/table-dialog.test.ts, extension/test/table-rows.test.ts, extension/test/table-bars.test.ts, extension/test/songtable.test.ts]
 ---
 
 # Show the date columns, the Columns menu and icon hearts in the song table
@@ -16,8 +16,9 @@ asks the confirm (task 08).
 ## Acceptance
 
 - [ ] The table shows `Date loved` and `Last changed`. Hidden columns are not rendered.
-- [ ] A row's `loved` is the earliest loved date across the categories the filter covers; `changed` is the latest.
-  `All` covers every category, and one category covers only that one. Test in `table-dialog.test.ts`.
+- [ ] A row's `loved` and `changed` are the dates in the category the filter names; with All they are Overall's.
+  `tableRows` in `songtable.ts` fills both. Test in `songtable.test.ts`.
+- [ ] The Song column is always shown, even when storage lists `title` among the hidden columns. Test in `table-dialog.test.ts`.
 - [ ] Date cells show `Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" })` in a `time`
   element with `dateTime` set; a missing date is an empty cell.
 - [ ] The Columns button opens a `.fh-popover` with one checkbox per hideable column. Changing a checkbox
@@ -31,9 +32,10 @@ asks the confirm (task 08).
 ## Notes
 
 - `TableHost` (table-dialog.ts:13) gains `icons: () => Record<string, IconPreset>`. Its `rate` signature stays the same.
-- In `rowsFor` (table-dialog.ts), set `loved` and `changed` on each `SongRow` from `getLoved` and `getChanged`
-  over `categoryNames(library)` when the filter's category is `null`, or over that category alone otherwise.
-  Read `rowsFor` and the current `SongRow` builder first.
+- `tableRows` in `songtable.ts` builds each `SongRow`. Add `changed: getChanged(library, song.videoId, category ?? CATEGORY)`
+  beside the existing `loved` line, and import `getChanged`. `SongRow.changed` already exists (task 04). Its doc comment
+  already says `loved` is Overall's for All, so do not change that rule.
+- Header filter: keep a column when `!column.hideable || isShown(hidden, column.id)`, so Song is always shown even if storage lists `title`.
 - Read the device-only column choice with `loadHidden(localStorage)` inside a try block; blocked storage gives `[]`.
   Render the header from `columnsFor(categoryNames(library))` filtered by `isShown`. Keep the sort arrows.
 - The header and body cells must line up, so use the same visible column list in both.
