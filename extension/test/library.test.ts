@@ -18,6 +18,12 @@ import {
   mergeLibrary,
   selectSongs,
   setLoved,
+  getLoved,
+  getChanged,
+  setChanged,
+  renameCategory,
+  removeCategory,
+  clearMessage,
 } from "../src/library.ts";
 import type { Library, StorageLike } from "../src/library.ts";
 
@@ -338,4 +344,110 @@ test("mergeLibrary does not change its arguments", () => {
   assert.notEqual(merged, local);
   assert.notEqual(merged.ratings, local.ratings);
   assert.deepEqual(merged.ratings, { a: { overall: 2, Calm: 3 }, b: { overall: 1 } });
+});
+
+test("setHearts with a time sets changed on a level change and keeps it on the same level", () => {
+  let library = setHearts(EMPTY, "abc", "overall", 2, 1700000100.7);
+  assert.equal(getChanged(library, "abc", "overall"), 1700000100);
+  library = setHearts(library, "abc", "overall", 2, 1800000000);
+  assert.equal(getChanged(library, "abc", "overall"), 1700000100);
+  library = setHearts(library, "abc", "overall", 4, 1800000000);
+  assert.equal(getChanged(library, "abc", "overall"), 1800000000);
+});
+
+test("setHearts without a time leaves changed as it is", () => {
+  const dated = setHearts(EMPTY, "abc", "overall", 2, 1700000000);
+  const changed = setHearts(dated, "abc", "overall", 3);
+  assert.equal(getChanged(changed, "abc", "overall"), 1700000000);
+});
+
+test("clearing a song's hearts removes its loved and changed dates in that category", () => {
+  let library = setHearts(EMPTY, "abc", "overall", 3, 1700000000);
+  library = setLoved(library, "abc", "overall", 1600000000);
+  const cleared = setHearts(library, "abc", "overall", 0, 1800000000);
+  assert.equal(getChanged(cleared, "abc", "overall"), undefined);
+  assert.equal(getLoved(cleared, "abc", "overall"), undefined);
+  assert.equal(Object.hasOwn(cleared, "changed"), false);
+  assert.equal(Object.hasOwn(cleared, "loved"), false);
+});
+
+test("setChanged returns the same object when nothing changes and drops empty maps", () => {
+  assert.equal(setChanged(EMPTY, "abc", "overall", undefined), EMPTY);
+  const dated = setChanged(EMPTY, "abc", "overall", 1700000000);
+  assert.deepEqual(dated.changed, { abc: { overall: 1700000000 } });
+  const removed = setChanged(dated, "abc", "overall", undefined);
+  assert.equal(Object.hasOwn(removed, "changed"), false);
+  assert.equal(dated.changed?.abc?.overall, 1700000000);
+});
+
+test("load refuses a stored changed value that is not an object", () => {
+  for (const text of ['{"version":1,"changed":[]}', '{"version":1,"changed":"x"}']) {
+    const storage = fakeStorage(text);
+    const { ok } = load(storage);
+    assert.equal(ok, false, text);
+    assert.equal(save(storage, EMPTY, ok), false);
+    assert.equal(storage.data.get(KEY), text);
+  }
+});
+
+test("exportText carries changed only when there is some, and parseImport reads it back", () => {
+  const plain = { version: 1, categories: [], ratings: { abc: { overall: 3 } } };
+  assert.equal(Object.hasOwn(JSON.parse(exportText(plain)), "changed"), false);
+  assert.equal(Object.hasOwn(JSON.parse(exportText({ ...plain, changed: {} })), "changed"), false);
+  const dated = { ...plain, changed: { abc: { overall: 1700000000 } } };
+  assert.deepEqual(JSON.parse(exportText(dated)).changed, dated.changed);
+  assert.deepEqual(parseImport(exportText(dated)).library?.changed, dated.changed);
+  assert.equal(parseImport(exportText(plain)).library?.changed, undefined);
+});
+
+test("parseImport refuses a changed value that is not an object", () => {
+  const result = parseImport('{"version":1,"changed":[]}');
+  assert.equal(typeof result.error, "string");
+  assert.equal(result.library, null);
+});
+
+test("mergeLibrary keeps a local date and fills a gap from the import, only for hearts the result holds", () => {
+  const local = {
+    version: 1,
+    categories: [],
+    ratings: { a: { overall: 2 } },
+    changed: { a: { overall: 1700000000 } },
+  };
+  const imported = {
+    version: 1,
+    categories: [],
+    ratings: { a: { overall: 5, Calm: 3 }, b: { overall: 4 } },
+    changed: { a: { overall: 1600000000, Calm: 1600000000 }, b: { overall: 1650000000 }, c: { overall: 1650000000 } },
+  } as unknown as Library;
+  const merged = mergeLibrary(local, imported).library;
+  assert.equal(getChanged(merged, "a", "overall"), 1700000000);
+  assert.equal(getChanged(merged, "a", "Calm"), 1600000000);
+  assert.equal(getChanged(merged, "b", "overall"), 1650000000);
+  assert.equal(getChanged(merged, "c", "overall"), undefined);
+});
+
+test("renameCategory moves changed with the hearts, and removeCategory drops it", () => {
+  let library = addCategory(EMPTY, "Calm").library;
+  library = setHearts(library, "abc", "Calm", 3, 1700000000);
+  const renamed = renameCategory(library, "Calm", "Quiet");
+  assert.equal(renamed.error, null);
+  assert.equal(getChanged(renamed.library, "abc", "Calm"), undefined);
+  assert.equal(getChanged(renamed.library, "abc", "Quiet"), 1700000000);
+  const removed = removeCategory(renamed.library, "Quiet");
+  assert.equal(Object.hasOwn(removed, "changed"), false);
+});
+
+test("clearMessage names the song in quotes, or as this song when the title is blank", () => {
+  assert.equal(
+    clearMessage("Sparkle", "Overall"),
+    'Remove "Sparkle" from Overall? Its hearts and dates in this category are deleted.',
+  );
+  assert.equal(
+    clearMessage("  Sparkle ", "Overall"),
+    'Remove "Sparkle" from Overall? Its hearts and dates in this category are deleted.',
+  );
+  assert.equal(
+    clearMessage("  ", "slow"),
+    "Remove this song from slow? Its hearts and dates in this category are deleted.",
+  );
 });

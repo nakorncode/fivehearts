@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/library.ts, extension/test/library.test.ts]
 ---
@@ -14,15 +14,15 @@ The library keeps when a song's hearts last changed in each category, beside its
 
 ## Acceptance
 
-- [ ] A level change with a `when` sets `changed` to `when`; the same level leaves `changed` as it is.
-- [ ] Clearing a song's hearts removes both its `loved` and its `changed` in that category.
-- [ ] Without `when`, `setHearts` leaves `changed` as it is, so the existing tests pass unchanged.
-- [ ] `load` refuses a `changed` that is present and not a plain object, as it refuses `loved`.
-- [ ] Export carries `changed` only when there is some; import reads it back.
-- [ ] `mergeLibrary` carries `changed` with the same side choice it uses for `loved`.
-- [ ] `renameCategory` and `removeCategory` move or drop `changed` keys as they do `loved` keys.
-- [ ] `clearMessage("Sparkle", "Overall")` returns `Remove "Sparkle" from Overall? Its hearts and dates in this category are deleted.`
-- [ ] `clearMessage("  ", "slow")` returns `Remove this song from slow? Its hearts and dates in this category are deleted.`
+- [x] A level change with a `when` sets `changed` to `when`; the same level leaves `changed` as it is.
+- [x] Clearing a song's hearts removes both its `loved` and its `changed` in that category.
+- [x] Without `when`, `setHearts` leaves `changed` as it is, so the existing tests pass unchanged.
+- [x] `load` refuses a `changed` that is present and not a plain object, as it refuses `loved`.
+- [x] Export carries `changed` only when there is some; import reads it back.
+- [x] `mergeLibrary` carries `changed` with the same side choice it uses for `loved`.
+- [x] `renameCategory` and `removeCategory` move or drop `changed` keys as they do `loved` keys.
+- [x] `clearMessage("Sparkle", "Overall")` returns `Remove "Sparkle" from Overall? Its hearts and dates in this category are deleted.`
+- [x] `clearMessage("  ", "slow")` returns `Remove this song from slow? Its hearts and dates in this category are deleted.`
 
 ## Notes
 
@@ -45,4 +45,6 @@ The library keeps when a song's hearts last changed in each category, beside its
 
 ## Result
 
-Not run yet.
+- `node --test test/library.test.ts`: 42 tests, 42 pass, 0 fail.
+- `npm --prefix extension run check`: exit 0, 283 tests, 283 pass, 0 fail.
+- Export writes `changed` only when it holds at least one date (an empty map is omitted).

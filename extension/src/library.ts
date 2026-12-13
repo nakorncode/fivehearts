@@ -6,6 +6,8 @@ export type Library = {
   ratings: Record<string, Record<string, number>>;
   // When a song first got hearts in a category, in seconds since 1970. Absent for older ratings.
   loved?: Record<string, Record<string, number>>;
+  // When a song's hearts last changed in a category, in seconds since 1970. Absent for older ratings.
+  changed?: Record<string, Record<string, number>>;
 };
 
 export type StorageLike = {
@@ -65,6 +67,9 @@ export function load(storage: StorageLike): { library: Library; ok: boolean } {
   if (parsed.loved !== undefined && !isPlainObject(parsed.loved)) {
     return { library: emptyLibrary(), ok: false };
   }
+  if (parsed.changed !== undefined && !isPlainObject(parsed.changed)) {
+    return { library: emptyLibrary(), ok: false };
+  }
   const library = Object.assign(emptyLibrary(), parsed);
   library.version = 1;
   return { library, ok: true };
@@ -87,9 +92,10 @@ export function clampHearts(value: unknown): number {
   return Math.min(5, Math.max(0, whole));
 }
 
-// Returns a new library; the argument is not changed.
-export function setHearts(library: Library, videoId: string, category: string, hearts: unknown): Library {
+// Returns a new library; the argument is not changed. A level change with a time sets the change date.
+export function setHearts(library: Library, videoId: string, category: string, hearts: unknown, when?: number): Library {
   const level = clampHearts(hearts);
+  const levelChanged = level !== getHearts(library, videoId, category);
   const ratings = Object.assign({}, library.ratings);
   const song: Record<string, number> = Object.assign({}, isPlainObject(ratings[videoId]) ? ratings[videoId] : ({} as Record<string, number>));
   if (level === 0) {
@@ -103,8 +109,14 @@ export function setHearts(library: Library, videoId: string, category: string, h
     ratings[videoId] = song;
   }
   const next = Object.assign({}, library, { ratings });
-  // A date goes with its hearts.
-  return level === 0 ? setLoved(next, videoId, category, undefined) : next;
+  // Dates go with their hearts.
+  if (level === 0) {
+    return setChanged(setLoved(next, videoId, category, undefined), videoId, category, undefined);
+  }
+  if (levelChanged && typeof when === "number" && Number.isFinite(when) && when > 0) {
+    return setChanged(next, videoId, category, Math.floor(when));
+  }
+  return next;
 }
 
 export function getLoved(library: Library, videoId: string, category: string): number | undefined {
@@ -136,6 +148,39 @@ export function setLoved(library: Library, videoId: string, category: string, wh
   const next: Library = Object.assign({}, library, { loved });
   if (Object.keys(loved).length === 0) {
     delete next.loved;
+  }
+  return next;
+}
+
+export function getChanged(library: Library, videoId: string, category: string): number | undefined {
+  const changed = library.changed;
+  if (!changed || !Object.hasOwn(changed, videoId) || !isPlainObject(changed[videoId]) || !Object.hasOwn(changed[videoId], category)) {
+    return undefined;
+  }
+  const when = changed[videoId]![category];
+  return typeof when === "number" && Number.isFinite(when) && when > 0 ? Math.floor(when) : undefined;
+}
+
+// Returns a new library with the change date set, or removed when it is undefined.
+export function setChanged(library: Library, videoId: string, category: string, when: number | undefined): Library {
+  if (when === undefined && getChanged(library, videoId, category) === undefined) {
+    return library;
+  }
+  const changed = Object.assign({}, library.changed);
+  const song: Record<string, number> = Object.assign({}, Object.hasOwn(changed, videoId) && isPlainObject(changed[videoId]) ? changed[videoId] : {});
+  if (when === undefined) {
+    delete song[category];
+  } else {
+    song[category] = when;
+  }
+  if (Object.keys(song).length === 0) {
+    delete changed[videoId];
+  } else {
+    changed[videoId] = song;
+  }
+  const next: Library = Object.assign({}, library, { changed });
+  if (Object.keys(changed).length === 0) {
+    delete next.changed;
   }
   return next;
 }
@@ -286,7 +331,13 @@ export function renameCategory(library: Library, from: string, to: unknown): { l
     const hearts = getHearts(library, songId, from);
     if (hearts > 0) {
       const when = getLoved(library, songId, from);
-      next = setLoved(setHearts(setHearts(next, songId, from, 0), songId, name, hearts), songId, name, when);
+      const changedAt = getChanged(library, songId, from);
+      next = setChanged(
+        setLoved(setHearts(setHearts(next, songId, from, 0), songId, name, hearts), songId, name, when),
+        songId,
+        name,
+        changedAt,
+      );
     }
   }
   return { library: next, error: null };
@@ -314,10 +365,18 @@ export function exportText(library: Library): string {
       categories: Array.isArray(library.categories) ? library.categories : [],
       ratings: isPlainObject(library.ratings) ? library.ratings : {},
       ...(isPlainObject(library.loved) ? { loved: library.loved } : {}),
+      ...(isPlainObject(library.changed) && Object.keys(library.changed).length > 0 ? { changed: library.changed } : {}),
     },
     null,
     2,
   );
+}
+
+// The confirm text for clearing a song's hearts in a category.
+export function clearMessage(title: string, category: string): string {
+  const trimmed = title.trim();
+  const name = trimmed === "" ? "this song" : `"${trimmed}"`;
+  return `Remove ${name} from ${category}? Its hearts and dates in this category are deleted.`;
 }
 
 // Returns { library, error }; error is a string when the text is not a fivehearts ratings file.
@@ -346,6 +405,9 @@ export function parseImport(text: unknown): { library: Library | null; error: st
   if (parsed.loved !== undefined && !isPlainObject(parsed.loved)) {
     return { library: null, error: "The dates are not an object." };
   }
+  if (parsed.changed !== undefined && !isPlainObject(parsed.changed)) {
+    return { library: null, error: "The dates are not an object." };
+  }
   return {
     library: {
       version: 1,
@@ -353,6 +415,7 @@ export function parseImport(text: unknown): { library: Library | null; error: st
       // Nested values are checked by mergeLibrary, not here.
       ratings: parsed.ratings !== undefined ? (parsed.ratings as Library["ratings"]) : {},
       ...(parsed.loved !== undefined ? { loved: parsed.loved as Library["ratings"] } : {}),
+      ...(parsed.changed !== undefined ? { changed: parsed.changed as Library["ratings"] } : {}),
     },
     error: null,
   };
@@ -411,6 +474,15 @@ export function mergeLibrary(local: Library, imported: Library): { library: Libr
       const when = getLoved(imported, songId, category);
       if (when !== undefined && getHearts(library, songId, category) > 0 && getLoved(library, songId, category) === undefined) {
         library = setLoved(library, songId, category, when);
+      }
+    }
+  }
+  // A change date fills a gap the same way.
+  for (const songId of Object.keys(isPlainObject(imported.changed) ? imported.changed : {})) {
+    for (const category of Object.keys(imported.changed![songId] ?? {})) {
+      const when = getChanged(imported, songId, category);
+      if (when !== undefined && getHearts(library, songId, category) > 0 && getChanged(library, songId, category) === undefined) {
+        library = setChanged(library, songId, category, when);
       }
     }
   }
