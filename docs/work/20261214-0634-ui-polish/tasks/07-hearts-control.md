@@ -1,6 +1,6 @@
 ---
 id: 07
-status: open
+status: done
 blocked_by: [01, 03]
 owns: [extension/src/hearts-control.ts, extension/test/hearts-control.test.ts]
 ---
@@ -14,15 +14,15 @@ and draws any five-heart control with the category icon. Task 08 uses it for the
 
 ## Acceptance
 
-- [ ] `barTarget(bar)` returns the dislike renderer's parent and the dislike renderer itself; without a dislike
+- [x] `barTarget(bar)` returns the dislike renderer's parent and the dislike renderer itself; without a dislike
   renderer it uses the like renderer; without either it returns `null`.
-- [ ] `mountBarHearts(bar, doc, onRate)` inserts one `div` with class `fh-player-hearts` and five buttons after the
+- [x] `mountBarHearts(bar, doc, onRate)` inserts one `div` with class `fh-player-hearts` and five buttons after the
   dislike renderer. A second call on the same bar returns the same element and adds nothing.
-- [ ] Clicking button `n` calls `onRate(n)`. Its click, dblclick, pointerdown and mousedown do not reach the bar.
-- [ ] `drawHearts(control, hearts, preset, enabled, doc)` gives each button `n` an icon whose solid form is used for
+- [x] Clicking button `n` calls `onRate(n)`. Its click, dblclick, pointerdown and mousedown do not reach the bar.
+- [x] `drawHearts(control, hearts, preset, enabled, doc)` gives each button `n` an icon whose solid form is used for
   `n <= hearts`; buttons above it are outline. `enabled: false` disables all five.
-- [ ] A second `drawHearts` with the same arguments writes nothing to the DOM.
-- [ ] No `innerHTML`.
+- [x] A second `drawHearts` with the same arguments writes nothing to the DOM.
+- [x] No `innerHTML`.
 
 ## Notes
 
@@ -38,4 +38,6 @@ and draws any five-heart control with the category icon. Task 08 uses it for the
 
 ## Result
 
-Not run yet.
+- `node --test test/hearts-control.test.ts`: 14 tests, 14 pass, 0 fail (before the module existed: 1 file failure, as expected).
+- `npm --prefix extension run check`: pass. Typecheck and build ran clean; `npm test` 357 tests, 357 pass, 0 fail.
+- Files changed: `extension/src/hearts-control.ts` (new), `extension/test/hearts-control.test.ts` (new).
