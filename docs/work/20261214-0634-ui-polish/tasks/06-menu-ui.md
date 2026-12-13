@@ -2,7 +2,7 @@
 id: 06
 status: open
 blocked_by: [01, 03]
-owns: [extension/src/menu.ts, extension/src/menu-panel.ts, extension/test/menu.test.ts, extension/test/menu-panel.test.ts, extension/test/categories.test.ts]
+owns: [extension/src/menu.ts, extension/src/menu-panel.ts, extension/src/page.ts, extension/test/menu.test.ts, extension/test/menu-panel.test.ts, extension/test/categories.test.ts, extension/test/page.test.ts]
 ---
 
 # Make the floating group a round icon button with no hearts, and add the icon picker
@@ -37,7 +37,12 @@ sits at the offset the page gives it, and each category row can take one of the 
 - `menu-panel.ts`: the category list is Preact. Use `iconNode` from `icons.ts`; the `Icon` strip is a plain list of buttons in the row.
 - Keep the menu's existing behaviour: choose, rename, delete, export, import, reset and the settings view.
 - Tests first, one file at a time: `node --test test/menu.test.ts`, `test/menu-panel.test.ts`, `test/categories.test.ts`.
-- Do not write HTML strings. Do not change other files. Do not touch `page.ts`; it still uses the old `current` name until task 08.
+- `page.ts` is changed here only for the group, so that the check stays green between tasks: remove the
+  `appendButtons(menu.current, …)` call and the `draw(menu.current, …)` call in `refreshAll`, use `menu.root` instead of
+  `current`, and set `--fh-bottom` on `menu.root` from `groupBottom(offsetHeight of document.querySelector("ytmusic-player-bar"))`
+  (0 when absent). Leave `rate`, the rows, the player-bar hearts, the confirm and the icon store to task 08.
+  Update `page.test.ts` only where it checked the five hearts of the group.
+- Do not write HTML strings. Do not change other files.
 
 ## Result
 

@@ -42,8 +42,8 @@ this device, and the e2e test and README describe what the page now does.
   `fivehearts-row-style`.
 - Icon store: read with `loadIcons(localStorage)` and `saveIcons`, both inside try blocks. `host.setIcon` calls
   `withIcon`, saves, and refreshes. Rename and delete update the map and save it.
-- Offset: in `refreshAll`, read `document.querySelector("ytmusic-player-bar")`, take its `offsetHeight` (0 when
-  absent), and set `--fh-bottom` on `menu.root` to `groupBottom(height)` in px.
+- Task 06 already removed the group's five hearts, renamed `current` to `root`, and set `--fh-bottom` from the
+  player bar in `refreshAll`. Keep those; do not redo them.
 - Update the e2e fixture for the player bar and the removed floating hearts. Keep the other e2e checks, adapting
   only what changed. Do not change the screenshot names.
 - Tests first, one file at a time: `node --test test/page.test.ts`. Then run the e2e file once with
