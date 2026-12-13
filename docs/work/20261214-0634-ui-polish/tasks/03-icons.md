@@ -1,6 +1,6 @@
 ---
 id: 03
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/icons.ts, extension/test/icons.test.ts]
 ---
@@ -14,14 +14,14 @@ a store on this device that maps each category to its preset.
 
 ## Acceptance
 
-- [ ] `ICON_PRESETS` is `["heart", "bolt", "bookmark", "moon", "note", "leaf"]`, and `DEFAULT_ICON` is `"heart"`.
-- [ ] Each preset's `iconNode` and `iconElement` render an `svg` with `viewBox="0 0 24 24"`; the solid form
+- [x] `ICON_PRESETS` is `["heart", "bolt", "bookmark", "moon", "note", "leaf"]`, and `DEFAULT_ICON` is `"heart"`.
+- [x] Each preset's `iconNode` and `iconElement` render an `svg` with `viewBox="0 0 24 24"`; the solid form
   fills only the paths marked `fill: true`, and the outline form fills none.
-- [ ] `iconFor(map, "overall")` is `"heart"`, and so is `iconFor` of a missing or unknown name.
-- [ ] `withIcon(map, "overall", "bolt")` returns the same map, and `withIcon(map, "slow", "bolt")` returns a new map with `slow` set.
-- [ ] `renameIcon(map, "slow", "fast")` moves the key; `dropIcon(map, "slow")` removes it.
-- [ ] `loadIcons` returns `{}` for `null`, for bad JSON and for a non-object, and drops entries whose preset is unknown.
-- [ ] `saveIcons` returns `false` and does not throw when `setItem` throws.
+- [x] `iconFor(map, "overall")` is `"heart"`, and so is `iconFor` of a missing or unknown name.
+- [x] `withIcon(map, "overall", "bolt")` returns the same map, and `withIcon(map, "slow", "bolt")` returns a new map with `slow` set.
+- [x] `renameIcon(map, "slow", "fast")` moves the key; `dropIcon(map, "slow")` removes it.
+- [x] `loadIcons` returns `{}` for `null`, for bad JSON and for a non-object, and drops entries whose preset is unknown.
+- [x] `saveIcons` returns `false` and does not throw when `setItem` throws.
 
 ## Notes
 
@@ -50,4 +50,6 @@ a store on this device that maps each category to its preset.
 
 ## Result
 
-Not run yet.
+- `node --test test/icons.test.ts`: 15 tests, 15 pass, 0 fail.
+- `npm --prefix extension run check` (typecheck, build, full test suite): pass, 298 tests, 298 pass, 0 fail.
+- Written in `extension/src/icons.ts` and `extension/test/icons.test.ts`; no other file changed.
