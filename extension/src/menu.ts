@@ -1,14 +1,20 @@
-// The floating group: the playing song's hearts, the logo button and its menu.
-// The chip and the panel are drawn with Preact, each into its own container; the current-hearts element,
-// the logo and the import input stay plain elements, because page.ts fills the current element from outside.
+// The floating group: the active category's name and icon, and its menu.
+// The chip, the logo icon and the panel are drawn with Preact, each into its own container; the logo button
+// and the import input stay plain elements.
 import { signal } from "@preact/signals";
 import { h, render, type VNode } from "preact";
 import { CATEGORY, CONTROL_ID } from "./library.ts";
+import { iconFor, iconNode, type IconPreset } from "./icons.ts";
 import { menuPanel, type PanelView } from "./menu-panel.ts";
+import { BASE_CSS, UI_CLASS } from "./style.ts";
 
 export type MenuHost = {
   categories: () => string[];
   active: () => string;
+  // The icon of each category, by stored name. Overall is always the default icon.
+  icons: () => Record<string, IconPreset>;
+  // Sets the icon of a category, after the menu's icon strip is used.
+  setIcon: (name: string, preset: IconPreset) => void;
   choose: (name: string) => void;
   create: () => void;
   rename: (name: string) => void;
@@ -24,36 +30,43 @@ export type MenuHost = {
 };
 
 export type Menu = {
-  // The element that holds the five hearts of the playing song.
-  current: HTMLElement;
+  // The group's root element. The page sets its --fh-bottom offset on it.
+  root: HTMLElement;
   refresh: () => void;
   status: (text: string) => void;
 };
 
+// The space between the group and the window's bottom, or the player bar's top when the bar shows.
+export const GROUP_GAP = 16;
+
+// The group's bottom offset for a player bar of the given height; 0 means the bar is not on the page.
+export function groupBottom(barHeight: number): number {
+  return barHeight > 0 ? barHeight + GROUP_GAP : GROUP_GAP;
+}
+
 const ROOT = `#${CONTROL_ID}`;
 const STYLE = `
-${ROOT} { position: fixed; right: 16px; bottom: 84px; z-index: 2000; display: flex; align-items: center; gap: 8px;
-  font: 13px/1.4 Roboto, sans-serif; color: #eee; }
+${ROOT} { position: fixed; right: 16px; bottom: var(--fh-bottom, 16px); z-index: 2000; display: flex; align-items: center; gap: 8px;
+  font-size: 14px; line-height: 1.4; }
 ${ROOT} .fivehearts-chip-host, ${ROOT} .fivehearts-menu-host { display: contents; }
-${ROOT} button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; padding: 4px 8px; border-radius: 6px; }
-${ROOT} button:hover:not(:disabled) { background: #3a3a3a; }
-${ROOT} button:disabled { opacity: 0.4; cursor: default; }
-${ROOT} .fivehearts-current { display: flex; background: rgba(0, 0, 0, 0.85); border-radius: 20px; padding: 2px 6px; font-size: 18px; }
-${ROOT} .fivehearts-current button { padding: 4px; color: #ff6b81; }
-${ROOT} .fivehearts-logo { width: 44px; height: 44px; border-radius: 50%; padding: 0; background: #e0245e; color: #fff;
-  font-size: 15px; font-weight: bold; box-shadow: 0 2px 8px rgba(0, 0, 0, 0.5); }
-${ROOT} button.fivehearts-logo:hover:not(:disabled) { background: #c81e52; }
-${ROOT} .fivehearts-menu { position: absolute; right: 0; bottom: 52px; width: 240px; max-height: 60vh; overflow: auto;
-  background: #212121; border: 1px solid #383838; border-radius: 10px; padding: 6px; box-shadow: 0 6px 24px rgba(0, 0, 0, 0.6); }
+${ROOT} button { padding: 4px 8px; }
+${ROOT} button.fivehearts-logo { width: 44px; height: 44px; border-radius: 50%; padding: 0; background: var(--fh-raised);
+  color: var(--fh-heart); display: flex; align-items: center; justify-content: center; font-size: 22px; }
+${ROOT} .fivehearts-logo-icon { display: flex; }
+${ROOT} .fivehearts-chip { background: var(--fh-raised); border-radius: 12px; padding: 2px 8px; color: var(--fh-muted); white-space: nowrap; }
+${ROOT} .fivehearts-menu { position: absolute; right: 0; bottom: 52px; width: 240px; max-height: 60vh; overflow: auto; padding: 6px; }
 ${ROOT} .fivehearts-menu[hidden] { display: none; }
-${ROOT} .fivehearts-title { padding: 4px 8px; color: #aaa; }
+${ROOT} .fivehearts-title { padding: 4px 8px; color: var(--fh-muted); }
 ${ROOT} .fivehearts-line { display: flex; align-items: center; }
+${ROOT} .fivehearts-row-icon { display: inline-flex; padding: 0 0 0 8px; color: var(--fh-muted); }
 ${ROOT} .fivehearts-pick, ${ROOT} .fivehearts-item { flex: 1; width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-${ROOT} .fivehearts-pick[aria-pressed="true"] { font-weight: bold; color: #ff6b81; }
-${ROOT} hr { border: 0; border-top: 1px solid #383838; margin: 6px 0; }
-${ROOT} label { display: flex; gap: 6px; align-items: center; padding: 4px 8px; }
-${ROOT} .fivehearts-chip { background: rgba(0, 0, 0, 0.85); border-radius: 12px; padding: 2px 8px; color: #ddd; white-space: nowrap; }
-${ROOT} .fivehearts-status { display: block; padding: 0 8px; color: #aaa; }
+${ROOT} .fivehearts-pick[aria-pressed="true"] { font-weight: 600; color: var(--fh-heart); }
+${ROOT} .fivehearts-icon-toggle { color: var(--fh-muted); }
+${ROOT} .fivehearts-icons { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 8px; }
+${ROOT} .fivehearts-icon-choice { font-size: 18px; line-height: 0; padding: 6px; color: var(--fh-muted); }
+${ROOT} .fivehearts-icon-choice[aria-pressed="true"] { color: var(--fh-heart); }
+${ROOT} hr { border: 0; border-top: 1px solid var(--fh-line); margin: 6px 0; }
+${ROOT} .fivehearts-status { display: block; padding: 0 8px; color: var(--fh-muted); }
 ${ROOT} .fivehearts-reset { color: #ff6b6b; }
 `;
 
@@ -83,8 +96,8 @@ function displayName(name: string): string {
 export function createMenu(host: MenuHost): Menu {
   const root = element("div");
   root.id = CONTROL_ID;
-  const style = element("style", "", STYLE);
-  const current = element("div", "fivehearts-current");
+  root.classList.add(UI_CLASS);
+  const style = element("style", "", BASE_CSS + STYLE);
   // Each Preact-drawn piece gets its own container; the containers show their children as flex items.
   const chipHost = element("div", "fivehearts-chip-host");
   const panelHost = element("div", "fivehearts-menu-host");
@@ -94,15 +107,25 @@ export function createMenu(host: MenuHost): Menu {
   const statusText = signal("");
   const activeName = signal("");
   const categoryPairs = signal<Array<[string, string]>>([]);
+  const iconMap = signal<Record<string, IconPreset>>({});
   // The view the panel draws. It is reset to main whenever the panel opens or closes.
   const view = signal<PanelView>("main");
+  // The category whose icon strip is open, or null. It is reset whenever the panel opens or closes.
+  const picking = signal<string | null>(null);
 
-  const logo = button("fivehearts-logo", "♥5", () => show(!isOpen.value), "fivehearts menu");
+  const logo = button("fivehearts-logo", "", () => show(!isOpen.value), "Open the fivehearts menu");
   logo.setAttribute("aria-expanded", "false");
+  // The round button's icon: the active category's solid icon.
+  const logoIcon = element("span", "fivehearts-logo-icon");
+  logo.append(logoIcon);
 
   // The rating chip: the active category's name, shown next to the logo.
   function Chip(): VNode<any> {
     return h("span", { className: "fivehearts-chip" }, displayName(activeName.value));
+  }
+
+  function LogoIcon(): VNode<any> {
+    return iconNode(iconFor(iconMap.value, activeName.value), true);
   }
 
   const file = element("input", "fivehearts-import-file");
@@ -127,6 +150,16 @@ export function createMenu(host: MenuHost): Menu {
       active: activeName.value,
       status: statusText.value,
       view: view.value,
+      icons: iconMap.value,
+      picking: picking.value,
+      onPicking: (name) => {
+        picking.value = name;
+      },
+      onSetIcon: (name, preset) => {
+        host.setIcon(name, preset);
+        picking.value = null;
+        refresh();
+      },
       onShowSongs: () => host.showSongs(),
       onChoose: (name) => host.choose(name),
       onCreate: () => host.create(),
@@ -144,7 +177,7 @@ export function createMenu(host: MenuHost): Menu {
     return panel;
   }
 
-  root.append(current, chipHost, logo, panelHost, file);
+  root.append(chipHost, logo, panelHost, file);
 
   // Clicks and keys here must not reach the app's own handlers and shortcuts.
   for (const type of ["click", "dblclick", "pointerdown", "mousedown", "keydown", "keyup"]) {
@@ -172,8 +205,9 @@ export function createMenu(host: MenuHost): Menu {
   });
 
   function show(open: boolean): void {
-    // A reopened or closed panel always starts on the main view.
+    // A reopened or closed panel always starts on the main view, with no icon strip open.
     view.value = "main";
+    picking.value = null;
     isOpen.value = open;
     logo.setAttribute("aria-expanded", String(open));
     if (open) {
@@ -190,20 +224,23 @@ export function createMenu(host: MenuHost): Menu {
     }
     const names = host.categories();
     const active = host.active();
-    const signature = JSON.stringify([names, active]);
+    const icons = host.icons();
+    const signature = JSON.stringify([names, active, icons]);
     if (signature !== drawn) {
       drawn = signature;
       categoryPairs.value = names.map((name): [string, string] => [name, displayName(name)]);
       activeName.value = active;
+      iconMap.value = icons;
     }
   }
 
   // Each tree is rendered once here; after that the signals redraw it.
   render(h(Chip, null), chipHost);
+  render(h(LogoIcon, null), logoIcon);
   render(h(View, null), panelHost);
 
   return {
-    current,
+    root,
     refresh,
     status: (text) => {
       if (statusText.value !== text) {

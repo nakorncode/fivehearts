@@ -1,7 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { createMenu, type MenuHost } from "../src/menu.ts";
+import { GROUP_GAP, createMenu, groupBottom, type MenuHost } from "../src/menu.ts";
+import type { IconPreset } from "../src/icons.ts";
+import { POPOVER_CLASS, UI_CLASS } from "../src/style.ts";
 
 type Log = {
   // The number of arguments each Show songs click passed to the host; the menu must pass none.
@@ -10,6 +12,8 @@ type Log = {
   resets: number;
   // How many times the host was asked to reset the play counts.
   plays: number;
+  // The [category, preset] pairs the host was asked to set.
+  icons: Array<[string, string]>;
 };
 
 // The menu renders through the framework after a change, so a check reads the DOM after one turn.
@@ -19,11 +23,20 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function setup() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { shows: [], resets: 0, plays: 0 };
-  const state = { names: ["overall"], active: "overall" };
+  const log: Log = { shows: [], resets: 0, plays: 0, icons: [] };
+  const state: { names: string[]; active: string; icons: Record<string, IconPreset> } = {
+    names: ["overall"],
+    active: "overall",
+    icons: {},
+  };
   const host: MenuHost = {
     categories: () => state.names,
     active: () => state.active,
+    icons: () => state.icons,
+    setIcon: (name, preset) => {
+      log.icons.push([name, preset]);
+      state.icons = { ...state.icons, [name]: preset };
+    },
     choose: (name) => {
       state.active = name;
       menu.refresh();
@@ -183,6 +196,62 @@ test("after closing and reopening the logo, the main view is shown again", async
     assert.equal(doc.querySelector(".fivehearts-reset"), null);
     assert.ok(doc.querySelector(".fivehearts-to-settings"));
     assert.ok(doc.querySelector(".fivehearts-show-songs"));
+  });
+});
+
+test("the group bottom is 16 px without the player bar and the bar's height plus 16 px with it", () => {
+  assert.equal(GROUP_GAP, 16);
+  assert.equal(groupBottom(0), 16);
+  assert.equal(groupBottom(72), 88);
+});
+
+test("the group has no heart buttons, carries the UI class, and its round button shows the solid heart", async () => {
+  await withMenu(async ({ $, doc, menu }) => {
+    await flush();
+    assert.equal(menu.root, doc.getElementById("fivehearts-hearts"));
+    assert.ok(menu.root.classList.contains(UI_CLASS));
+    assert.equal(menu.root.querySelectorAll("button[data-hearts]").length, 0);
+    const logo = $(".fivehearts-logo");
+    assert.equal(logo.getAttribute("aria-label"), "Open the fivehearts menu");
+    assert.equal(logo.textContent, "");
+    assert.equal(logo.querySelector("svg path")?.getAttribute("fill"), "currentColor");
+    assert.equal($(".fivehearts-chip").textContent, "Overall");
+  });
+});
+
+test("the round button shows the active category's icon, and the menu panel carries the popover class", async () => {
+  await withMenu(async ({ $, doc, state, menu }) => {
+    state.names.push("fun");
+    state.icons = { fun: "moon" };
+    state.active = "fun";
+    menu.refresh();
+    await flush();
+    const logo = $(".fivehearts-logo");
+    // The moon's first path is filled in the solid form.
+    assert.equal(logo.querySelector("svg path")?.getAttribute("d")?.startsWith("M19.6 14.6"), true);
+    assert.equal(logo.querySelector("svg path")?.getAttribute("fill"), "currentColor");
+    $(".fivehearts-logo").click();
+    await flush();
+    assert.ok(doc.querySelector(`.fivehearts-menu.${POPOVER_CLASS}`));
+  });
+});
+
+test("choosing a preset from a category row calls setIcon and closes the strip", async () => {
+  await withMenu(async ({ $, doc, log }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-create").click();
+    await flush();
+    const rows = Array.from(doc.querySelectorAll<HTMLElement>(".fivehearts-row"));
+    assert.equal(rows[0]!.querySelector("button.fivehearts-icon-toggle"), null);
+    rows[1]!.querySelector<HTMLButtonElement>("button.fivehearts-icon-toggle")!.click();
+    await flush();
+    assert.equal(rows[1]!.querySelectorAll("button.fivehearts-icon-choice").length, 6);
+    rows[1]!.querySelector<HTMLButtonElement>('button[aria-label="Use the moon icon"]')!.click();
+    await flush();
+    assert.deepEqual(log.icons, [["fun", "moon"]]);
+    const after = Array.from(doc.querySelectorAll<HTMLElement>(".fivehearts-row"));
+    assert.equal(after[1]!.querySelectorAll("button.fivehearts-icon-choice").length, 0);
   });
 });
 

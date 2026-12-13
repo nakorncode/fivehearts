@@ -31,7 +31,7 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
-import { createMenu } from "./menu.ts";
+import { createMenu, groupBottom } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
 import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, clearSyncLeftovers, typedMatches } from "./reset.ts";
@@ -341,6 +341,9 @@ export function startPage(): void {
   const menu = createMenu({
     categories: () => categoryNames(state.library),
     active: () => state.category,
+    // The icon store comes with the icon task; until then every category shows the default icon.
+    icons: () => ({}),
+    setIcon: () => {},
     choose,
     create,
     rename,
@@ -355,13 +358,6 @@ export function startPage(): void {
       dialog.open({ category: null, lowest: 1, highest: 5 });
     },
   });
-  appendButtons(menu.current, (_button, level) => {
-    const songId = readSongId();
-    if (songId) {
-      rate(songId, level);
-    }
-  });
-
   // Writes the buttons only when the song or its hearts differ, so the observer does not loop.
   function draw(control: HTMLElement, songId: string | null): void {
     const hearts = songId ? getHearts(state.library, songId, state.category) : 0;
@@ -411,9 +407,15 @@ export function startPage(): void {
     draw(control, songId);
   }
 
+  // The group sits above the player bar when the bar is on the page, measured from its height.
+  function placeGroup(): void {
+    const bar = document.querySelector<HTMLElement>("ytmusic-player-bar");
+    menu.root.style.setProperty("--fh-bottom", `${groupBottom(bar?.offsetHeight ?? 0)}px`);
+  }
+
   function refreshAll(): void {
     menu.refresh();
-    draw(menu.current, readSongId());
+    placeGroup();
     for (const el of document.querySelectorAll(`${ROW_TAG}, ${QUEUE_TAG}`)) {
       syncListElement(el);
     }

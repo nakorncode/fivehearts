@@ -59,6 +59,31 @@ test("the built script adds five hearts to a song row and stores a click", () =>
   }
 });
 
+test("the group sits 16 px above the window's bottom, or above the player bar when the bar shows", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar></body></html>', {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { document } = dom.window;
+    const bar = document.querySelector("ytmusic-player-bar") as HTMLElement;
+    Object.defineProperty(bar, "offsetHeight", { value: 72 });
+    dom.window.eval(bundle);
+    const group = document.getElementById("fivehearts-hearts") as HTMLElement;
+    assert.equal(group.style.getPropertyValue("--fh-bottom"), "88px");
+    assert.equal(group.querySelectorAll("button[data-hearts]").length, 0);
+
+    // The observer runs after a microtask, so the bar's removal is read after one turn.
+    bar.remove();
+    document.body.append(document.createElement("div"));
+    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    assert.equal(group.style.getPropertyValue("--fh-bottom"), "16px");
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("a song row's heart buttons carry the title the row prints", () => {
   const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
   const dom = new JSDOM(

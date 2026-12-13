@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { h, render } from "preact";
 import { menuPanel, type MenuPanelProps } from "../src/menu-panel.ts";
+import { POPOVER_CLASS } from "../src/style.ts";
 
 const CATEGORIES: Array<[string, string]> = [
   ["overall", "Overall"],
@@ -38,6 +39,10 @@ async function withPanel(
     onView: (view) => log.push(`view ${view}`),
     onReset: () => log.push("reset"),
     onResetPlays: () => log.push("reset plays"),
+    icons: {},
+    picking: null,
+    onPicking: (name) => log.push(`picking ${name}`),
+    onSetIcon: (name, preset) => log.push(`set ${name} ${preset}`),
     ...props,
   };
   const container = doc.createElement("div");
@@ -57,7 +62,7 @@ function panelOf(container: Element): Element {
   assert.equal(container.children.length, 1);
   const panel = container.firstElementChild;
   assert.ok(panel);
-  assert.equal(panel.className, "fivehearts-menu");
+  assert.equal(panel.className, `fivehearts-menu ${POPOVER_CLASS}`);
   return panel;
 }
 
@@ -250,6 +255,66 @@ test("the status line in Settings keeps its text and uses the fivehearts-status 
     const status = panelOf(container).querySelector("span.fivehearts-status")!;
     assert.equal(status.textContent, "Imported");
     assert.equal(panelOf(container).querySelector("[class*='fivehearts-sync']"), null);
+  });
+});
+
+test("each category row shows its icon: solid for the active category, outline for the others", async () => {
+  await withPanel({ active: "fun" }, ({ container }) => {
+    const rows = [...panelOf(container).querySelectorAll(".fivehearts-row")];
+    assert.equal(rows.length, 3);
+    const heartFill = (row: Element) => row.querySelector(".fivehearts-row-icon path")?.getAttribute("fill");
+    assert.equal(heartFill(rows[0]!), "none");
+    assert.equal(heartFill(rows[1]!), "currentColor");
+    assert.equal(heartFill(rows[2]!), "none");
+  });
+});
+
+test("the overall row has no Icon button, and the other rows have one", async () => {
+  await withPanel({}, ({ container }) => {
+    const rows = [...panelOf(container).querySelectorAll(".fivehearts-row")];
+    assert.equal(rows[0]!.querySelector("button.fivehearts-icon-toggle"), null);
+    assert.equal(rows[1]!.querySelector("button.fivehearts-icon-toggle")?.textContent, "Icon");
+    assert.equal(rows[2]!.querySelector("button.fivehearts-icon-toggle")?.textContent, "Icon");
+  });
+});
+
+test("the Icon button asks the menu to open that row's strip", async () => {
+  await withPanel({}, ({ container, log }) => {
+    const rows = [...panelOf(container).querySelectorAll(".fivehearts-row")];
+    rows[1]!.querySelector<HTMLButtonElement>("button.fivehearts-icon-toggle")!.click();
+    assert.deepEqual(log, ["picking fun"]);
+  });
+});
+
+test("an open strip has six preset buttons, and the current preset is pressed", async () => {
+  await withPanel({ picking: "fun", icons: { fun: "bolt" } }, ({ container }) => {
+    const rows = [...panelOf(container).querySelectorAll(".fivehearts-row")];
+    const choices = [...rows[1]!.querySelectorAll<HTMLButtonElement>("button.fivehearts-icon-choice")];
+    assert.deepEqual(
+      choices.map((choice) => choice.getAttribute("aria-label")),
+      [
+        "Use the heart icon",
+        "Use the bolt icon",
+        "Use the bookmark icon",
+        "Use the moon icon",
+        "Use the note icon",
+        "Use the leaf icon",
+      ],
+    );
+    assert.deepEqual(
+      choices.map((choice) => choice.getAttribute("aria-pressed")),
+      ["false", "true", "false", "false", "false", "false"],
+    );
+    assert.equal(rows[0]!.querySelectorAll("button.fivehearts-icon-choice").length, 0);
+    assert.equal(rows[2]!.querySelectorAll("button.fivehearts-icon-choice").length, 0);
+  });
+});
+
+test("choosing a preset calls onSetIcon with the category and the preset", async () => {
+  await withPanel({ picking: "fun" }, ({ container, log }) => {
+    const rows = [...panelOf(container).querySelectorAll(".fivehearts-row")];
+    rows[1]!.querySelector<HTMLButtonElement>('button[aria-label="Use the moon icon"]')!.click();
+    assert.deepEqual(log, ["set fun moon"]);
   });
 });
 

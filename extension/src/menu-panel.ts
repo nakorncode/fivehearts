@@ -1,7 +1,10 @@
 // The floating menu's panel, drawn with Preact. The component takes props and holds no state.
 // The hidden file input of the import button stays in menu.ts; the import button only reports its click.
+// The icon strip's open row is a prop too: menu.ts holds it, so the panel stays stateless.
 import { h, type VNode } from "preact";
 import { CATEGORY } from "./library.ts";
+import { ICON_PRESETS, iconFor, iconNode, type IconPreset } from "./icons.ts";
+import { POPOVER_CLASS } from "./style.ts";
 
 // The views of the panel: the everyday list and the Settings view.
 export type PanelView = "main" | "settings";
@@ -17,6 +20,12 @@ export type MenuPanelProps = {
   hidden?: boolean;
   // The view to draw: main or Settings.
   view: PanelView;
+  // The icon of each category, by stored name; a missing name shows the default icon.
+  icons: Record<string, IconPreset>;
+  // The stored name whose icon strip is open, or null when no strip is open.
+  picking: string | null;
+  onPicking: (name: string | null) => void;
+  onSetIcon: (name: string, preset: IconPreset) => void;
   onShowSongs: () => void;
   onChoose: (name: string) => void;
   onCreate: () => void;
@@ -29,23 +38,60 @@ export type MenuPanelProps = {
   onResetPlays: () => void;
 };
 
-// One category: a pick button, then an edit and a delete button unless the category is the default one.
+// The strip of six preset buttons under a row; the current preset is pressed.
+function iconStrip(props: MenuPanelProps, name: string): VNode<any> {
+  const current = iconFor(props.icons, name);
+  return h(
+    "div",
+    { className: "fivehearts-icons" },
+    ...ICON_PRESETS.map((preset) =>
+      h(
+        "button",
+        {
+          type: "button",
+          className: "fivehearts-icon-choice",
+          "aria-label": `Use the ${preset} icon`,
+          "aria-pressed": String(preset === current),
+          title: preset,
+          onClick: () => props.onSetIcon(name, preset),
+        },
+        iconNode(preset, false),
+      ),
+    ),
+  );
+}
+
+// One category: its icon, a pick button, then an Icon button unless the category is the default one,
+// an edit and a delete button. The open icon strip sits under the line.
 function categoryLine(props: MenuPanelProps, name: string, displayName: string): VNode<any> {
+  const solid = name === props.active;
   const pick = h(
     "button",
     {
       type: "button",
       className: "fivehearts-pick",
-      "aria-pressed": String(name === props.active),
+      "aria-pressed": String(solid),
       onClick: () => props.onChoose(name),
     },
     displayName,
   );
+  const icon = h("span", { className: "fivehearts-row-icon", "aria-hidden": "true" }, iconNode(iconFor(props.icons, name), solid));
   const children =
     name === CATEGORY
-      ? [pick]
+      ? [icon, pick]
       : [
+          icon,
           pick,
+          h(
+            "button",
+            {
+              type: "button",
+              className: "fivehearts-icon-toggle",
+              "aria-expanded": String(props.picking === name),
+              onClick: () => props.onPicking(props.picking === name ? null : name),
+            },
+            "Icon",
+          ),
           h(
             "button",
             {
@@ -69,7 +115,12 @@ function categoryLine(props: MenuPanelProps, name: string, displayName: string):
             "✕",
           ),
         ];
-  return h("div", { key: name, className: "fivehearts-line" }, ...children);
+  return h(
+    "div",
+    { key: name, className: "fivehearts-row" },
+    h("div", { className: "fivehearts-line" }, ...children),
+    name !== CATEGORY && props.picking === name ? iconStrip(props, name) : null,
+  );
 }
 
 // The everyday list: Show songs, the categories, the entry that opens Settings, and the status line.
@@ -147,5 +198,5 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
 // Returns the panel element (the one with class fivehearts-menu). The caller decides whether it is shown.
 export function menuPanel(props: MenuPanelProps): VNode<any> {
   const body = props.view === "settings" ? settingsView(props) : mainView(props);
-  return h("div", { className: "fivehearts-menu", hidden: props.hidden }, ...body);
+  return h("div", { className: `fivehearts-menu ${POPOVER_CLASS}`, hidden: props.hidden }, ...body);
 }
