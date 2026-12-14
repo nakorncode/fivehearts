@@ -62,6 +62,7 @@ ${ROOT} .fivehearts-chip { background: var(--fh-raised); border-radius: 12px; pa
 ${ROOT} .fivehearts-menu { position: absolute; right: 0; bottom: 52px; width: 240px; max-height: 60vh; overflow: auto; padding: 6px; }
 ${ROOT} .fivehearts-menu[hidden] { display: none; }
 ${ROOT} .fivehearts-title { padding: 4px 8px; color: var(--fh-muted); }
+${ROOT} label { display: flex; align-items: center; gap: 8px; padding: 4px 8px; }
 ${ROOT} .fivehearts-line { display: flex; align-items: center; }
 ${ROOT} .fivehearts-row-icon { display: inline-flex; padding: 0 0 0 8px; color: var(--fh-muted); }
 ${ROOT} .fivehearts-pick, ${ROOT} .fivehearts-item { flex: 1; width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
