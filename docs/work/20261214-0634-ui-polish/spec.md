@@ -1,6 +1,6 @@
 ---
 id: 20261214-0634-ui-polish
-status: active
+status: done
 created: 2026-12-14T06:34+07:00
 kind: feature
 ---
@@ -31,14 +31,14 @@ Withdrawn: a rose pill group with a shadow and a heart count; an in-page dialog 
 
 ## Acceptance
 
-- [ ] The song table shows "Date loved" and "Last changed" with date and time, and each sorts in both directions with undated songs last. Test: `songtable.test.ts`, `table-dialog.test.ts`.
-- [ ] Clicking a song's current level asks first. Cancel keeps the hearts and both dates; confirm clears them. Test: `page.test.ts`, `table-dialog.test.ts`.
-- [ ] A Columns menu hides and shows each column except Song. The choice survives a reload and is absent from the exported file. Test: `table-columns.test.ts`, `table-dialog.test.ts`, `library.test.ts`.
-- [ ] Changing a category's icon changes its chip, its menu row and its heart buttons. A rename keeps the icon and a delete drops it. Test: `icons.test.ts`, `menu-panel.test.ts`, `page.test.ts`.
-- [ ] The floating group has no hearts. Its bottom offset is 16 px without the player bar and the bar's height plus 16 px with it. Test: `menu.test.ts`, `page.test.ts`.
-- [ ] While a song plays, five heart buttons sit in the player bar beside the like and dislike buttons and set the song's hearts. Test: `hearts-control.test.ts`, `extension.test.ts`.
-- [ ] No button, select or checkbox keeps browser default styling. Test: `style.test.ts`.
-- [ ] `npm --prefix extension run check` passes. `npm --prefix extension run e2e` passes, and its screenshots in `extension/e2e/screenshots` are looked at.
+- [x] The song table shows "Date loved" and "Last changed" with date and time, and each sorts in both directions with undated songs last. Test: `songtable.test.ts`, `table-dialog.test.ts`.
+- [x] Clicking a song's current level asks first. Cancel keeps the hearts and both dates; confirm clears them. Test: `page.test.ts`, `table-dialog.test.ts`.
+- [x] A Columns menu hides and shows each column except Song. The choice survives a reload and is absent from the exported file. Test: `table-columns.test.ts`, `table-dialog.test.ts`, `library.test.ts`.
+- [x] Changing a category's icon changes its chip, its menu row and its heart buttons. A rename keeps the icon and a delete drops it. Test: `icons.test.ts`, `menu-panel.test.ts`, `page.test.ts`.
+- [x] The floating group has no hearts. Its bottom offset is 16 px without the player bar and the bar's height plus 16 px with it. Test: `menu.test.ts`, `page.test.ts`.
+- [x] While a song plays, five heart buttons sit in the player bar beside the like and dislike buttons and set the song's hearts. Test: `hearts-control.test.ts`, `extension.test.ts`.
+- [x] No button, select or checkbox keeps browser default styling. Test: `style.test.ts`.
+- [x] `npm --prefix extension run check` passes. `npm --prefix extension run e2e` passes, and its screenshots in `extension/e2e/screenshots` are looked at.
 
 ## Out of scope
 

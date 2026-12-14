@@ -41,7 +41,7 @@ Highest id used: R55
 | R51 | Show a sort arrow on the sorted column, with its direction | 20261212-1814-table-sort-arrows | done |
 | R52 | Rename the Plays here and Last played here headers to Total played and Last played; the data stays on this device | 20261212-1825-table-header-names | done |
 | R53 | Full table mode with small album art; the current table stays as the compact mode | none | not started |
-| R54 | Polish the UI with the installed frontend-design skill | 20261214-0634-ui-polish | active |
+| R54 | Polish the UI with the installed frontend-design skill | 20261214-0634-ui-polish | done |
 | R55 | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | 20261212-1829-table-shown-wording | done |
 
 ## 9. Release (always last)
