@@ -1,6 +1,6 @@
 ---
 id: 06
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/settings.ts, extension/test/settings.test.ts]
 ---
@@ -14,11 +14,11 @@ loads and saves that setting on this device.
 
 ## Acceptance
 
-- [ ] `SETTINGS_KEY` is exported and equals `"fivehearts.settings.v1"`. Test: `settings.test.ts`.
-- [ ] `DEFAULT_SETTINGS` is `{ askBeforeClear: true }`. Test: `settings.test.ts`.
-- [ ] `loadSettings(storage)` returns the saved settings. Blocked storage, missing key, bad JSON, a non-object, and a non-boolean `askBeforeClear` all give the default for that field. Unknown fields are ignored. Test: `settings.test.ts`.
-- [ ] `saveSettings(storage, settings)` writes the JSON under `SETTINGS_KEY` and returns `false` instead of throwing when storage refuses. Test: `settings.test.ts`.
-- [ ] `withAskBeforeClear(settings, value)` returns a new object with that field set, and does not change its argument. Test: `settings.test.ts`.
+- [x] `SETTINGS_KEY` is exported and equals `"fivehearts.settings.v1"`. Test: `settings.test.ts`.
+- [x] `DEFAULT_SETTINGS` is `{ askBeforeClear: true }`. Test: `settings.test.ts`.
+- [x] `loadSettings(storage)` returns the saved settings. Blocked storage, missing key, bad JSON, a non-object, and a non-boolean `askBeforeClear` all give the default for that field. Unknown fields are ignored. Test: `settings.test.ts`.
+- [x] `saveSettings(storage, settings)` writes the JSON under `SETTINGS_KEY` and returns `false` instead of throwing when storage refuses. Test: `settings.test.ts`.
+- [x] `withAskBeforeClear(settings, value)` returns a new object with that field set, and does not change its argument. Test: `settings.test.ts`.
 
 ## Notes
 
@@ -30,4 +30,7 @@ loads and saves that setting on this device.
 
 ## Result
 
-Not run yet.
+- Tests written first; before `settings.ts` existed, `node --test test/settings.test.ts` failed (module not found).
+- Added `extension/src/settings.ts` and `extension/test/settings.test.ts`.
+- `node --test test/settings.test.ts`: 12 tests, 12 pass, 0 fail.
+- `npm --prefix extension run check`: exit 0; 427 tests, 427 pass, 0 fail.
