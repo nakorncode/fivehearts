@@ -286,7 +286,7 @@ test("the Icon button asks the menu to open that row's strip", async () => {
   });
 });
 
-test("an open strip has six preset buttons, and the current preset is pressed", async () => {
+test("an open strip has fifteen preset buttons, and the current preset is pressed", async () => {
   await withPanel({ picking: "fun", icons: { fun: "bolt" } }, ({ container }) => {
     const rows = [...panelOf(container).querySelectorAll(".fivehearts-row")];
     const choices = [...rows[1]!.querySelectorAll<HTMLButtonElement>("button.fivehearts-icon-choice")];
@@ -294,16 +294,41 @@ test("an open strip has six preset buttons, and the current preset is pressed", 
       choices.map((choice) => choice.getAttribute("aria-label")),
       [
         "Use the heart icon",
+        "Use the star icon",
+        "Use the sparkle icon",
         "Use the bolt icon",
+        "Use the flame icon",
+        "Use the crown icon",
+        "Use the diamond icon",
         "Use the bookmark icon",
         "Use the moon icon",
         "Use the note icon",
         "Use the leaf icon",
+        "Use the vinyl icon",
+        "Use the headphones icon",
+        "Use the mic icon",
+        "Use the face icon",
       ],
     );
     assert.deepEqual(
       choices.map((choice) => choice.getAttribute("aria-pressed")),
-      ["false", "true", "false", "false", "false", "false"],
+      [
+        "false",
+        "false",
+        "false",
+        "true",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+        "false",
+      ],
     );
     assert.equal(rows[0]!.querySelectorAll("button.fivehearts-icon-choice").length, 0);
     assert.equal(rows[2]!.querySelectorAll("button.fivehearts-icon-choice").length, 0);

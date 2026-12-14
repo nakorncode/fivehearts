@@ -1,8 +1,8 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
-owns: [extension/src/icons.ts, extension/test/icons.test.ts, extension/test/menu-panel.test.ts]
+owns: [extension/src/icons.ts, extension/test/icons.test.ts, extension/test/menu-panel.test.ts, extension/test/menu.test.ts]
 ---
 
 # Fifteen icon presets, each with an outline and a solid form, and a solid note that fills its stems
@@ -13,12 +13,12 @@ owns: [extension/src/icons.ts, extension/test/icons.test.ts, extension/test/menu
 
 ## Acceptance
 
-- [ ] `ICON_PRESETS` is exactly `["heart", "star", "sparkle", "bolt", "flame", "crown", "diamond", "bookmark", "moon", "note", "leaf", "vinyl", "headphones", "mic", "face"]`, and `DEFAULT_ICON` is still `"heart"`. Test: `icons.test.ts`.
-- [ ] Every preset has at least one outline shape and at least one solid shape. Outline shapes draw with `fill="none"` and `stroke="currentColor"`. Solid shapes draw with `fill="currentColor"` and `stroke="none"`, and a solid shape with `evenodd: true` also has `fill-rule="evenodd"`. Test: `icons.test.ts`.
-- [ ] The solid note has five shapes: two heads, two stems and the beam. Test: `icons.test.ts`.
-- [ ] `iconNode` and `iconElement` draw the same shapes for the same preset and form. Test: `icons.test.ts`.
-- [ ] The menu's icon strip shows fifteen buttons, one for each preset. Test: `menu-panel.test.ts`.
-- [ ] `loadIcons`, `saveIcons`, `iconFor`, `withIcon`, `renameIcon` and `dropIcon` keep their behaviour. Existing tests in `icons.test.ts` still pass, except those that pinned the six old presets or the old solid pattern.
+- [x] `ICON_PRESETS` is exactly `["heart", "star", "sparkle", "bolt", "flame", "crown", "diamond", "bookmark", "moon", "note", "leaf", "vinyl", "headphones", "mic", "face"]`, and `DEFAULT_ICON` is still `"heart"`. Test: `icons.test.ts`.
+- [x] Every preset has at least one outline shape and at least one solid shape. Outline shapes draw with `fill="none"` and `stroke="currentColor"`. Solid shapes draw with `fill="currentColor"` and `stroke="none"`, and a solid shape with `evenodd: true` also has `fill-rule="evenodd"`. Test: `icons.test.ts`.
+- [x] The solid note has five shapes: two heads, two stems and the beam. Test: `icons.test.ts`.
+- [x] `iconNode` and `iconElement` draw the same shapes for the same preset and form. Test: `icons.test.ts`.
+- [x] The menu's icon strip shows fifteen buttons, one for each preset. Test: `menu-panel.test.ts`.
+- [x] `loadIcons`, `saveIcons`, `iconFor`, `withIcon`, `renameIcon` and `dropIcon` keep their behaviour. Existing tests in `icons.test.ts` still pass, except those that pinned the six old presets or the old solid pattern.
 
 ## Notes
 
@@ -97,4 +97,9 @@ Do not write HTML strings. Do not change any other file. Do not change this task
 
 ## Result
 
-Not run yet.
+- `node --test test/icons.test.ts`: 18 tests, 18 pass, 0 fail (before the source change: 18 tests, 10 pass, 8 fail).
+- `node --test test/menu-panel.test.ts`: 21 tests, 21 pass, 0 fail.
+- `npm --prefix extension run check`: FAILS. 377 tests, 376 pass, 1 fail. The failing test is
+  `choosing a preset from a category row calls setIcon and closes the strip` in `extension/test/menu.test.ts:249`,
+  which asserts `6` preset buttons (`15 !== 6`). That file is outside this task's `owns` list, so it was not changed.
+- Lead, after moving `test/menu.test.ts` into this task's owns and changing its strip count at line 249 from 6 to 15: `npm --prefix extension run check` passes, 377 tests, 0 fail (output in the scratchpad, t01-lead-check.txt). The lead also ticked the acceptance items after reading the diff and the test totals above.

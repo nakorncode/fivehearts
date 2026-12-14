@@ -49,37 +49,100 @@ function propsOf(vnode: VNode): Record<string, unknown> {
   return vnode.props as Record<string, unknown>;
 }
 
+type PathEntry = { d: string; fill: string; stroke: string; fillRule: string | undefined };
+
 // Collects the path entries of a VNode built by iconNode.
-function vnodePaths(vnode: VNode): Array<{ d: string; fill: string }> {
+function vnodePaths(vnode: VNode): PathEntry[] {
   const children = propsOf(vnode).children as VNode[];
-  return children.map((child) => ({ d: propsOf(child).d as string, fill: propsOf(child).fill as string }));
+  return children.map((child) => {
+    const props = propsOf(child);
+    return {
+      d: props.d as string,
+      fill: props.fill as string,
+      stroke: props.stroke as string,
+      fillRule: props["fill-rule"] as string | undefined,
+    };
+  });
 }
 
-test("the presets are the six names in order, and the default is heart", () => {
-  assert.deepEqual(ICON_PRESETS, ["heart", "bolt", "bookmark", "moon", "note", "leaf"]);
+const FACE_HEAD = "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0";
+const FACE_EYE_LEFT = "M7.6 11.5a1.2 1.6 0 1 0 2.4 0 1.2 1.6 0 1 0-2.4 0";
+const FACE_EYE_RIGHT = "M14 11.5a1.2 1.6 0 1 0 2.4 0 1.2 1.6 0 1 0-2.4 0";
+
+test("the presets are the fifteen names in order, and the default is heart", () => {
+  assert.deepEqual(ICON_PRESETS, [
+    "heart",
+    "star",
+    "sparkle",
+    "bolt",
+    "flame",
+    "crown",
+    "diamond",
+    "bookmark",
+    "moon",
+    "note",
+    "leaf",
+    "vinyl",
+    "headphones",
+    "mic",
+    "face",
+  ]);
   assert.equal(DEFAULT_ICON, "heart");
 });
 
-test("the outline form of every preset renders an svg with the 24 by 24 viewBox and fills no path", () => {
+test("the outline form of every preset has at least one shape, stroked and never filled", () => {
   for (const preset of ICON_PRESETS) {
     const vnode = iconNode(preset, false);
     assert.equal(vnode.type, "svg");
     assert.equal(propsOf(vnode).viewBox, "0 0 24 24");
     const paths = vnodePaths(vnode);
-    assert.ok(paths.length > 0);
+    assert.ok(paths.length > 0, `${preset} outline should have a shape`);
     for (const path of paths) {
       assert.equal(path.fill, "none", `${preset} outline should fill none`);
+      assert.equal(path.stroke, "currentColor", `${preset} outline should stroke currentColor`);
+      assert.equal(path.fillRule, undefined, `${preset} outline should have no fill-rule`);
     }
   }
 });
 
-test("the solid form fills only the paths marked as filled", () => {
-  assert.deepEqual(vnodePaths(iconNode("note", true)).map((path) => path.fill), ["none", "currentColor", "currentColor"]);
-  assert.deepEqual(vnodePaths(iconNode("leaf", true)).map((path) => path.fill), ["currentColor", "none"]);
-  assert.deepEqual(vnodePaths(iconNode("heart", true)).map((path) => path.fill), ["currentColor"]);
+test("the solid form of every preset has at least one shape, filled and never stroked", () => {
+  for (const preset of ICON_PRESETS) {
+    const paths = vnodePaths(iconNode(preset, true));
+    assert.ok(paths.length > 0, `${preset} solid should have a shape`);
+    for (const path of paths) {
+      assert.equal(path.fill, "currentColor", `${preset} solid should fill currentColor`);
+      assert.equal(path.stroke, "none", `${preset} solid should stroke none`);
+    }
+  }
 });
 
-test("iconNode keeps the svg attributes the spec names", () => {
+test("only the face and vinyl solid forms use the evenodd fill rule", () => {
+  for (const preset of ICON_PRESETS) {
+    const rules = vnodePaths(iconNode(preset, true)).map((path) => path.fillRule);
+    const expected = preset === "face" || preset === "vinyl" ? ["evenodd"] : rules.map(() => undefined);
+    assert.deepEqual(rules, expected, `${preset} solid fill-rule`);
+  }
+});
+
+test("the face solid is one evenodd path made of the head and both eyes", () => {
+  const paths = vnodePaths(iconNode("face", true));
+  assert.equal(paths.length, 1);
+  assert.equal(paths[0]!.d, FACE_HEAD + FACE_EYE_LEFT + FACE_EYE_RIGHT);
+  assert.equal(paths[0]!.fillRule, "evenodd");
+});
+
+test("the solid note has five shapes: two heads, two stems and the beam", () => {
+  assert.deepEqual(vnodePaths(iconNode("note", true)).map((path) => path.d), [
+    "M6.6 18.4a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0",
+    "M17 16.4a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0",
+    "M8.4 5.6h1.6v12.8H8.4z",
+    "M18.8 3.6h1.6v12.8h-1.6z",
+    "M9.2 5.6 19.6 3.6v2.4L9.2 8z",
+  ]);
+  assert.equal(vnodePaths(iconNode("note", true)).length, 5);
+});
+
+test("the svg root keeps the attributes the spec names", () => {
   const props = propsOf(iconNode("bolt", true));
   assert.equal(props.width, "1em");
   assert.equal(props.height, "1em");
@@ -97,12 +160,12 @@ test("iconNode uses the exact path data from the spec", () => {
   ]);
   assert.deepEqual(vnodePaths(iconNode("note", false)).map((path) => path.d), [
     "M9.2 18.4V5.6l10.4-2v12.8",
-    "M6.6 18.4a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0",
-    "M17 16.4a2.6 2.6 0 1 0 5.2 0a2.6 2.6 0 1 0-5.2 0",
+    "M6.6 18.4a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0",
+    "M17 16.4a2.6 2.6 0 1 0 5.2 0 2.6 2.6 0 1 0-5.2 0",
   ]);
 });
 
-test("iconElement builds the same svg in a DOM document without innerHTML", () => {
+test("iconElement builds the same svg as iconNode in a DOM document without innerHTML", () => {
   const doc = freshDocument();
   for (const preset of ICON_PRESETS) {
     for (const solid of [true, false]) {
@@ -112,21 +175,24 @@ test("iconElement builds the same svg in a DOM document without innerHTML", () =
       assert.equal(element.getAttribute("viewBox"), "0 0 24 24");
       assert.equal(element.getAttribute("aria-hidden"), "true");
       assert.equal(element.getAttribute("stroke"), "currentColor");
+      const expectedPaths = vnodePaths(iconNode(preset, solid));
       const paths = [...element.querySelectorAll("path")];
-      assert.equal(paths.length, vnodePaths(iconNode(preset, solid)).length);
+      assert.equal(paths.length, expectedPaths.length, `${preset} path count`);
       paths.forEach((path, index) => {
-        const expected = vnodePaths(iconNode(preset, solid))[index];
-        assert.equal(path.getAttribute("d"), expected.d);
-        assert.equal(path.getAttribute("fill"), expected.fill);
+        const expected = expectedPaths[index]!;
+        assert.equal(path.getAttribute("d"), expected.d, `${preset} d`);
+        assert.equal(path.getAttribute("fill"), expected.fill, `${preset} fill`);
+        assert.equal(path.getAttribute("stroke"), expected.stroke, `${preset} stroke`);
+        assert.equal(path.getAttribute("fill-rule"), expected.fillRule ?? null, `${preset} fill-rule`);
       });
     }
   }
 });
 
-test("iconElement fills only the marked paths in the solid form", () => {
+test("iconElement draws only the solid shapes in the solid form", () => {
   const element = iconElement("leaf", true, freshDocument());
   const fills = [...element.querySelectorAll("path")].map((path) => path.getAttribute("fill"));
-  assert.deepEqual(fills, ["currentColor", "none"]);
+  assert.deepEqual(fills, ["currentColor"]);
 });
 
 test("iconFor returns the mapped preset, and the default for overall, missing and unknown names", () => {

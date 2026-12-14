@@ -246,7 +246,7 @@ test("choosing a preset from a category row calls setIcon and closes the strip",
     assert.equal(rows[0]!.querySelector("button.fivehearts-icon-toggle"), null);
     rows[1]!.querySelector<HTMLButtonElement>("button.fivehearts-icon-toggle")!.click();
     await flush();
-    assert.equal(rows[1]!.querySelectorAll("button.fivehearts-icon-choice").length, 6);
+    assert.equal(rows[1]!.querySelectorAll("button.fivehearts-icon-choice").length, 15);
     rows[1]!.querySelector<HTMLButtonElement>('button[aria-label="Use the moon icon"]')!.click();
     await flush();
     assert.deepEqual(log.icons, [["fun", "moon"]]);
