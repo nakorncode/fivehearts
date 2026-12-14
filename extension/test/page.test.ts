@@ -240,7 +240,7 @@ test("a row's control and the player bar's hearts use the shared UI class and on
   try {
     dom.window.eval(bundle);
     const { document } = dom.window;
-    const control = document.querySelector("ytmusic-responsive-list-item-renderer > .fivehearts-row") as HTMLElement;
+    const control = document.querySelector("ytmusic-responsive-list-item-renderer .fivehearts-row") as HTMLElement;
     assert.ok(control.classList.contains("fh-ui"));
     const styles = document.querySelectorAll("#fivehearts-row-style");
     assert.equal(styles.length, 1);
@@ -388,8 +388,30 @@ test("the home page gives no song row a rating group, and removes the ones alrea
   try {
     dom.window.eval(bundle);
     const { document } = dom.window;
-    assert.equal(document.querySelectorAll("ytmusic-responsive-list-item-renderer > .fivehearts-row").length, 0);
+    assert.equal(document.querySelectorAll("ytmusic-responsive-list-item-renderer .fivehearts-row").length, 0);
     assert.equal(document.querySelectorAll("button[data-hearts]").length, 0);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a row with fixed columns gets its rating group before the first of them, not after the checkbox column", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-responsive-list-item-renderer><div class="title-column">' +
+      '<yt-formatted-string><a href="watch?v=abc123">Sparkle</a></yt-formatted-string></div>' +
+      '<div class="fixed-columns"><div class="fixed-column">3:20</div>' +
+      '<yt-checkbox-renderer class="fixed-column">box</yt-checkbox-renderer></div>' +
+      "</ytmusic-responsive-list-item-renderer></body></html>",
+    { url: PLAYLIST_URL, runScripts: "outside-only" },
+  );
+  try {
+    dom.window.eval(bundle);
+    const { document } = dom.window;
+    const group = document.querySelector(".fixed-columns > .fivehearts-row");
+    assert.ok(group, "the rating group is a child of the fixed columns");
+    assert.equal(group.nextElementSibling?.textContent, "3:20");
+    assert.equal(document.querySelectorAll("ytmusic-responsive-list-item-renderer > .fivehearts-row").length, 0);
   } finally {
     dom.window.close();
   }
@@ -420,7 +442,7 @@ test("every song row's rating group carries the fh-rating class as well as fiveh
   });
   try {
     dom.window.eval(bundle);
-    const control = dom.window.document.querySelector("ytmusic-responsive-list-item-renderer > .fivehearts-row");
+    const control = dom.window.document.querySelector("ytmusic-responsive-list-item-renderer .fivehearts-row");
     assert.ok(control?.classList.contains("fivehearts-row"));
     assert.ok(control?.classList.contains(RATING_CLASS));
   } finally {

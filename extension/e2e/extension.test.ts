@@ -19,7 +19,7 @@ const SONGS = [
   queueData("bbbbbbbbbbb", "前前前世", "RADWIMPS", "Your Name", "4:46"),
   queueData("ccccccccccc", "เพลงทดสอบ", "A & B", "X", "3:00"),
 ];
-const FIXTURE = `<!doctype html><meta charset="utf-8"><style>ytmusic-player-bar{position:fixed;left:0;right:0;bottom:0;display:block;height:72px;background:#121212}ytmusic-player-bar svg,ytmusic-responsive-list-item-renderer svg{width:8px;height:8px}</style><body style="background:#030303;color:#fff">
+const FIXTURE = `<!doctype html><meta charset="utf-8"><style>ytmusic-player-bar{position:fixed;left:0;right:0;bottom:0;display:block;height:72px;background:#121212}ytmusic-player-bar svg,ytmusic-responsive-list-item-renderer svg{width:8px;height:8px}ytmusic-responsive-list-item-renderer{display:flex;align-items:center;width:600px}.fixed-columns{display:flex;align-items:center;margin-left:auto}.fixed-column{width:80px}.fixed-column.selection{width:24px}yt-checkbox-renderer{display:none}ytmusic-responsive-list-item-renderer:hover yt-checkbox-renderer{display:inline-block}</style><body style="background:#030303;color:#fff">
 <ytmusic-app></ytmusic-app><ytmusic-player-bar><ytmusic-like-button-renderer></ytmusic-like-button-renderer><ytmusic-dislike-button-renderer></ytmusic-dislike-button-renderer></ytmusic-player-bar><ytmusic-player-queue id="queue"></ytmusic-player-queue>
 ${SONGS.map(() => "<ytmusic-player-queue-item></ytmusic-player-queue-item>").join("")}
 <div id="movie_player"></div>
@@ -36,6 +36,16 @@ titleText.textContent = "Playlist song";
 titleLink.append(titleText);
 titleColumn.append(titleLink);
 row.append(titleColumn);
+// YouTube Music's fixed columns: the duration, and a selection checkbox at the right edge that shows only on hover.
+const fixedColumns = document.createElement("div");
+fixedColumns.className = "fixed-columns";
+const duration = document.createElement("div");
+duration.className = "fixed-column";
+duration.textContent = "3:20";
+const selection = document.createElement("yt-checkbox-renderer");
+selection.className = "fixed-column selection";
+fixedColumns.append(duration, selection);
+row.append(fixedColumns);
 document.body.append(row);
 // Stand-ins for the app's own queue.
 const entry = (data) => ({ playlistPanelVideoRenderer: data });
@@ -573,4 +583,14 @@ test("the heart icons keep their size when the page shrinks svg elements", async
   assert.ok(rowBox !== null && barBox !== null);
   assert.deepEqual([Math.round(rowBox.width), Math.round(rowBox.height)], [16, 16]);
   assert.deepEqual([Math.round(barBox.width), Math.round(barBox.height)], [22, 22]);
+});
+
+test("on hover, the row's rating group ends before the selection checkbox starts", async () => {
+  await page.goto(PLAYLIST_URL);
+  await page.locator("ytmusic-responsive-list-item-renderer").hover();
+  // The checkbox shows only on hover, so a null box here means the hover did not show it.
+  const group = await page.locator("ytmusic-responsive-list-item-renderer .fh-rating").first().boundingBox();
+  const checkbox = await page.locator("ytmusic-responsive-list-item-renderer yt-checkbox-renderer").boundingBox();
+  assert.ok(group !== null && checkbox !== null);
+  assert.ok(group.x + group.width <= checkbox.x, `group ends at ${group.x + group.width}, checkbox starts at ${checkbox.x}`);
 });

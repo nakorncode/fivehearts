@@ -439,6 +439,17 @@ export function startPage(): void {
     settings: () => state.settings,
     setAskBeforeClear,
   });
+  // YouTube Music shows a selection checkbox in the row's fixed columns on hover, at the right edge. The rating group goes
+  // before the first fixed column, so it does not sit under that checkbox. A row with no fixed column gets it at the end.
+  function placeRowControl(el: Element, control: HTMLElement): void {
+    const firstFixed = el.querySelector(".fixed-column");
+    if (firstFixed?.parentElement) {
+      firstFixed.parentElement.insertBefore(control, firstFixed);
+    } else {
+      el.appendChild(control);
+    }
+  }
+
   function addRowControl(el: Element): HTMLElement {
     const control = document.createElement("div");
     control.className = `${ROW_CLASS} ${RATING_CLASS} ${UI_CLASS}`;
@@ -452,7 +463,7 @@ export function startPage(): void {
         rate(songId, level, listTitle(el));
       }
     });
-    el.appendChild(control);
+    placeRowControl(el, control);
     return control;
   }
 
@@ -465,7 +476,8 @@ export function startPage(): void {
       return;
     }
     const songId = songIdOf(el);
-    const existing = el.querySelector<HTMLElement>(`:scope > .${ROW_CLASS}`);
+    // The group may sit inside a fixed column now, so the lookup is by class, not by child position.
+    const existing = el.querySelector<HTMLElement>(`.${ROW_CLASS}`);
     if (!songId) {
       existing?.remove();
       return;
