@@ -4,13 +4,19 @@ Optional notes on what may come next. Status follows each row's Work and is writ
 
 The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the vision](VISION.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by R37. The release phase stays last.
 
-Highest id used: R55
+Highest id used: R56
 
 ## 5. Compact view
 
 | ID | Item | Work | Status |
 |---|---|---|---|
 | R12 | Plays column, and sort by it | 20261210-1115-plays-column | done |
+
+## 6. Sync
+
+| ID | Item | Work | Status |
+|---|---|---|---|
+| R56 | Sync all settings and saved songs between the owner's browsers, through a hosted account service | none | not started |
 
 ## 7. Extras
 
@@ -48,7 +54,7 @@ Highest id used: R55
 
 | ID | Item | Work | Status |
 |---|---|---|---|
-| R33 | Check everything on the live site and publish to the Chrome Web Store | none | not started |
+| R33 | Check everything on the live site and publish to the Chrome Web Store | none | deferred |
 
 ## Not doing
 
@@ -80,6 +86,8 @@ Dropped by the owner on 2026-12-08: the goal of no ads is removed. The policy re
 ### R33
 
 Not urgent. It waits until the other work is finished (owner, 2026-12-10). New rows go in earlier phases. Steps: [STORE.md](../extension/STORE.md).
+
+Deferred by the owner on 2026-12-14: the extension is used mainly by the owner for now, so publishing waits.
 
 ### R34
 
@@ -122,3 +130,7 @@ Artist and album have no ids stored, so they link to a search by name. A link to
 The album art source is not known. The page's queue data may hold a thumbnail; check that first, with a research record, before the table changes.
 
 Set aside: loom/20261212-1828-table-album-art. Blocked: the album art source for a song outside the queue is unverified; the owner must capture one queue response in their own browser (see docs/research/20261212-1828-album-art-source.md). R54 waits for this row, since both change the song table.
+
+### R56
+
+Browser sync was removed on 2026-12-12 ([remove record](work/20261212-1712-remove-browser-sync/spec.md)), so only the ratings export and import carry data between browsers. Open: which hosted service keeps the data, and whether a sign-in is needed. The earlier options are in [research](research/20261212-1624-third-party-sync-options.md) and [gist research](research/20261212-1708-github-gist-sync-store.md).
