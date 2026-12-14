@@ -6,6 +6,7 @@ import path from "node:path";
 import { JSDOM } from "jsdom";
 import { build } from "../build.ts";
 import { ICONS_KEY } from "../src/icons.ts";
+import { COLUMNS_KEY } from "../src/table-columns.ts";
 import { clearMessage } from "../src/library.ts";
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-page-"));
@@ -282,6 +283,91 @@ test("the menu sets, renames and deletes a category icon, and the icons are kept
     (document.querySelector('button[aria-label="Delete Chill"]') as HTMLButtonElement).click();
     await settle();
     assert.deepEqual(readIcons(), {});
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("Reset everything deletes the icons and the column choice, names them in the confirm text, and the page shows the defaults with no reload", async () => {
+  // The menu and the table draw after a turn of the event loop, so each click is followed by one.
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, categories: ["Calm"], ratings: {} }));
+    window.localStorage.setItem(COLUMNS_KEY, JSON.stringify(["artist"]));
+    window.eval(bundle);
+    const { document } = window;
+    const readIcons = () => window.localStorage.getItem(ICONS_KEY);
+    const openMenu = async () => {
+      const panel = document.querySelector(".fivehearts-menu");
+      if (panel === null || panel.hasAttribute("hidden")) {
+        (document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+        await settle();
+      }
+    };
+    const calmToggle = () => {
+      const row = Array.from(document.querySelectorAll(".fivehearts-row")).find((item) =>
+        item.querySelector('[aria-label="Rename Calm"]'),
+      );
+      return row?.querySelector(".fivehearts-icon-toggle") as HTMLButtonElement;
+    };
+    const headers = () =>
+      Array.from(document.querySelectorAll("#fivehearts-table th")).map((th) => (th.textContent ?? "").trim());
+
+    // The default heart is what the toggle shows before any icon is set.
+    await openMenu();
+    const defaultToggle = calmToggle().innerHTML;
+    calmToggle().click();
+    await settle();
+    (document.querySelector('button[aria-label="Use the bolt icon"]') as HTMLButtonElement).click();
+    await settle();
+    assert.equal(readIcons(), JSON.stringify({ Calm: "bolt" }));
+
+    // The table hides Artist while the column choice is stored.
+    await openMenu();
+    (document.querySelector(".fivehearts-show-songs") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(headers().includes("Artist"), false);
+    document.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape" }));
+    await settle();
+
+    await openMenu();
+    (document.querySelector(".fivehearts-to-settings") as HTMLButtonElement).click();
+    await settle();
+    let asked = "";
+    window.prompt = (message?: string) => {
+      asked = message ?? "";
+      return "delete everything";
+    };
+    (document.querySelector(".fivehearts-reset:not(.fivehearts-reset-plays)") as HTMLButtonElement).click();
+    await settle();
+
+    assert.match(
+      asked,
+      /This deletes every rating, category, song detail, date, category icon and column choice on this device\. It cannot be undone\./,
+    );
+    assert.equal(readIcons(), null);
+    assert.equal(window.localStorage.getItem(COLUMNS_KEY), null);
+
+    // The reset deleted the categories too. Close and reopen the menu to reach its main view, then create Calm again.
+    await openMenu();
+    (document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await settle();
+    await openMenu();
+    window.prompt = () => "Calm";
+    (document.querySelector(".fivehearts-create") as HTMLButtonElement).click();
+    await settle();
+    // The page forgot the old bolt icon at once, so the new Calm shows the default heart.
+    assert.equal(calmToggle().innerHTML, defaultToggle);
+
+    (document.querySelector(".fivehearts-show-songs") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(headers().includes("Artist"), true);
   } finally {
     dom.window.close();
   }

@@ -246,7 +246,7 @@ export function startPage(): void {
   // Deletes this device's ratings, categories, song details and play counts after the owner types the phrase.
   function resetEverything(): void {
     const answer = window.prompt(
-      "Type \"delete everything\" exactly to confirm.\n\nThis deletes every rating, category, song detail and loved date on this device. It cannot be undone.",
+      "Type \"delete everything\" exactly to confirm.\n\nThis deletes every rating, category, song detail, date, category icon and column choice on this device. It cannot be undone.",
     );
     if (!typedMatches(answer, EVERYTHING_PHRASE)) {
       menu.status(RESET_NOT_CONFIRMED_EVERYTHING);
@@ -267,6 +267,8 @@ export function startPage(): void {
       state.library = emptyLibrary();
     }
     state.details = {};
+    // The icons are gone from storage, so the page drops them too; every category shows the default heart.
+    state.icons = {};
     state.category = CATEGORY;
     menu.status(detailsStore === null ? RESET_MEMORY_ONLY : RESET_DONE);
     refreshAll();

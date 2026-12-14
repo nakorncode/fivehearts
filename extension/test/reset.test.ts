@@ -13,6 +13,8 @@ import {
 import { CATEGORY_KEY, STORAGE_KEY } from "../src/library.ts";
 import { DETAILS_KEY } from "../src/details.ts";
 import { PLAYS_KEY } from "../src/plays.ts";
+import { ICONS_KEY } from "../src/icons.ts";
+import { COLUMNS_KEY } from "../src/table-columns.ts";
 
 class MemoryStorage {
   items = new Map<string, string>();
@@ -30,20 +32,31 @@ class MemoryStorage {
   }
 }
 
-test("clearDevice removes the four device keys and keeps other keys", () => {
+test("clearDevice removes the six device keys and keeps other keys", () => {
   const storage = new MemoryStorage();
-  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY]) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY]) {
     storage.setItem(key, "{}");
   }
   storage.setItem("unrelated.key", "keep");
 
   clearDevice(storage);
 
-  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY]) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY]) {
     assert.equal(storage.getItem(key), null);
   }
   assert.equal(storage.getItem("unrelated.key"), "keep");
   assert.equal(storage.items.size, 1);
+});
+
+test("clearDevice removes the category icon key and the column choice key", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(ICONS_KEY, JSON.stringify({ Calm: "bolt" }));
+  storage.setItem(COLUMNS_KEY, JSON.stringify(["artist"]));
+
+  clearDevice(storage);
+
+  assert.equal(storage.getItem(ICONS_KEY), null);
+  assert.equal(storage.getItem(COLUMNS_KEY), null);
 });
 
 test("clearDevice removes the play counts", () => {
@@ -63,12 +76,14 @@ test("clearDevice on empty storage does not throw and leaves it empty", () => {
   assert.equal(storage.items.size, 0);
 });
 
-test("DEVICE_KEYS lists the library, category, details and plays keys by value", () => {
+test("DEVICE_KEYS lists the library, category, details, plays, icon and column keys by value", () => {
   assert.deepEqual(DEVICE_KEYS, [
     "fivehearts.library.v1",
     "fivehearts.category.v1",
     "fivehearts.details.v1",
     "fivehearts.plays.v1",
+    "fivehearts.icons.v1",
+    "fivehearts.columns.v1",
   ]);
 });
 

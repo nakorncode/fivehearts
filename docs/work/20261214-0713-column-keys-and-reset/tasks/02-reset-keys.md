@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: [01]
 owns: [extension/src/reset.ts, extension/src/page.ts, extension/test/reset.test.ts, extension/test/page.test.ts, extension/README.md]
 ---
@@ -14,11 +14,11 @@ page forgets the icons at once.
 
 ## Acceptance
 
-- [ ] `DEVICE_KEYS` is exactly the library, category, details, plays, icon and column keys, in that order. Test: `reset.test.ts`.
-- [ ] `clearDevice` removes all six keys from a storage that holds them. Test: `reset.test.ts`.
-- [ ] The confirm text in `resetEverything` reads: `This deletes every rating, category, song detail, date, category icon and column choice on this device. It cannot be undone.` Test: `page.test.ts`.
-- [ ] After a confirmed reset the page draws the default heart for every category and shows every column, with no reload. Test: `page.test.ts`.
-- [ ] `extension/README.md` names the kept and deleted data only if it lists them; otherwise it is not changed.
+- [x] `DEVICE_KEYS` is exactly the library, category, details, plays, icon and column keys, in that order. Test: `reset.test.ts`.
+- [x] `clearDevice` removes all six keys from a storage that holds them. Test: `reset.test.ts`.
+- [x] The confirm text in `resetEverything` reads: `This deletes every rating, category, song detail, date, category icon and column choice on this device. It cannot be undone.` Test: `page.test.ts`.
+- [x] After a confirmed reset the page draws the default heart for every category and shows every column, with no reload. Test: `page.test.ts`.
+- [x] `extension/README.md` names the kept and deleted data only if it lists them; otherwise it is not changed.
 
 ## Notes
 
@@ -34,4 +34,12 @@ page forgets the icons at once.
 
 ## Result
 
-Not run yet.
+- Changed: `extension/src/reset.ts` (DEVICE_KEYS gains ICONS_KEY and COLUMNS_KEY, comment says six keys),
+  `extension/src/page.ts` (confirm text names the icons and column choice; resetEverything sets `state.icons = {}`
+  after clearDevice), `extension/test/reset.test.ts`, `extension/test/page.test.ts`.
+- `extension/README.md` not changed: it does not list what the reset deletes.
+- `reset.test.ts`: 17 tests, 17 pass, 0 fail.
+- `page.test.ts`: 10 tests, 10 pass, 0 fail.
+- `npm --prefix extension run check`: exit 0, 374 pass, 0 fail.
+- The table reads the column choice on each open (`readHidden` in table-dialog.ts), not on each draw, so a reset
+  takes effect on the next open of the table; the test checks this.
