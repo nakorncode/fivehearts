@@ -201,11 +201,12 @@ export function startPage(): void {
 
   // Sets the hearts for a song in a category (the active one unless the table names another) from a clicked level, then redraws every control.
   // Clicking the current level clears the hearts, and that asks first. The active category is not changed here.
-  function rate(songId: string, clicked: number, title: string, category: string = state.category): void {
+  // Returns the hearts the song holds afterwards, so the table can show a cancelled clear as it is.
+  function rate(songId: string, clicked: number, title: string, category: string = state.category): number {
     const current = getHearts(state.library, songId, category);
     const next = nextHearts(current, clicked);
     if (next === 0 && current > 0 && !window.confirm(clearMessage(title, category))) {
-      return;
+      return current;
     }
     // The change date is in seconds since 1970, as the first date is.
     const now = Math.floor(Date.now() / 1000);
@@ -215,6 +216,7 @@ export function startPage(): void {
     }
     persist();
     refreshAll();
+    return getHearts(state.library, songId, category);
   }
 
   function choose(name: string): void {

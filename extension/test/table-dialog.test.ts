@@ -196,6 +196,27 @@ test("a click on a heart button rates the song through the host and updates its 
   });
 });
 
+test("a cancelled clear shows the hearts the host kept, and a rate shows the dates the host now holds", async () => {
+  const source = songs(3);
+  await withDialog(source, async ({ table, host, doc, bodyRows }) => {
+    table.open(filter);
+    // The host answers as the page does when the owner cancels the confirm: the hearts stay at 2.
+    host.rate = () => 2;
+    doc.querySelector<HTMLButtonElement>('[aria-label="Rate 2 of 5 hearts: Title 1, Label overall"]')!.click();
+    await flush();
+    assert.deepEqual(solidOf(bodyRows()[1].querySelectorAll("td")[8]!), [true, true, false, false, false]);
+    // A rate that moves the dates shows them in the same row without reopening the table.
+    host.rate = () => {
+      source[1]!.changed = 1_700_000_000;
+      return 4;
+    };
+    doc.querySelector<HTMLButtonElement>('[aria-label="Rate 4 of 5 hearts: Title 1, Label overall"]')!.click();
+    await flush();
+    assert.deepEqual(solidOf(bodyRows()[1].querySelectorAll("td")[8]!), [true, true, true, true, false]);
+    assert.notEqual(bodyRows()[1].querySelectorAll("td")[7]!.textContent, "");
+  });
+});
+
 test("the Song column stays shown when storage lists it as hidden, and hidden columns are not drawn", async () => {
   await withColumnStorage(["title", "album", "loved"], async () => {
     await withDialog(songs(3), ({ table, doc, bodyRows }) => {

@@ -24,7 +24,8 @@ export type TableHost = {
   icons?: () => Record<string, IconPreset>;
   loadDetails: (videoIds: string[]) => Promise<void>;
   // Sets one category's hearts of a song; the dialog then updates that row's hearts in place.
-  rate: (videoId: string, category: string, level: number) => void;
+  // It may return the hearts the song holds afterwards (a cancelled clear keeps them); without it the clicked level shows.
+  rate: (videoId: string, category: string, level: number) => number | void;
   // Resolves with the message to show.
   play: (videoIds: string[], order: Order) => Promise<string>;
 };
@@ -275,8 +276,14 @@ export function createTableDialog(host: TableHost): TableDialog {
             state.selected.value = toggle(state.selected.value, videoId);
           },
           onRate: (videoId, category, level) => {
-            host.rate(videoId, category, level);
-            state.rows.value = rateRow(state.rows.value, videoId, category, level);
+            const held = host.rate(videoId, category, level);
+            let rows = rateRow(state.rows.value, videoId, category, typeof held === "number" ? held : level);
+            // The dates may have moved with the hearts; a song that left the filter keeps the dates it shows.
+            const fresh = host.rows(state.filter.value).find((row) => row.videoId === videoId);
+            if (fresh !== undefined) {
+              rows = rows.map((row) => (row.videoId === videoId ? { ...row, loved: fresh.loved, changed: fresh.changed } : row));
+            }
+            state.rows.value = rows;
           },
           onSelectShown: (on) => {
             state.selected.value = setAll(
