@@ -2,7 +2,7 @@
 id: 08
 status: open
 blocked_by: [02, 05, 06, 07]
-owns: [extension/src/page.ts, extension/test/page.test.ts, extension/src/menu.ts, extension/src/menu-panel.ts, extension/test/menu.test.ts]
+owns: [extension/src/page.ts, extension/test/page.test.ts, extension/src/menu.ts, extension/src/menu-panel.ts]
 ---
 
 # Page wiring: no row controls on the home page, the bar height for the table, the confirm setting, and its checkbox
@@ -21,7 +21,7 @@ A reset reloads the setting.
 - [ ] `rate()` asks with `window.confirm` only when `state.settings.askBeforeClear` is `true` and the click clears a song's hearts. When it is `false`, the click clears at once with no confirm. Test: `page.test.ts`.
 - [ ] The Settings view has a checkbox labelled "Ask before clearing a song's hearts", with the class `fivehearts-ask-clear`. It shows the current setting, and a change saves it with `saveSettings`. Test: `page.test.ts`.
 - [ ] "Reset everything" reloads the setting after it clears the device keys, so the setting returns to on. Test: `page.test.ts`.
-- [ ] The existing menu and page tests keep passing, except those whose page URL must now be a playlist path (see Notes). Test: `menu.test.ts`, `page.test.ts`.
+- [ ] The existing menu and page tests keep passing, except those whose page URL must now be a playlist path (see Notes). Test: `page.test.ts`.
 
 ## Notes
 
@@ -36,7 +36,7 @@ A reset reloads the setting.
 - `resetEverything`: after `clearDevice`, set `state.settings = loadSettings(store)`.
 - The page test uses the URL `https://music.youtube.com/`, which is the home page. Tests that expect row controls must load a playlist URL such as `https://music.youtube.com/playlist?list=PL1`. Add one home-page test that checks there are no rating groups on rows.
 - `test/menu-panel.test.ts` belongs to task 01. Do not edit it. If one of its tests fails because of your change, stop and report it.
-- Tests first: add the cases to `test/page.test.ts` and `test/menu.test.ts`. Run `node --test test/page.test.ts` and `node --test test/menu.test.ts` from `extension/`, each to a file in the scratchpad, and read the totals. Then `node --test test/menu-panel.test.ts` to confirm nothing broke, output to a file too.
+- Tests first: add the cases to `test/page.test.ts`. Run `node --test test/page.test.ts` from `extension/`, to a file in the scratchpad, and read the totals. Then `node --test test/menu.test.ts` and `node --test test/menu-panel.test.ts` to confirm nothing broke, output to a file too.
 - At the end run `npm --prefix extension run check` in the foreground with a 600000 ms timeout, output to a file in the scratchpad. It must pass.
 - Do not write HTML strings; use the `h` helper as the file already does. Do not change any other file. Do not change this task's status or ticks.
 
