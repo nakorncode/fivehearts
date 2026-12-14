@@ -2,14 +2,13 @@
 import {
   CATEGORY,
   CATEGORY_KEY,
-  EMPTY,
-  FILLED,
   QUEUE_TAG,
   ROW_CLASS,
   ROW_TAG,
   STORAGE_KEY,
   addCategory,
   categoryNames,
+  clearMessage,
   currentSongId,
   emptyLibrary,
   exportText,
@@ -31,6 +30,8 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
+import { CONTROL_CSS, drawHearts, mountBarHearts } from "./hearts-control.ts";
+import { ICONS_KEY, dropIcon, iconFor, loadIcons, renameIcon, saveIcons, withIcon, type IconPreset } from "./icons.ts";
 import { createMenu, groupBottom } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
@@ -38,6 +39,7 @@ import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, clearSyncLeftovers, typed
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
 import { createTableDialog } from "./table-dialog.ts";
+import { BASE_CSS, UI_CLASS } from "./style.ts";
 
 type MoviePlayer = HTMLElement & {
   getVideoData?: () => { video_id?: unknown } | null | undefined;
@@ -99,6 +101,26 @@ function listTitle(el: Element): string {
   return title || (el.querySelector(".title-column yt-formatted-string")?.textContent ?? "").trim();
 }
 
+// The category icons on this device. Blocked storage or bad text gives none.
+function readIcons(storage: StorageLike | null): Record<string, IconPreset> {
+  if (storage === null) {
+    return {};
+  }
+  try {
+    return loadIcons(storage);
+  } catch (error) {
+    return {};
+  }
+}
+
+// The player bar's song name: the text of its title, trimmed.
+function playerBarTitle(): string {
+  return (document.querySelector("ytmusic-player-bar .title")?.textContent ?? "").trim();
+}
+
+// The row and player bar controls share one stylesheet, added once under this id.
+const ROW_STYLE_ID = "fivehearts-row-style";
+
 function appendButtons(control: HTMLElement, onRate: (button: HTMLButtonElement, level: number) => void): void {
   for (let level = 1; level <= 5; level += 1) {
     const button = document.createElement("button");
@@ -118,8 +140,21 @@ export function startPage(): void {
     ...(store ? load(store) : { library: emptyLibrary(), ok: false }),
     category: CATEGORY,
     details: loadDetails(detailsStore),
+    icons: readIcons(store),
   };
   state.category = readCategory(store, state.library);
+
+  // Saves the category icons on this device. Blocked storage leaves them in memory for this page.
+  function setIcons(next: Record<string, IconPreset>): void {
+    state.icons = next;
+    try {
+      if (store !== null) {
+        saveIcons(store, next);
+      }
+    } catch (error) {
+      // Storage was blocked or full; the icon still shows on this page.
+    }
+  }
 
   // Keeps the title, artist and album of the songs a play fetched, without changing the play itself.
   function rememberDetails(entries: Song[]): void {
@@ -160,16 +195,23 @@ export function startPage(): void {
     }
     ({ library: state.library, ok: state.ok } = load(store));
     state.category = readCategory(store, state.library);
+    state.icons = readIcons(store);
     refreshAll();
   }
 
   // Sets the hearts for a song in a category (the active one unless the table names another) from a clicked level, then redraws every control.
-  // The active category is not changed here.
-  function rate(songId: string, clicked: number, category: string = state.category): void {
+  // Clicking the current level clears the hearts, and that asks first. The active category is not changed here.
+  function rate(songId: string, clicked: number, title: string, category: string = state.category): void {
     const current = getHearts(state.library, songId, category);
-    state.library = setHearts(state.library, songId, category, nextHearts(current, clicked));
+    const next = nextHearts(current, clicked);
+    if (next === 0 && current > 0 && !window.confirm(clearMessage(title, category))) {
+      return;
+    }
+    // The change date is in seconds since 1970, as the first date is.
+    const now = Math.floor(Date.now() / 1000);
+    state.library = setHearts(state.library, songId, category, next, now);
     if (current === 0) {
-      state.library = setLoved(state.library, songId, category, Math.floor(Date.now() / 1000));
+      state.library = setLoved(state.library, songId, category, now);
     }
     persist();
     refreshAll();
@@ -270,6 +312,7 @@ export function startPage(): void {
     }
     readLibrary();
     if (change(renameCategory(state.library, from, to))) {
+      setIcons(renameIcon(state.icons, from, to.trim()));
       choose(state.category === from ? to.trim() : state.category);
     }
   }
@@ -282,6 +325,7 @@ export function startPage(): void {
     readLibrary();
     state.library = removeCategory(state.library, name);
     persist();
+    setIcons(dropIcon(state.icons, name));
     choose(state.category === name ? CATEGORY : state.category);
   }
 
@@ -328,7 +372,9 @@ export function startPage(): void {
       }
     },
     // The table rates the category of its cell; the active category stays as it is.
-    rate: (videoId, category, level) => rate(videoId, level, category),
+    rate: (videoId, category, level) => rate(videoId, level, state.details[videoId]?.title ?? "", category),
+    // The category icons, so each column header shows its category's icon.
+    icons: () => state.icons,
     play: (videoIds, order) =>
       playChoices(
         appQueue(document),
@@ -341,9 +387,11 @@ export function startPage(): void {
   const menu = createMenu({
     categories: () => categoryNames(state.library),
     active: () => state.category,
-    // The icon store comes with the icon task; until then every category shows the default icon.
-    icons: () => ({}),
-    setIcon: () => {},
+    icons: () => state.icons,
+    setIcon: (name, preset) => {
+      setIcons(withIcon(state.icons, name, preset));
+      refreshAll();
+    },
     choose,
     create,
     rename,
@@ -358,23 +406,9 @@ export function startPage(): void {
       dialog.open({ category: null, lowest: 1, highest: 5 });
     },
   });
-  // Writes the buttons only when the song or its hearts differ, so the observer does not loop.
-  function draw(control: HTMLElement, songId: string | null): void {
-    const hearts = songId ? getHearts(state.library, songId, state.category) : 0;
-    const shown = `${songId ?? ""} ${hearts}`;
-    if (control.dataset.shown === shown) {
-      return;
-    }
-    control.dataset.shown = shown;
-    for (const button of control.querySelectorAll<HTMLButtonElement>("button[data-hearts]")) {
-      button.textContent = Number(button.dataset.hearts) <= hearts ? FILLED : EMPTY;
-      button.disabled = !songId;
-    }
-  }
-
   function addRowControl(el: Element): HTMLElement {
     const control = document.createElement("div");
-    control.className = ROW_CLASS;
+    control.className = `${ROW_CLASS} ${UI_CLASS}`;
     // Rating must not start the row or queue item playing.
     for (const type of ["click", "dblclick", "pointerdown", "mousedown"]) {
       control.addEventListener(type, (event) => event.stopPropagation());
@@ -382,7 +416,7 @@ export function startPage(): void {
     appendButtons(control, (_button, level) => {
       const songId = songIdOf(el);
       if (songId) {
-        rate(songId, level);
+        rate(songId, level, listTitle(el));
       }
     });
     el.appendChild(control);
@@ -404,7 +438,27 @@ export function startPage(): void {
         button.setAttribute("aria-label", `Rate ${button.dataset.hearts} of 5 hearts` + (title ? `: ${title}` : ""));
       }
     }
-    draw(control, songId);
+    drawHearts(control, getHearts(state.library, songId, state.category), iconFor(state.icons, state.category), true, document);
+  }
+
+  // The player bar's five hearts rate the playing song in the active category. They are added once, after the dislike button.
+  function drawPlayerHearts(): void {
+    const bar = document.querySelector<HTMLElement>("ytmusic-player-bar");
+    if (bar === null) {
+      return;
+    }
+    const control = mountBarHearts(bar, document, (hearts) => {
+      const songId = readSongId();
+      if (songId) {
+        rate(songId, hearts, playerBarTitle());
+      }
+    });
+    if (control === null) {
+      return;
+    }
+    const songId = readSongId();
+    const hearts = songId ? getHearts(state.library, songId, state.category) : 0;
+    drawHearts(control, hearts, iconFor(state.icons, state.category), songId !== null, document);
   }
 
   // The group sits above the player bar when the bar is on the page, measured from its height.
@@ -416,17 +470,25 @@ export function startPage(): void {
   function refreshAll(): void {
     menu.refresh();
     placeGroup();
+    drawPlayerHearts();
     for (const el of document.querySelectorAll(`${ROW_TAG}, ${QUEUE_TAG}`)) {
       syncListElement(el);
     }
   }
 
-  // Another tab changed the library or the category, or cleared the storage (key null): read them again.
+  // Another tab changed the library, the category or the icons, or cleared the storage (key null): read them again.
   window.addEventListener("storage", (event) => {
-    if (event.key === STORAGE_KEY || event.key === CATEGORY_KEY || event.key === null) {
+    if (event.key === STORAGE_KEY || event.key === CATEGORY_KEY || event.key === ICONS_KEY || event.key === null) {
       reload();
     }
   });
+  // The row and player bar controls share this stylesheet; it is added once.
+  if (document.getElementById(ROW_STYLE_ID) === null) {
+    const style = document.createElement("style");
+    style.id = ROW_STYLE_ID;
+    style.textContent = BASE_CSS + CONTROL_CSS;
+    document.head.append(style);
+  }
   // Removes the two keys the removed browser sync left on this device. Blocked storage must not stop the page.
   try {
     clearSyncLeftovers(detailsStore);

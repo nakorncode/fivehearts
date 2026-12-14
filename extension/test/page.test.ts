@@ -5,6 +5,8 @@ import os from "node:os";
 import path from "node:path";
 import { JSDOM } from "jsdom";
 import { build } from "../build.ts";
+import { ICONS_KEY } from "../src/icons.ts";
+import { clearMessage } from "../src/library.ts";
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-page-"));
 
@@ -15,6 +17,12 @@ before(async () => {
 after(() => {
   fs.rmSync(outDir, { recursive: true, force: true });
 });
+
+const LIBRARY_KEY = "fivehearts.library.v1";
+const SPARKLE_ROW =
+  '<ytmusic-responsive-list-item-renderer><div class="title-column">' +
+  '<yt-formatted-string><a href="watch?v=abc123">Sparkle</a></yt-formatted-string></div>' +
+  "</ytmusic-responsive-list-item-renderer>";
 
 test("the built script adds five hearts to a song row and stores a click", () => {
   const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
@@ -38,22 +46,26 @@ test("the built script adds five hearts to a song row and stores a click", () =>
     assert.ok(fourth);
     fourth.click();
 
-    const stored = dom.window.localStorage.getItem("fivehearts.library.v1");
+    const stored = dom.window.localStorage.getItem(LIBRARY_KEY);
     assert.ok(stored !== null);
     const library = JSON.parse(stored) as { ratings: unknown; loved: { abc123: { overall: number } } };
     assert.deepEqual(library.ratings, { abc123: { overall: 4 } });
     const first = library.loved.abc123.overall;
     assert.ok(Math.abs(first - Date.now() / 1000) < 60);
 
-    // A change of hearts keeps the first date.
+    // A change of hearts keeps the first date and sets the change date to now.
     const kept = { ...library, loved: { abc123: { overall: 100 } } };
-    dom.window.localStorage.setItem("fivehearts.library.v1", JSON.stringify(kept));
-    dom.window.dispatchEvent(new dom.window.StorageEvent("storage", { key: "fivehearts.library.v1" }));
+    dom.window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(kept));
+    dom.window.dispatchEvent(new dom.window.StorageEvent("storage", { key: LIBRARY_KEY }));
     row.querySelector<HTMLButtonElement>('button[data-hearts="2"]')?.click();
-    assert.deepEqual(JSON.parse(dom.window.localStorage.getItem("fivehearts.library.v1") ?? ""), {
-      ...kept,
-      ratings: { abc123: { overall: 2 } },
-    });
+    const after = JSON.parse(dom.window.localStorage.getItem(LIBRARY_KEY) ?? "null") as {
+      ratings: unknown;
+      loved: unknown;
+      changed: { abc123: { overall: number } };
+    };
+    assert.deepEqual(after.ratings, { abc123: { overall: 2 } });
+    assert.deepEqual(after.loved, kept.loved);
+    assert.ok(Math.abs(after.changed.abc123.overall - Date.now() / 1000) < 60);
   } finally {
     dom.window.close();
   }
@@ -96,6 +108,180 @@ test("a song row's heart buttons carry the title the row prints", () => {
     dom.window.eval(bundle);
     const fourth = dom.window.document.querySelector('ytmusic-responsive-list-item-renderer button[data-hearts="4"]');
     assert.equal(fourth?.getAttribute("aria-label"), "Rate 4 of 5 hearts: Sparkle");
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("clearing a song's hearts asks first: cancel keeps the hearts and both dates, confirm clears them", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const stored = {
+    version: 1,
+    categories: [],
+    ratings: { abc123: { overall: 4 } },
+    loved: { abc123: { overall: 1700000000 } },
+    changed: { abc123: { overall: 1700000100 } },
+  };
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(stored));
+    const asked: string[] = [];
+    let answer = false;
+    window.confirm = (message?: string) => {
+      asked.push(message ?? "");
+      return answer;
+    };
+    window.eval(bundle);
+    const fourth = window.document.querySelector<HTMLButtonElement>('button[data-hearts="4"]');
+    assert.ok(fourth);
+
+    fourth.click();
+    assert.deepEqual(asked, [clearMessage("Sparkle", "overall")]);
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null"), stored);
+
+    answer = true;
+    fourth.click();
+    assert.equal(asked.length, 2);
+    const cleared = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null") as Record<string, unknown>;
+    assert.deepEqual(cleared.ratings, {});
+    assert.equal(Object.hasOwn(cleared, "loved"), false);
+    assert.equal(Object.hasOwn(cleared, "changed"), false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a change of level sets the change date in seconds, and a first set sets the first date", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    dom.window.eval(bundle);
+    dom.window.document.querySelector<HTMLButtonElement>('button[data-hearts="3"]')?.click();
+    const library = JSON.parse(dom.window.localStorage.getItem(LIBRARY_KEY) ?? "null") as {
+      loved: { abc123: { overall: number } };
+      changed: { abc123: { overall: number } };
+    };
+    assert.ok(Math.abs(library.changed.abc123.overall - Date.now() / 1000) < 60);
+    assert.ok(Math.abs(library.loved.abc123.overall - Date.now() / 1000) < 60);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("the player bar gets five hearts after the dislike button, filled to the playing song's hearts", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-player-bar><div class="title">Sparkle</div>' +
+      "<ytmusic-like-button-renderer></ytmusic-like-button-renderer>" +
+      "<ytmusic-dislike-button-renderer></ytmusic-dislike-button-renderer></ytmusic-player-bar></body></html>",
+    { url: "https://music.youtube.com/watch?v=abc123", runScripts: "outside-only" },
+  );
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, categories: [], ratings: { abc123: { overall: 3 } } }));
+    window.eval(bundle);
+    const { document } = window;
+    const dislike = document.querySelector("ytmusic-dislike-button-renderer") as Element;
+    const control = dislike.nextElementSibling as HTMLElement;
+    assert.ok(control.classList.contains("fh-player-hearts"));
+    assert.equal(document.querySelectorAll("#fivehearts-hearts [data-hearts]").length, 0);
+    const buttons = Array.from(control.querySelectorAll<HTMLButtonElement>("button"));
+    assert.equal(buttons.length, 5);
+    assert.deepEqual(
+      buttons.map((button) => button.dataset.icon),
+      ["heart-solid", "heart-solid", "heart-solid", "heart-outline", "heart-outline"],
+    );
+    assert.ok(buttons.every((button) => !button.disabled));
+
+    buttons[4]?.click();
+    const library = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null") as { ratings: unknown };
+    assert.deepEqual(library.ratings, { abc123: { overall: 5 } });
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("the player bar's hearts are disabled when no song is playing", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-player-bar><ytmusic-like-button-renderer></ytmusic-like-button-renderer>' +
+      "<ytmusic-dislike-button-renderer></ytmusic-dislike-button-renderer></ytmusic-player-bar></body></html>",
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    dom.window.eval(bundle);
+    const control = dom.window.document.querySelector(".fh-player-hearts") as HTMLElement;
+    const buttons = Array.from(control.querySelectorAll<HTMLButtonElement>("button"));
+    assert.equal(buttons.length, 5);
+    assert.ok(buttons.every((button) => button.disabled));
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a row's control and the player bar's hearts use the shared UI class and one row stylesheet", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    dom.window.eval(bundle);
+    const { document } = dom.window;
+    const control = document.querySelector("ytmusic-responsive-list-item-renderer > .fivehearts-row") as HTMLElement;
+    assert.ok(control.classList.contains("fh-ui"));
+    const styles = document.querySelectorAll("#fivehearts-row-style");
+    assert.equal(styles.length, 1);
+    assert.match(styles[0]?.textContent ?? "", /\.fh-player-hearts/);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("the menu sets, renames and deletes a category icon, and the icons are kept under their own key", async () => {
+  // The menu draws after a turn of the event loop, so each click is followed by one.
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, categories: ["Calm"], ratings: {} }));
+    window.eval(bundle);
+    const { document } = window;
+    const readIcons = () => JSON.parse(window.localStorage.getItem(ICONS_KEY) ?? "null") as unknown;
+
+    (document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await settle();
+    const calmRow = Array.from(document.querySelectorAll(".fivehearts-row")).find((row) =>
+      row.querySelector('[aria-label="Rename Calm"]'),
+    );
+    (calmRow?.querySelector(".fivehearts-icon-toggle") as HTMLButtonElement).click();
+    await settle();
+    (document.querySelector('button[aria-label="Use the bolt icon"]') as HTMLButtonElement).click();
+    await settle();
+    assert.deepEqual(readIcons(), { Calm: "bolt" });
+    const library = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null") as Record<string, unknown>;
+    assert.equal(Object.hasOwn(library, "icons"), false);
+
+    window.prompt = () => "Chill";
+    (document.querySelector('button[aria-label="Rename Calm"]') as HTMLButtonElement).click();
+    await settle();
+    assert.deepEqual(readIcons(), { Chill: "bolt" });
+
+    window.confirm = () => true;
+    (document.querySelector('button[aria-label="Delete Chill"]') as HTMLButtonElement).click();
+    await settle();
+    assert.deepEqual(readIcons(), {});
   } finally {
     dom.window.close();
   }

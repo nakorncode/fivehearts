@@ -21,7 +21,8 @@ export const CONTROL_CSS = `
   gap: 4px;
 }
 
-.fh-player-hearts button {
+.fh-player-hearts button,
+.fivehearts-row button[data-icon] {
   display: inline-flex;
   align-items: center;
   justify-content: center;

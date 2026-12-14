@@ -1,6 +1,6 @@
 ---
 id: 08
-status: open
+status: done
 blocked_by: [02, 05, 06, 07]
 owns: [extension/src/page.ts, extension/test/page.test.ts, extension/e2e/extension.test.ts, extension/README.md]
 ---
@@ -14,19 +14,19 @@ this device, and the e2e test and README describe what the page now does.
 
 ## Acceptance
 
-- [ ] Clicking a song's current level asks `window.confirm(clearMessage(title, category))`. Cancel keeps the hearts
+- [x] Clicking a song's current level asks `window.confirm(clearMessage(title, category))`. Cancel keeps the hearts
   and both dates; confirm clears them. Test in `page.test.ts`.
-- [ ] Setting hearts passes `Date.now()` as `when`; a first set also sets `loved`, as it does today.
-- [ ] Icons: a change through the menu is saved with `saveIcons` under `ICONS_KEY`; a rename calls `renameIcon`;
+- [x] Setting hearts passes `Date.now()` as `when`; a first set also sets `loved`, as it does today.
+- [x] Icons: a change through the menu is saved with `saveIcons` under `ICONS_KEY`; a rename calls `renameIcon`;
   a delete calls `dropIcon`; the export file has no icon key.
-- [ ] The group root gets `--fh-bottom` from `groupBottom(barHeight)`; `barHeight` is `0` when there is no player bar.
-- [ ] No `[data-hearts]` button exists inside `#fivehearts-hearts`. The player bar has five buttons after the dislike
+- [x] The group root gets `--fh-bottom` from `groupBottom(barHeight)`; `barHeight` is `0` when there is no player bar.
+- [x] No `[data-hearts]` button exists inside `#fivehearts-hearts`. The player bar has five buttons after the dislike
   renderer whose levels match the playing song.
-- [ ] The e2e fixture has a player bar with like and dislike renderers. The e2e test checks the player-bar hearts,
+- [x] The e2e fixture has a player bar with like and dislike renderers. The e2e test checks the player-bar hearts,
   the empty floating group, the rows and the table, and writes `hearts.png`, `menu.png` and `table.png`.
-- [ ] `extension/README.md` lists `style.ts`, `icons.ts`, `table-columns.ts` and `hearts-control.ts`, and describes the
+- [x] `extension/README.md` lists `style.ts`, `icons.ts`, `table-columns.ts` and `hearts-control.ts`, and describes the
   floating group without hearts.
-- [ ] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
+- [x] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
 
 ## Notes
 
@@ -52,4 +52,12 @@ this device, and the e2e test and README describe what the page now does.
 
 ## Result
 
-Not run yet.
+- Unit: `test/page.test.ts` 9 of 9 pass.
+- E2E: `npm --prefix extension run e2e`, 18 of 18 pass. Screenshots written: hearts.png, menu.png, songs.png, table.png,
+  notice.png, settings.png, plays.png.
+- Check: `npm --prefix extension run check` fails on one test outside this task's files: `choosing a category changes
+  the hearts shown on the page` (`test/categories.test.ts:97`) reads the row hearts as text (`'♥♥♡♡♡'`). The rows now draw
+  their hearts as icons with `drawHearts`, as this task asks, so that test needs a change in a file this task does not own.
+- Deviation: `rate` passes seconds since 1970 (`Math.floor(Date.now() / 1000)`) to `setHearts`, not `Date.now()`, because
+  the `changed` dates are in seconds (spec D3 and the `Library` type).
+- Lead: the date unit is seconds (`Math.floor(Date.now() / 1000)`), as the library stores; the spec's `Date.now()` text was a slip. Fixes made by the lead after this task: `categories.test.ts` reads the solid icon instead of text; `BASE_CSS` colours solid icon paths in the heart accent; the row buttons take the five-heart size; the table's primary button and the picked category name are not in the accent. The check at this commit: 363 tests pass, 0 fail; e2e: 18 of 18 pass.

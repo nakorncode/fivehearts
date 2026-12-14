@@ -93,7 +93,11 @@ test("choosing a category changes the hearts shown on the page", async () => {
     document.body.append(row);
     run();
     await flush();
-    const filled = () => Array.from(row.querySelectorAll("button[data-hearts]"), (button) => button.textContent).join("");
+    // A heart is solid when its button draws the solid icon; the rows draw icons, not text.
+    const filled = () =>
+      Array.from(row.querySelectorAll<HTMLButtonElement>("button[data-hearts]"), (button) =>
+        button.dataset.icon?.endsWith("-solid") ? "♥" : "♡",
+      ).join("");
     assert.equal(filled(), "♥♥♡♡♡");
     Array.from(document.querySelectorAll<HTMLButtonElement>(".fivehearts-pick")).find((pick) => pick.textContent === "fun")!.click();
     await flush();

@@ -6,9 +6,9 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { chromium, type BrowserContext, type Page } from "playwright";
+import { chromium, type BrowserContext, type Locator, type Page } from "playwright";
 import { build } from "../build.ts";
-import { CATEGORY_KEY, EMPTY, FILLED } from "../src/library.ts";
+import { CATEGORY_KEY } from "../src/library.ts";
 import { queueData } from "../test/fixtures.ts";
 
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
@@ -18,7 +18,7 @@ const SONGS = [
   queueData("ccccccccccc", "เพลงทดสอบ", "A & B", "X", "3:00"),
 ];
 const FIXTURE = `<!doctype html><meta charset="utf-8"><body style="background:#030303;color:#fff">
-<ytmusic-app></ytmusic-app><ytmusic-player-bar></ytmusic-player-bar><ytmusic-player-queue id="queue"></ytmusic-player-queue>
+<ytmusic-app></ytmusic-app><ytmusic-player-bar><ytmusic-like-button-renderer></ytmusic-like-button-renderer><ytmusic-dislike-button-renderer></ytmusic-dislike-button-renderer></ytmusic-player-bar><ytmusic-player-queue id="queue"></ytmusic-player-queue>
 ${SONGS.map(() => "<ytmusic-player-queue-item></ytmusic-player-queue-item>").join("")}
 <div id="movie_player"></div>
 <script>const songs=${JSON.stringify(SONGS).replaceAll("<", "\\u003c")};
@@ -78,12 +78,22 @@ after(async () => {
   fs.rmSync(temp, { recursive: true, force: true });
 });
 
+// A heart is an icon: a solid heart has its body filled, an outline heart has none.
+const isSolid = (heart: Locator) => heart.evaluate((node) => node.querySelector("path")?.getAttribute("fill") === "currentColor");
 const library = () => page.evaluate(() => JSON.parse(localStorage.getItem("fivehearts.library.v1") ?? "null"));
 
 test("a song in the queue can be rated", async () => {
   await page.getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle" }).click();
   assert.deepEqual((await library()).ratings, { aaaaaaaaaaa: { overall: 4 } });
   await page.screenshot({ path: path.join(SHOTS, "hearts.png") });
+});
+
+test("the player bar has five hearts after the dislike button, and the floating group has none", async () => {
+  // No song is playing yet, so the player bar's hearts are empty and disabled.
+  assert.equal(await page.locator("#fivehearts-hearts [data-hearts]").count(), 0);
+  const barHearts = page.locator(".fh-player-hearts button");
+  assert.equal(await barHearts.count(), 5);
+  assert.equal(await barHearts.first().isDisabled(), true);
 });
 
 test("the logo button opens the menu, where a category can be created", async () => {
@@ -196,8 +206,8 @@ test("a heart in the table rates that row's category, and the active category do
   const activeBefore = await page.evaluate((key) => localStorage.getItem(key), CATEGORY_KEY);
   // Sparkle has 4 Overall hearts from the first test; heart 3 sets it to 3 and the row stays in the table.
   await songTable().getByRole("button", { name: "Rate 3 of 5 hearts: Sparkle, Overall" }).click();
-  assert.equal(await songTable().getByRole("button", { name: "Rate 3 of 5 hearts: Sparkle, Overall" }).textContent(), FILLED);
-  assert.equal(await songTable().getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle, Overall" }).textContent(), EMPTY);
+  assert.equal(await isSolid(songTable().getByRole("button", { name: "Rate 3 of 5 hearts: Sparkle, Overall" })), true);
+  assert.equal(await isSolid(songTable().getByRole("button", { name: "Rate 4 of 5 hearts: Sparkle, Overall" })), false);
   assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 3);
   assert.equal(await page.evaluate((key) => localStorage.getItem(key), CATEGORY_KEY), activeBefore);
   // Sets Sparkle back to 4 hearts, which the tests after this one expect.
@@ -312,7 +322,7 @@ test("a save the browser refuses shows a notice and keeps the heart; a later sav
     const heart = page.getByRole("button", { name: "Rate 1 of 5 hearts: เพลงทดสอบ" });
     await heart.click();
     await page.locator(".fivehearts-status", { hasText: NOTICE }).waitFor({ state: "attached" });
-    assert.equal(await heart.textContent(), FILLED);
+    assert.equal(await isSolid(heart), true);
     await page.getByRole("button", { name: "fivehearts menu" }).click();
     await page.locator(".fivehearts-status", { hasText: NOTICE }).waitFor();
     await page.screenshot({ path: path.join(SHOTS, "notice.png") });
@@ -351,7 +361,7 @@ test("Reset everything removes this device's ratings", async () => {
     await page.locator("button.fivehearts-reset:not(.fivehearts-reset-plays)").click();
     await page.waitForFunction(() => localStorage.getItem("fivehearts.library.v1") === null);
     const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
-    assert.equal(await heart.textContent(), EMPTY);
+    assert.equal(await isSolid(heart), false);
 
     // Reset everything is always enabled, and no hint shows.
     assert.equal(await page.locator("button.fivehearts-reset:not(.fivehearts-reset-plays)").isDisabled(), false);
@@ -371,19 +381,20 @@ test("song plays are counted on this device, shown in the song table, and cleare
     await page.evaluate((id) => {
       const player = document.getElementById("movie_player") as HTMLElement & { getVideoData?: () => unknown };
       player.getVideoData = () => ({ video_id: id });
-      // A change in the page, as the player bar makes on a song change, so the page redraws its current-song hearts.
+      // A change in the page, as the player bar makes on a song change, so the page redraws the player bar's hearts.
       document.body.append(document.createElement("span"));
       document.body.lastElementChild?.remove();
     }, videoId);
     await page.waitForTimeout(1200);
   };
-  // Rates the song the player reports, with the current-song hearts of the menu.
-  const rateCurrent = (hearts: number) => page.locator(`.fivehearts-current button[data-hearts="${hearts}"]`).click();
+  // Rates the song the player reports, with the five hearts of the player bar.
+  const rateCurrent = (hearts: number) => page.locator(".fh-player-hearts button").nth(hearts - 1).click();
   const playsKey = () => page.evaluate(() => JSON.parse(localStorage.getItem("fivehearts.plays.v1") ?? "null"));
   try {
     // Rates song A through the current-song hearts, so the table lists it without the earlier tests.
     await playSong("aaaaaaaaaaa");
     await rateCurrent(4);
+    assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 4);
     // Earlier tests play songs through the app's queue, and the fixture's player follows those plays, so counts
     // from them are cleared first. The song seen is A now, so B and then A are each counted once after the clear.
     await page.evaluate(() => localStorage.removeItem("fivehearts.plays.v1"));
@@ -447,7 +458,7 @@ test("leftover sync keys are removed on load and the ratings stay", async () => 
     [null, null],
   );
   const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
-  assert.equal(await heart.textContent(), FILLED);
+  assert.equal(await isSolid(heart), true);
   assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 5);
   assert.deepEqual(errors, []);
 });

@@ -37,9 +37,13 @@ The version is the one in `package.json`.
 
 ## Layout
 
-- `src/library.ts`: ratings, categories, import and export, with no page access.
-- `src/page.ts`: the hearts on the YouTube Music page and what the menu does.
-- `src/menu.ts`: the floating hearts, the logo button and its menu.
+- `src/library.ts`: ratings, categories, dates, import and export, with no page access.
+- `src/page.ts`: the hearts on the YouTube Music page (song rows, queue, player bar) and what the menu does.
+- `src/hearts-control.ts`: the five-heart control, in the player bar and in the rows.
+- `src/menu.ts`: the floating group: the logo button, the active category and its menu. It has no hearts.
+- `src/icons.ts`: the six category icons, and the category-to-icon map kept on this device only.
+- `src/table-columns.ts`: the song table's columns, and which of them are hidden on this device.
+- `src/style.ts`: the shared stylesheet and the colour tokens of every extension surface.
 - `src/play.ts`: fetches chosen songs and puts them in the app's own queue.
 - `src/songs.ts`: reads songs from the data of the page's elements.
 - `src/content.ts`: the entry point.

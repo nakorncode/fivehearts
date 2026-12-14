@@ -62,6 +62,11 @@ export const BASE_CSS = `
   transition: background-color 120ms;
 }
 
+/* The solid form of every category icon is drawn in the heart accent; outline forms keep the text colour. */
+.fh-ui path[fill="currentColor"] {
+  color: var(--fh-heart);
+}
+
 @media (prefers-reduced-motion: reduce) {
   .fh-ui * { transition: none; }
 }

@@ -60,7 +60,7 @@ ${ROOT} .fivehearts-title { padding: 4px 8px; color: var(--fh-muted); }
 ${ROOT} .fivehearts-line { display: flex; align-items: center; }
 ${ROOT} .fivehearts-row-icon { display: inline-flex; padding: 0 0 0 8px; color: var(--fh-muted); }
 ${ROOT} .fivehearts-pick, ${ROOT} .fivehearts-item { flex: 1; width: 100%; text-align: left; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-${ROOT} .fivehearts-pick[aria-pressed="true"] { font-weight: 600; color: var(--fh-heart); }
+${ROOT} .fivehearts-pick[aria-pressed="true"] { font-weight: 600; color: var(--fh-text); }
 ${ROOT} .fivehearts-icon-toggle { color: var(--fh-muted); }
 ${ROOT} .fivehearts-icons { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px 8px 8px; }
 ${ROOT} .fivehearts-icon-choice { font-size: 18px; line-height: 0; padding: 6px; color: var(--fh-muted); }

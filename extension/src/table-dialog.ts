@@ -68,7 +68,7 @@ const STYLE = `${BASE_CSS}
   gap: 6px; margin-top: 4px; padding: 8px 12px; }
 #fivehearts-table .fivehearts-table-menu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 #fivehearts-table button { padding: 4px 10px; border: 1px solid var(--fh-line); color: var(--fh-muted); }
-#fivehearts-table button.fivehearts-table-primary { background: var(--fh-heart); border-color: var(--fh-heart); color: var(--fh-ink); }
+#fivehearts-table button.fivehearts-table-primary { background: var(--fh-text); border-color: var(--fh-text); color: var(--fh-ink); }
 #fivehearts-table th button { border: 0; padding: 0; font-weight: bold; color: inherit; }
 #fivehearts-table th[aria-sort="ascending"] button::after, #fivehearts-table th[aria-sort="descending"] button::after { content: ""; display: inline-block; margin-left: 6px; vertical-align: middle; border-left: 4px solid transparent; border-right: 4px solid transparent; }
 #fivehearts-table th[aria-sort="ascending"] button::after { border-bottom: 5px solid currentColor; }
