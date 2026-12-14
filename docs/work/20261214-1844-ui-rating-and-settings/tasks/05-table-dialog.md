@@ -1,6 +1,6 @@
 ---
 id: 05
-status: open
+status: done
 blocked_by: [03, 04]
 owns: [extension/src/table-dialog.ts, extension/test/table-dialog.test.ts]
 ---
@@ -15,13 +15,13 @@ Its five-icon groups use the shared rating style.
 
 ## Acceptance
 
-- [ ] The overlay rule has `inset: 0 0 var(--fh-bar, 0px) 0`, so its bottom edge is the top of the player bar. The panel's height is `96%` of the overlay. Test: `table-dialog.test.ts`.
-- [ ] The table's style string includes `CONTROL_CSS` and a rule `#fivehearts-table .fh-rating button { padding: 0; border: 0; background: none; }`, so the table's own button padding does not widen the rating groups. Test: `table-dialog.test.ts`.
-- [ ] A click on a song's title calls `playIds([videoId], "given")`, the same path the other play buttons use. Test: `table-dialog.test.ts`.
-- [ ] The Columns menu has one row for each hideable column, in the current order. Each row has a grip button with `aria-label` `Move <label>`. The Song column has no row. Test: `table-dialog.test.ts`.
-- [ ] Pressing ArrowUp or ArrowDown on a grip moves that column one place, saves the new order under `ORDER_KEY`, and redraws. The table's header and body draw in that order. Test: `table-dialog.test.ts`.
-- [ ] Song stays the first header and first data column whatever the saved order says. Test: `table-dialog.test.ts`.
-- [ ] Dragging a grip with the pointer moves its column to the row under the pointer, and the order is saved on release. This is checked by a unit test of the drop-index function, which is exported for it. Test: `table-dialog.test.ts`.
+- [x] The overlay rule has `inset: 0 0 var(--fh-bar, 0px) 0`, so its bottom edge is the top of the player bar. The panel's height is `96%` of the overlay. Test: `table-dialog.test.ts`.
+- [x] The table's style string includes `CONTROL_CSS` and a rule `#fivehearts-table .fh-rating button { padding: 0; border: 0; background: none; }`, so the table's own button padding does not widen the rating groups. Test: `table-dialog.test.ts`.
+- [x] A click on a song's title calls `playIds([videoId], "given")`, the same path the other play buttons use. Test: `table-dialog.test.ts`.
+- [x] The Columns menu has one row for each hideable column, in the current order. Each row has a grip button with `aria-label` `Move <label>`. The Song column has no row. Test: `table-dialog.test.ts`.
+- [x] Pressing ArrowUp or ArrowDown on a grip moves that column one place, saves the new order under `ORDER_KEY`, and redraws. The table's header and body draw in that order. Test: `table-dialog.test.ts`.
+- [x] Song stays the first header and first data column whatever the saved order says. Test: `table-dialog.test.ts`.
+- [x] Dragging a grip with the pointer moves its column to the row under the pointer, and the order is saved on release. This is checked by a unit test of the drop-index function, which is exported for it. Test: `table-dialog.test.ts`.
 
 ## Notes
 
@@ -39,4 +39,9 @@ Its five-icon groups use the shared rating style.
 
 ## Result
 
-Not run yet.
+- Files changed: `extension/src/table-dialog.ts`, `extension/test/table-dialog.test.ts`, this file's Result section.
+- Tests: `node --test test/table-dialog.test.ts` ran 41 tests, 41 pass, 0 fail. Before the change the file failed to load (no `dropIndex` export), as expected.
+- Check: `npm --prefix extension run check` passed; 415 tests pass, 0 fail.
+- Title play calls `playIds([videoId], "given")`, the same function the other play buttons use.
+- Order: the saved list holds the hideable columns only; `orderedColumns` keeps Song first. A key press saves at once; a drag saves on pointer release.
+- Added beyond the spec, for layout only: a `.fivehearts-table-row` flex rule and a `.fh-grip` reset rule in the table style, so the grip row lays out and the grip has no button frame.

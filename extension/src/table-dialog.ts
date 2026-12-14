@@ -9,7 +9,8 @@ import { nextShown, setAll, shownRows, toggle, untitled, type SongRow } from "./
 import { tableBars } from "./table-bars.ts";
 import { tableRows } from "./table-rows.ts";
 import { applyFilter, applySort, createTableState, rateRow, refreshRows, type TableFilter } from "./table-state.ts";
-import { categoryNameOf, columnsFor, isShown, loadHidden, saveHidden, toggleHidden, type ColumnDef } from "./table-columns.ts";
+import { categoryNameOf, columnsFor, isShown, loadHidden, loadOrder, moveColumn, orderedColumns, saveHidden, saveOrder, toggleHidden, type ColumnDef } from "./table-columns.ts";
+import { CONTROL_CSS } from "./hearts-control.ts";
 import { BASE_CSS, POPOVER_CLASS, UI_CLASS } from "./style.ts";
 
 export type { TableFilter } from "./table-state.ts";
@@ -53,12 +54,41 @@ export function needsMoreRows(
   return scrollHeight - (scrollTop + clientHeight) <= SCROLL_MARGIN;
 }
 
+// The index a dragged column drops to: the index of the first row whose midpoint is below the pointer, or the row
+// count when every midpoint is above it.
+export function dropIndex(rectsMidY: number[], pointerY: number): number {
+  const index = rectsMidY.findIndex((midY) => midY > pointerY);
+  return index === -1 ? rectsMidY.length : index;
+}
+
+// The six-dot grip icon of a Columns row, drawn with h.
+function gripIcon(): VNode {
+  const dots: Array<[number, number]> = [
+    [9, 6],
+    [15, 6],
+    [9, 12],
+    [15, 12],
+    [9, 18],
+    [15, 18],
+  ];
+  return h(
+    "svg",
+    { viewBox: "0 0 24 24", width: "1em", height: "1em", "aria-hidden": "true" },
+    dots.map(([cx, cy]) => h("circle", { key: `${cx},${cy}`, cx, cy, r: "1.5", fill: "currentColor", stroke: "none" })),
+  );
+}
+
 // The table's own rules come after BASE_CSS, which gives the buttons, selects, checkboxes and the popover their look.
+// CONTROL_CSS gives the rating groups their size; the rating rule below drops the table's own button padding and border.
 const STYLE = `${BASE_CSS}
-#fivehearts-table { position: fixed; inset: 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
+${CONTROL_CSS}
+#fivehearts-table { position: fixed; inset: 0 0 var(--fh-bar, 0px) 0; z-index: 2000; display: flex; align-items: center; justify-content: center;
   background: rgba(0, 0, 0, 0.6); font-size: 13px; line-height: 1.4; }
 #fivehearts-table .fivehearts-table-panel { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
-  width: 96vw; height: 96vh; padding: 12px; background: var(--fh-ink); border-radius: 12px; }
+  width: 96vw; height: 96%; padding: 12px; background: var(--fh-ink); border-radius: 12px; }
+#fivehearts-table .fh-rating button { padding: 0; border: 0; background: none; }
+#fivehearts-table .fivehearts-table-row { display: flex; gap: 6px; align-items: center; }
+#fivehearts-table .fh-grip { padding: 0; border: 0; background: none; color: var(--fh-muted); cursor: grab; touch-action: none; }
 #fivehearts-table .fivehearts-table-scroll { flex: 1; overflow: auto; }
 #fivehearts-table table { width: 100%; border-collapse: collapse; }
 #fivehearts-table th, #fivehearts-table td { padding: 4px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--fh-line); }
@@ -109,6 +139,10 @@ export function createTableDialog(host: TableHost): TableDialog {
   const result = signal("");
   // The columns the owner hid on this device, read on each open and saved when a checkbox changes.
   const hidden = signal<string[]>([]);
+  // The saved column order of this device, read on each open. It lists the hideable columns; Song is always first.
+  const order = signal<string[]>([]);
+  // The column a pointer drag is moving, or null when no drag is under way.
+  let dragging: string | null = null;
   // True while the Columns menu is open.
   const columnsOpen = signal(false);
   let returnTo: HTMLElement | null = null;
@@ -141,6 +175,30 @@ export function createTableDialog(host: TableHost): TableDialog {
       columnsOpen.value = false;
     }
   });
+
+  // A drag moves the dragged column to the row under the pointer; the saved order is written on release.
+  root.addEventListener("pointermove", (event) => {
+    if (dragging === null) {
+      return;
+    }
+    const rows = Array.from(root.querySelectorAll<HTMLElement>(".fivehearts-table-menu .fivehearts-table-row"));
+    const midYs = rows.map((row) => {
+      const box = row.getBoundingClientRect();
+      return (box.top + box.bottom) / 2;
+    });
+    const to = dropIndex(midYs, event.clientY);
+    order.value = moveColumn(hideableOrder(), dragging, to);
+  });
+  // Releasing or cancelling the pointer ends the drag and saves the order once.
+  const endDrag = () => {
+    if (dragging === null) {
+      return;
+    }
+    dragging = null;
+    saveOrderNow();
+  };
+  root.addEventListener("pointerup", endDrag);
+  root.addEventListener("pointercancel", endDrag);
 
   // Escape shuts the Columns menu first; the table closes only when the menu is already shut.
   function onEscapeKey(): void {
@@ -203,7 +261,31 @@ export function createTableDialog(host: TableHost): TableDialog {
     hidden.value = next;
   }
 
-  // The Columns control, and its popover with one checkbox per hideable column while the menu is open.
+  // The hideable columns in their current order: the ids that a move reorders. Song is not among them.
+  function hideableOrder(): string[] {
+    return orderedColumns(columnsFor(host.categories()), order.value)
+      .filter((column) => column.hideable)
+      .map((column) => column.id);
+  }
+
+  // Saves the column order on this device. Blocked storage keeps the order for this page only.
+  function saveOrderNow(): void {
+    const storage = deviceStorage();
+    if (storage !== null) {
+      saveOrder(storage, order.value);
+    }
+  }
+
+  // Moves a column one place up or down with the arrow keys, saves the order and draws the table again.
+  function moveByStep(id: string, step: number): void {
+    const current = hideableOrder();
+    const from = current.indexOf(id);
+    order.value = moveColumn(current, id, from + step);
+    saveOrderNow();
+  }
+
+  // The Columns control, and its popover with a grip row and a checkbox per hideable column while the menu is open.
+  // The rows come in the order given, which is the current column order.
   function columnsMenu(defs: ColumnDef[], hiddenNow: string[]): ComponentChild {
     const open = columnsOpen.value;
     const popover: ComponentChild = open
@@ -214,14 +296,36 @@ export function createTableDialog(host: TableHost): TableDialog {
             .filter((column) => column.hideable)
             .map((column) =>
               h(
-                "label",
-                { key: column.id },
-                h("input", {
-                  type: "checkbox",
-                  checked: isShown(hiddenNow, column.id),
-                  onChange: () => toggleColumn(column.id),
-                }),
-                headerLabel(column),
+                "div",
+                { key: column.id, className: "fivehearts-table-row" },
+                h(
+                  "button",
+                  {
+                    type: "button",
+                    className: "fh-grip",
+                    "aria-label": `Move ${headerLabel(column)}`,
+                    onPointerDown: () => {
+                      dragging = column.id;
+                    },
+                    onKeyDown: (event: KeyboardEvent) => {
+                      if (event.key === "ArrowUp" || event.key === "ArrowDown") {
+                        event.preventDefault();
+                        moveByStep(column.id, event.key === "ArrowUp" ? -1 : 1);
+                      }
+                    },
+                  },
+                  gripIcon(),
+                ),
+                h(
+                  "label",
+                  null,
+                  h("input", {
+                    type: "checkbox",
+                    checked: isShown(hiddenNow, column.id),
+                    onChange: () => toggleColumn(column.id),
+                  }),
+                  headerLabel(column),
+                ),
               ),
             ),
         )
@@ -250,8 +354,8 @@ export function createTableDialog(host: TableHost): TableDialog {
     const selected = state.selected.value;
     const visible = visibleRows();
     const categories = host.categories().map((name): [string, string] => [name, host.label(name)]);
-    // The visible columns, in the order columnsFor gives them. The header and the body both use this list.
-    const defs = columnsFor(host.categories());
+    // The columns in the saved order, Song first. The header, the body and the Columns menu all use this order.
+    const defs = orderedColumns(columnsFor(host.categories()), order.value);
     const hiddenNow = hidden.value;
     const columns = defs
       .filter((column) => !column.hideable || isShown(hiddenNow, column.id))
@@ -269,6 +373,9 @@ export function createTableDialog(host: TableHost): TableDialog {
           selected,
           allShown: visible.length > 0 && visible.every((row) => selected.has(row.videoId)),
           icons: host.icons?.() ?? {},
+          onPlay: (videoId) => {
+            void playIds([videoId], "given");
+          },
           onSort: (column) => applySort(state, column),
           onToggle: (videoId) => {
             state.selected.value = toggle(state.selected.value, videoId);
@@ -354,6 +461,12 @@ export function createTableDialog(host: TableHost): TableDialog {
     return storage === null ? [] : loadHidden(storage);
   }
 
+  // Reads the saved column order of this device; blocked storage gives the default order.
+  function readOrder(): string[] {
+    const storage = deviceStorage();
+    return storage === null ? [] : loadOrder(storage);
+  }
+
   function open(next: TableFilter): void {
     if (!opened) {
       // Focus goes back to the element that had it, the button that opened the table.
@@ -366,6 +479,7 @@ export function createTableDialog(host: TableHost): TableDialog {
     result.value = "";
     columnsOpen.value = false;
     hidden.value = readHidden();
+    order.value = readOrder();
     applyFilter(state, next, (filter) => host.rows(filter));
     render(h(View, null), root);
     scrollArea = root.querySelector<HTMLElement>(".fivehearts-table-scroll");

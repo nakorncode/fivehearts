@@ -1,11 +1,12 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { createTableDialog, needsMoreRows, type TableFilter, type TableHost } from "../src/table-dialog.ts";
+import { createTableDialog, dropIndex, needsMoreRows, type TableFilter, type TableHost } from "../src/table-dialog.ts";
 import { PAGE_SIZE, sortRows, untitled, type SongRow, type TableSort } from "../src/songtable.ts";
 import type { Order } from "../src/play.ts";
 import { iconElement, type IconPreset } from "../src/icons.ts";
-import { COLUMNS_KEY } from "../src/table-columns.ts";
+import { COLUMNS_KEY, ORDER_KEY } from "../src/table-columns.ts";
+import { CONTROL_CSS } from "../src/hearts-control.ts";
 
 type Log = { plays: Array<[string[], Order]>; loads: string[][]; rates: Array<[string, string, number]> };
 
@@ -97,11 +98,18 @@ function setup(source: SongRow[], icons: Record<string, IconPreset> = {}, catego
   return { dom, doc, host, log, table, $, buttonNamed, headerNamed, headerCell, bodyRows, tick, choose, scrollBody };
 }
 
-// Installs a memory localStorage for one check, holding the hidden columns when given, and removes it afterwards.
-async function withColumnStorage(hidden: string[] | null, run: (store: Map<string, string>) => void | Promise<void>): Promise<void> {
+// Installs a memory localStorage for one check, holding the hidden columns and the column order when given, and removes it afterwards.
+async function withColumnStorage(
+  hidden: string[] | null,
+  run: (store: Map<string, string>) => void | Promise<void>,
+  order: string[] | null = null,
+): Promise<void> {
   const store = new Map<string, string>();
   if (hidden !== null) {
     store.set(COLUMNS_KEY, JSON.stringify(hidden));
+  }
+  if (order !== null) {
+    store.set(ORDER_KEY, JSON.stringify(order));
   }
   Object.defineProperty(globalThis, "localStorage", {
     value: {
@@ -297,6 +305,146 @@ test("Escape closes the popover and keeps the table open, and a click outside th
       await flush();
       assert.equal(doc.querySelector(".fh-popover"), null);
       assert.equal(table.isOpen(), true);
+    });
+  });
+});
+
+test("the overlay ends at the top of the player bar, and its panel is 96% of the overlay's height", async () => {
+  await withDialog(songs(3), ({ table, $ }) => {
+    table.open(filter);
+    const style = $("#fivehearts-table style").textContent;
+    assert.ok(style.includes("#fivehearts-table { position: fixed; inset: 0 0 var(--fh-bar, 0px) 0;"), "the overlay stops above the bar");
+    assert.ok(style.includes("height: 96%;"), "the panel is 96% of the overlay");
+    assert.equal(style.includes("96vh"), false, "no viewport-height panel");
+  });
+});
+
+test("the table styles include the shared rating control, and its rating buttons drop the table's own padding and border", async () => {
+  await withDialog(songs(3), ({ table, $, doc }) => {
+    table.open(filter);
+    const style = $("#fivehearts-table style").textContent;
+    assert.ok(style.includes(CONTROL_CSS), "the shared control rules");
+    assert.ok(style.includes("#fivehearts-table .fh-rating button { padding: 0; border: 0; background: none; }"), "the table's own padding does not widen the groups");
+    assert.ok(doc.querySelector("#fivehearts-table .fh-rating button"), "a rating group is drawn");
+  });
+});
+
+test("a click on a song title plays that song in the given order", async () => {
+  await withDialog(songs(3), ({ table, log, bodyRows }) => {
+    table.open(filter);
+    // Row 1 is song 1 under the default Song sort; the title is the button in the second cell.
+    const title = bodyRows()[1].querySelector<HTMLButtonElement>("td:nth-child(2) button")!;
+    assert.equal(title.textContent, "Title 1");
+    title.click();
+    assert.deepEqual(log.plays, [[["s1"], "given"]]);
+  });
+});
+
+test("the Columns menu has a grip row for each hideable column in the current order, and none for Song", async () => {
+  await withColumnStorage(
+    null,
+    async () => {
+      await withDialog(songs(3), async ({ table, doc, buttonNamed }) => {
+        table.open(filter);
+        buttonNamed("Columns").click();
+        await flush();
+        const popover = doc.querySelector(".fh-popover")!;
+        const grips = Array.from(popover.querySelectorAll(".fh-grip"), (grip) => grip.getAttribute("aria-label"));
+        assert.deepEqual(grips, [
+          "Move Date loved",
+          "Move Artist",
+          "Move Album",
+          "Move Total played",
+          "Move Last played",
+          "Move Last changed",
+          "Move Label overall",
+          "Move Label fun",
+        ]);
+        assert.equal(doc.querySelector('[aria-label="Move Song"]'), null);
+        assert.equal(popover.querySelectorAll(".fivehearts-table-row").length, 8);
+      });
+    },
+    ["loved", "artist"],
+  );
+});
+
+test("ArrowUp and ArrowDown on a grip move its column one place, save the order, and redraw the header and body", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom, buttonNamed, bodyRows }) => {
+      table.open(filter);
+      buttonNamed("Columns").click();
+      await flush();
+      const grip = (label: string) => doc.querySelector<HTMLButtonElement>(`[aria-label="Move ${label}"]`)!;
+      const press = (target: Element, key: string): KeyboardEvent => {
+        const event = new dom.window.KeyboardEvent("keydown", { key, bubbles: true, cancelable: true });
+        target.dispatchEvent(event);
+        return event;
+      };
+      const headers = () => Array.from(doc.querySelectorAll("#fivehearts-table thead th")).map((th) => th.textContent);
+
+      const up = press(grip("Album"), "ArrowUp");
+      assert.equal(up.defaultPrevented, true);
+      await flush();
+      assert.equal(store.get(ORDER_KEY), JSON.stringify(["album", "artist", "plays", "lastPlayed", "loved", "changed", "category:overall", "category:fun"]));
+      assert.deepEqual(headers().slice(0, 4), ["", "Song", "Album", "Artist"]);
+      // The body draws the album cell of each row in the new place: the third cell after the checkbox and Song.
+      assert.equal(bodyRows()[0].querySelectorAll("td")[2]!.textContent, "Album 0");
+      assert.equal(bodyRows()[0].querySelectorAll("td").length, headers().length);
+
+      const down = press(grip("Album"), "ArrowDown");
+      assert.equal(down.defaultPrevented, true);
+      await flush();
+      assert.equal(store.get(ORDER_KEY), JSON.stringify(["artist", "album", "plays", "lastPlayed", "loved", "changed", "category:overall", "category:fun"]));
+      assert.deepEqual(headers().slice(0, 4), ["", "Song", "Artist", "Album"]);
+    });
+  });
+});
+
+test("Song stays the first header and first data column whatever the saved order says", async () => {
+  await withColumnStorage(
+    null,
+    async () => {
+      await withDialog(songs(3), async ({ table, doc, bodyRows }) => {
+        table.open(filter);
+        const heads = Array.from(doc.querySelectorAll("#fivehearts-table thead th")).map((th) => th.textContent);
+        assert.deepEqual(heads, ["", "Song", "Album", "Label fun", "Artist", "Total played", "Last played", "Date loved", "Last changed", "Label overall"]);
+        assert.equal(bodyRows()[0].querySelectorAll("td")[1]!.textContent, "Title 0");
+      });
+    },
+    ["title", "album", "category:fun"],
+  );
+});
+
+test("dropIndex gives the first row whose midpoint is below the pointer, or the row count when none is", () => {
+  assert.equal(dropIndex([10, 30, 50], 5), 0);
+  assert.equal(dropIndex([10, 30, 50], 35), 2);
+  assert.equal(dropIndex([10, 30, 50], 30), 2, "a pointer on a midpoint is not below it");
+  assert.equal(dropIndex([10, 30, 50], 60), 3);
+  assert.equal(dropIndex([], 60), 0);
+});
+
+test("dragging a grip moves its column to the row under the pointer, and the order is saved on release", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom, buttonNamed }) => {
+      table.open(filter);
+      buttonNamed("Columns").click();
+      await flush();
+      // Each row is 20 pixels tall, so the midpoints are 10, 30, 50 and so on from the top of the menu.
+      const rows = Array.from(doc.querySelectorAll<HTMLElement>(".fh-popover .fivehearts-table-row"));
+      rows.forEach((row, index) => {
+        row.getBoundingClientRect = () => ({ top: index * 20, bottom: index * 20 + 20, left: 0, right: 0, width: 0, height: 20, x: 0, y: index * 20, toJSON: () => ({}) }) as DOMRect;
+      });
+      const grip = doc.querySelector<HTMLElement>('[aria-label="Move Artist"]')!;
+      grip.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true }));
+      // The pointer at 45 is above the midpoint 50 of the third row, so Artist moves to index 2.
+      grip.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientY: 45 }));
+      await flush();
+      assert.equal(store.get(ORDER_KEY), undefined, "nothing is saved while the pointer is down");
+      const heads = Array.from(doc.querySelectorAll("#fivehearts-table thead th")).map((th) => th.textContent);
+      assert.deepEqual(heads.slice(0, 4), ["", "Song", "Album", "Total played"]);
+      assert.equal(heads[4], "Artist");
+      grip.dispatchEvent(new dom.window.MouseEvent("pointerup", { bubbles: true }));
+      assert.equal(store.get(ORDER_KEY), JSON.stringify(["album", "plays", "artist", "lastPlayed", "loved", "changed", "category:overall", "category:fun"]));
     });
   });
 });
