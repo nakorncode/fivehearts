@@ -39,6 +39,8 @@ async function withPanel(
     onView: (view) => log.push(`view ${view}`),
     onReset: () => log.push("reset"),
     onResetPlays: () => log.push("reset plays"),
+    askBeforeClear: true,
+    onAskBeforeClear: (value) => log.push(`ask ${value}`),
     icons: {},
     picking: null,
     onPicking: (name) => log.push(`picking ${name}`),
@@ -209,6 +211,7 @@ test("the Settings view lists Back, title, Export, Import, both resets and the s
     assert.deepEqual(shapeOf(panelOf(container)), [
       "button.fivehearts-item.fivehearts-back",
       "div.fivehearts-title",
+      "label",
       "button.fivehearts-item.fivehearts-export",
       "button.fivehearts-item.fivehearts-import",
       "button.fivehearts-item.fivehearts-reset.fivehearts-reset-plays",

@@ -36,6 +36,9 @@ export type MenuPanelProps = {
   onView: (view: PanelView) => void;
   onReset: () => void;
   onResetPlays: () => void;
+  // Whether clearing a song's hearts asks first; the Settings checkbox shows it.
+  askBeforeClear: boolean;
+  onAskBeforeClear: (value: boolean) => void;
 };
 
 // The strip of six preset buttons under a row; the current preset is pressed.
@@ -153,7 +156,7 @@ function mainView(props: MenuPanelProps): VNode<any>[] {
   ];
 }
 
-// The Settings view: the ratings export and import, the two resets, and the status line.
+// The Settings view: the device setting, the ratings export and import, the two resets, and the status line.
 // Its Back button returns to the main list.
 function settingsView(props: MenuPanelProps): VNode<any>[] {
   return [
@@ -163,6 +166,17 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
       "‹ Back",
     ),
     h("div", { className: "fivehearts-title" }, "Settings"),
+    h(
+      "label",
+      null,
+      h("input", {
+        type: "checkbox",
+        className: "fivehearts-ask-clear",
+        checked: props.askBeforeClear,
+        onChange: (event: Event) => props.onAskBeforeClear((event.currentTarget as HTMLInputElement).checked),
+      }),
+      "Ask before clearing a song's hearts",
+    ),
     h(
       "button",
       { type: "button", className: "fivehearts-item fivehearts-export", onClick: () => props.onExport() },

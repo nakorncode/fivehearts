@@ -48,6 +48,8 @@ function setup() {
     rename: () => {},
     remove: () => {},
     exportRatings: () => {},
+    settings: () => ({ askBeforeClear: true }),
+    setAskBeforeClear: () => {},
     importText: () => {},
     showSongs: (...args: unknown[]) => {
       log.shows.push(args.length);

@@ -6,6 +6,7 @@ import { h, render, type VNode } from "preact";
 import { CATEGORY, CONTROL_ID } from "./library.ts";
 import { iconFor, iconNode, type IconPreset } from "./icons.ts";
 import { menuPanel, type PanelView } from "./menu-panel.ts";
+import type { Settings } from "./settings.ts";
 import { BASE_CSS, UI_CLASS } from "./style.ts";
 
 export type MenuHost = {
@@ -27,6 +28,10 @@ export type MenuHost = {
   resetEverything: () => void;
   // Deletes the play counts this device stores, after the page asks.
   resetPlays: () => void;
+  // The device settings, read at each refresh so the Settings view shows the current value.
+  settings: () => Settings;
+  // Saves the ask-before-clearing choice from the Settings checkbox.
+  setAskBeforeClear: (value: boolean) => void;
 };
 
 export type Menu = {
@@ -112,6 +117,8 @@ export function createMenu(host: MenuHost): Menu {
   const view = signal<PanelView>("main");
   // The category whose icon strip is open, or null. It is reset whenever the panel opens or closes.
   const picking = signal<string | null>(null);
+  // Whether clearing a song's hearts asks first, shown by the Settings checkbox.
+  const askBeforeClear = signal(true);
 
   const logo = button("fivehearts-logo", "", () => show(!isOpen.value), "Open the fivehearts menu");
   logo.setAttribute("aria-expanded", "false");
@@ -172,6 +179,8 @@ export function createMenu(host: MenuHost): Menu {
       },
       onReset: () => host.resetEverything(),
       onResetPlays: () => host.resetPlays(),
+      askBeforeClear: askBeforeClear.value,
+      onAskBeforeClear: (value) => host.setAskBeforeClear(value),
       hidden: !isOpen.value,
     });
     return panel;
@@ -225,6 +234,8 @@ export function createMenu(host: MenuHost): Menu {
     const names = host.categories();
     const active = host.active();
     const icons = host.icons();
+    // The setting is read on every refresh; a signal changes only when its value does.
+    askBeforeClear.value = host.settings().askBeforeClear;
     const signature = JSON.stringify([names, active, icons]);
     if (signature !== drawn) {
       drawn = signature;

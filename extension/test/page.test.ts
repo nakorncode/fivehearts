@@ -7,6 +7,8 @@ import { JSDOM } from "jsdom";
 import { build } from "../build.ts";
 import { ICONS_KEY } from "../src/icons.ts";
 import { COLUMNS_KEY } from "../src/table-columns.ts";
+import { RATING_CLASS } from "../src/hearts-control.ts";
+import { SETTINGS_KEY } from "../src/settings.ts";
 import { clearMessage } from "../src/library.ts";
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-page-"));
@@ -20,6 +22,8 @@ after(() => {
 });
 
 const LIBRARY_KEY = "fivehearts.library.v1";
+// Song rows get rating groups only off the home page, so the row tests load a playlist.
+const PLAYLIST_URL = "https://music.youtube.com/playlist?list=PL1";
 const SPARKLE_ROW =
   '<ytmusic-responsive-list-item-renderer><div class="title-column">' +
   '<yt-formatted-string><a href="watch?v=abc123">Sparkle</a></yt-formatted-string></div>' +
@@ -31,7 +35,7 @@ test("the built script adds five hearts to a song row and stores a click", () =>
     '<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar>' +
       '<ytmusic-responsive-list-item-renderer><a href="watch?v=abc123">Song</a>' +
       "</ytmusic-responsive-list-item-renderer></body></html>",
-    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+    { url: PLAYLIST_URL, runScripts: "outside-only" },
   );
   try {
     dom.window.eval(bundle);
@@ -103,7 +107,7 @@ test("a song row's heart buttons carry the title the row prints", () => {
     '<!doctype html><html><body><ytmusic-responsive-list-item-renderer><div class="title-column">' +
       '<yt-formatted-string><a href="watch?v=abc123">Sparkle</a></yt-formatted-string></div>' +
       "</ytmusic-responsive-list-item-renderer></body></html>",
-    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+    { url: PLAYLIST_URL, runScripts: "outside-only" },
   );
   try {
     dom.window.eval(bundle);
@@ -124,7 +128,7 @@ test("clearing a song's hearts asks first: cancel keeps the hearts and both date
     changed: { abc123: { overall: 1700000100 } },
   };
   const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
-    url: "https://music.youtube.com/",
+    url: PLAYLIST_URL,
     runScripts: "outside-only",
   });
   try {
@@ -159,7 +163,7 @@ test("clearing a song's hearts asks first: cancel keeps the hearts and both date
 test("a change of level sets the change date in seconds, and a first set sets the first date", () => {
   const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
   const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
-    url: "https://music.youtube.com/",
+    url: PLAYLIST_URL,
     runScripts: "outside-only",
   });
   try {
@@ -230,7 +234,7 @@ test("the player bar's hearts are disabled when no song is playing", () => {
 test("a row's control and the player bar's hearts use the shared UI class and one row stylesheet", () => {
   const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
   const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
-    url: "https://music.youtube.com/",
+    url: PLAYLIST_URL,
     runScripts: "outside-only",
   });
   try {
@@ -368,6 +372,160 @@ test("Reset everything deletes the icons and the column choice, names them in th
     (document.querySelector(".fivehearts-show-songs") as HTMLButtonElement).click();
     await settle();
     assert.equal(headers().includes("Artist"), true);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("the home page gives no song row a rating group, and removes the ones already there", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-responsive-list-item-renderer><div class="title-column">' +
+      '<yt-formatted-string><a href="watch?v=abc123">Sparkle</a></yt-formatted-string></div>' +
+      '<div class="fivehearts-row"></div></ytmusic-responsive-list-item-renderer></body></html>',
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    dom.window.eval(bundle);
+    const { document } = dom.window;
+    assert.equal(document.querySelectorAll("ytmusic-responsive-list-item-renderer > .fivehearts-row").length, 0);
+    assert.equal(document.querySelectorAll("button[data-hearts]").length, 0);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("every song row's rating group carries the fh-rating class as well as fivehearts-row", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
+    url: PLAYLIST_URL,
+    runScripts: "outside-only",
+  });
+  try {
+    dom.window.eval(bundle);
+    const control = dom.window.document.querySelector("ytmusic-responsive-list-item-renderer > .fivehearts-row");
+    assert.ok(control?.classList.contains("fivehearts-row"));
+    assert.ok(control?.classList.contains(RATING_CLASS));
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("--fh-bar is the player bar's height in pixels, is set again on resize, and is 0px with no bar", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar></body></html>', {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    const bar = window.document.querySelector("ytmusic-player-bar") as HTMLElement;
+    let height = 72;
+    Object.defineProperty(bar, "offsetHeight", { get: () => height });
+    window.eval(bundle);
+    const root = window.document.documentElement;
+    assert.equal(root.style.getPropertyValue("--fh-bar"), "72px");
+
+    height = 80;
+    window.dispatchEvent(new window.Event("resize"));
+    assert.equal(root.style.getPropertyValue("--fh-bar"), "80px");
+
+    bar.remove();
+    window.dispatchEvent(new window.Event("resize"));
+    assert.equal(root.style.getPropertyValue("--fh-bar"), "0px");
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("with askBeforeClear off, clearing a song's hearts clears at once and does not ask", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const stored = {
+    version: 1,
+    categories: [],
+    ratings: { abc123: { overall: 4 } },
+    loved: { abc123: { overall: 1700000000 } },
+    changed: { abc123: { overall: 1700000100 } },
+  };
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
+    url: PLAYLIST_URL,
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(stored));
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ askBeforeClear: false }));
+    let asked = 0;
+    window.confirm = () => {
+      asked += 1;
+      return false;
+    };
+    window.eval(bundle);
+    window.document.querySelector<HTMLButtonElement>('button[data-hearts="4"]')?.click();
+    assert.equal(asked, 0);
+    const cleared = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null") as Record<string, unknown>;
+    assert.deepEqual(cleared.ratings, {});
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("Settings has the ask-before-clearing checkbox, checked from the setting, and a change saves it", async () => {
+  // The menu draws after a turn of the event loop, so each click is followed by one.
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    window.eval(bundle);
+    const { document } = window;
+    (document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await settle();
+    (document.querySelector(".fivehearts-to-settings") as HTMLButtonElement).click();
+    await settle();
+
+    const box = document.querySelector<HTMLInputElement>("input.fivehearts-ask-clear");
+    assert.ok(box);
+    assert.equal(box.checked, true);
+    assert.ok(box.closest("label"));
+
+    box.click();
+    await settle();
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? "null"), { askBeforeClear: false });
+    assert.equal(document.querySelector<HTMLInputElement>("input.fivehearts-ask-clear")?.checked, false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("Reset everything brings the ask-before-clearing setting back to on", async () => {
+  // The menu draws after a turn of the event loop, so each click is followed by one.
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(LIBRARY_KEY, JSON.stringify({ version: 1, categories: [], ratings: {} }));
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ askBeforeClear: false }));
+    window.eval(bundle);
+    const { document } = window;
+    (document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await settle();
+    (document.querySelector(".fivehearts-to-settings") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(document.querySelector<HTMLInputElement>("input.fivehearts-ask-clear")?.checked, false);
+
+    window.prompt = () => "delete everything";
+    (document.querySelector(".fivehearts-reset:not(.fivehearts-reset-plays)") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(window.localStorage.getItem(SETTINGS_KEY), null);
+    assert.equal(document.querySelector<HTMLInputElement>("input.fivehearts-ask-clear")?.checked, true);
   } finally {
     dom.window.close();
   }

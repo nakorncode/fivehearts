@@ -30,12 +30,13 @@ import {
   type StorageLike,
 } from "./library.ts";
 import { loadDetails, mergeDetails, saveDetails } from "./details.ts";
-import { CONTROL_CSS, drawHearts, mountBarHearts } from "./hearts-control.ts";
+import { CONTROL_CSS, RATING_CLASS, drawHearts, mountBarHearts } from "./hearts-control.ts";
 import { ICONS_KEY, dropIcon, iconFor, loadIcons, renameIcon, saveIcons, withIcon, type IconPreset } from "./icons.ts";
 import { createMenu, groupBottom } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
 import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, clearSyncLeftovers, typedMatches } from "./reset.ts";
+import { DEFAULT_SETTINGS, loadSettings, saveSettings, withAskBeforeClear, type Settings } from "./settings.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
 import { createTableDialog } from "./table-dialog.ts";
@@ -113,6 +114,19 @@ function readIcons(storage: StorageLike | null): Record<string, IconPreset> {
   }
 }
 
+// The device settings. Blocked storage gives the defaults.
+function readSettings(storage: StorageLike | null): Settings {
+  if (storage === null) {
+    return Object.assign({}, DEFAULT_SETTINGS);
+  }
+  return loadSettings(storage);
+}
+
+// The home page gives its song rows no rating group.
+function isHomePage(): boolean {
+  return location.pathname === "/";
+}
+
 // The player bar's song name: the text of its title, trimmed.
 function playerBarTitle(): string {
   return (document.querySelector("ytmusic-player-bar .title")?.textContent ?? "").trim();
@@ -141,6 +155,7 @@ export function startPage(): void {
     category: CATEGORY,
     details: loadDetails(detailsStore),
     icons: readIcons(store),
+    settings: readSettings(store),
   };
   state.category = readCategory(store, state.library);
 
@@ -205,7 +220,7 @@ export function startPage(): void {
   function rate(songId: string, clicked: number, title: string, category: string = state.category): number {
     const current = getHearts(state.library, songId, category);
     const next = nextHearts(current, clicked);
-    if (next === 0 && current > 0 && !window.confirm(clearMessage(title, category))) {
+    if (next === 0 && current > 0 && state.settings.askBeforeClear && !window.confirm(clearMessage(title, category))) {
       return current;
     }
     // The change date is in seconds since 1970, as the first date is.
@@ -217,6 +232,16 @@ export function startPage(): void {
     persist();
     refreshAll();
     return getHearts(state.library, songId, category);
+  }
+
+  // Saves the device setting for asking before a clear. Blocked storage keeps it in memory for this page.
+  function setAskBeforeClear(value: boolean): void {
+    const next = withAskBeforeClear(state.settings, value);
+    if (store !== null) {
+      saveSettings(store, next);
+    }
+    state.settings = next;
+    refreshAll();
   }
 
   function choose(name: string): void {
@@ -269,6 +294,8 @@ export function startPage(): void {
     state.details = {};
     // The icons are gone from storage, so the page drops them too; every category shows the default heart.
     state.icons = {};
+    // The setting is gone from storage too, so it is read again and returns to its default.
+    state.settings = readSettings(store);
     state.category = CATEGORY;
     menu.status(detailsStore === null ? RESET_MEMORY_ONLY : RESET_DONE);
     refreshAll();
@@ -409,10 +436,12 @@ export function startPage(): void {
       tableCategory = CATEGORY;
       dialog.open({ category: null, lowest: 1, highest: 5 });
     },
+    settings: () => state.settings,
+    setAskBeforeClear,
   });
   function addRowControl(el: Element): HTMLElement {
     const control = document.createElement("div");
-    control.className = `${ROW_CLASS} ${UI_CLASS}`;
+    control.className = `${ROW_CLASS} ${RATING_CLASS} ${UI_CLASS}`;
     // Rating must not start the row or queue item playing.
     for (const type of ["click", "dblclick", "pointerdown", "mousedown"]) {
       control.addEventListener(type, (event) => event.stopPropagation());
@@ -428,6 +457,13 @@ export function startPage(): void {
   }
 
   function syncListElement(el: Element): void {
+    // On the home page no list element gets a rating group, so any left from before are removed.
+    if (isHomePage()) {
+      for (const old of el.querySelectorAll(`.${ROW_CLASS}`)) {
+        old.remove();
+      }
+      return;
+    }
     const songId = songIdOf(el);
     const existing = el.querySelector<HTMLElement>(`:scope > .${ROW_CLASS}`);
     if (!songId) {
@@ -466,9 +502,12 @@ export function startPage(): void {
   }
 
   // The group sits above the player bar when the bar is on the page, measured from its height.
+  // The bar's height is also set on the page as --fh-bar, so the song table can stop above the bar.
   function placeGroup(): void {
     const bar = document.querySelector<HTMLElement>("ytmusic-player-bar");
-    menu.root.style.setProperty("--fh-bottom", `${groupBottom(bar?.offsetHeight ?? 0)}px`);
+    const barHeight = bar?.offsetHeight ?? 0;
+    menu.root.style.setProperty("--fh-bottom", `${groupBottom(barHeight)}px`);
+    document.documentElement.style.setProperty("--fh-bar", `${barHeight}px`);
   }
 
   function refreshAll(): void {
@@ -500,6 +539,7 @@ export function startPage(): void {
     // Storage was blocked; the page still starts.
   }
   new MutationObserver(refreshAll).observe(document.body, { subtree: true, childList: true });
+  window.addEventListener("resize", placeGroup);
   refreshAll();
 
   // The song the player reported last, for the play count. Undefined until the first sample, which is not counted.

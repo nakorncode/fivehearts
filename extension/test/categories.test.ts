@@ -30,7 +30,7 @@ test("removing a category drops its ratings and keeps the others", () => {
 
 function page(stored: object | null) {
   const dom = new JSDOM("<!doctype html><html><body><ytmusic-player-bar></ytmusic-player-bar></body></html>", {
-    url: "https://music.youtube.com/",
+    url: "https://music.youtube.com/playlist?list=PL1",
     runScripts: "outside-only",
   });
   if (stored) {
