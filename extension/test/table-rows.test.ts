@@ -2,10 +2,11 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
 import { h, render } from "preact";
-import { searchUrl, tableRows, type TableRowsProps, watchUrl } from "../src/table-rows.ts";
+import { searchUrl, tableRows, type TableRowsProps } from "../src/table-rows.ts";
 import type { SongRow, TableSort } from "../src/songtable.ts";
 import { lastPlayedText } from "../src/plays.ts";
 import { iconElement } from "../src/icons.ts";
+import { RATING_CLASS } from "../src/hearts-control.ts";
 
 const COLUMNS: Array<[string, string]> = [
   ["title", "Song"],
@@ -270,21 +271,65 @@ test("a header click reports the column, and the select-all change reports the s
   });
 });
 
-test("the title is a link to the watch page of its video id, opening in a new tab with rel noopener", async () => {
-  await withTable({ rows: [song(0)] }, ({ container }) => {
-    const link = container.querySelector<HTMLAnchorElement>("tbody td:nth-child(2) a");
-    assert.ok(link);
-    assert.equal(link.textContent, "Title 0");
-    assert.equal(link.getAttribute("href"), "https://music.youtube.com/watch?v=s0");
-    assert.equal(link.getAttribute("target"), "_blank");
-    assert.equal(link.getAttribute("rel"), "noopener");
+test("the title is a play button with the class fh-title-play when a play handler is given, and a click calls it with the video id", async () => {
+  const played: string[] = [];
+  await withTable({ rows: [song(0)], onPlay: (videoId) => played.push(videoId) }, ({ container }) => {
+    const cell = container.querySelector("tbody tr")!.querySelectorAll("td")[1]!;
+    const button = cell.querySelector<HTMLButtonElement>("button.fh-title-play");
+    assert.ok(button);
+    assert.equal(button.getAttribute("type"), "button");
+    assert.equal(button.getAttribute("aria-label"), "Play Title 0");
+    assert.equal(button.textContent, "Title 0");
+    assert.equal(cell.querySelector("a"), null);
+    button.click();
+    assert.deepEqual(played, ["s0"]);
   });
 });
 
-test("the watch URL and the search URL encode their values", () => {
-  assert.equal(watchUrl("aaaaaaaaaaa"), "https://music.youtube.com/watch?v=aaaaaaaaaaa");
-  assert.equal(watchUrl("a b&c"), "https://music.youtube.com/watch?v=a%20b%26c");
+test("an untitled row's play button shows the video id as its text and in its label", async () => {
+  await withTable({ rows: [song(0, "")], onPlay: () => {} }, ({ container }) => {
+    const button = container.querySelector<HTMLButtonElement>("tbody button.fh-title-play")!;
+    assert.equal(button.textContent, "s0");
+    assert.equal(button.getAttribute("aria-label"), "Play s0");
+  });
+});
+
+test("the title is plain text with no button and no link when no play handler is given", async () => {
+  await withTable({ rows: [song(0)] }, ({ container }) => {
+    const cell = container.querySelector("tbody tr")!.querySelectorAll("td")[1]!;
+    assert.equal(cell.textContent, "Title 0");
+    assert.equal(cell.querySelector("button"), null);
+    assert.equal(cell.querySelector("a"), null);
+  });
+});
+
+test("no cell of a row links to a watch page, and the artist and the album keep their search links", async () => {
+  await withTable({ rows: [song(0)], onPlay: () => {} }, ({ container }) => {
+    const hrefs = Array.from(container.querySelectorAll("tbody a"), (link) => link.getAttribute("href"));
+    assert.deepEqual(hrefs, [
+      "https://music.youtube.com/search?q=Artist%200",
+      "https://music.youtube.com/search?q=Album%200",
+    ]);
+    assert.equal(container.querySelector('a[href*="watch"]'), null);
+  });
+});
+
+test("each category cell is one span with the class fh-rating that holds its five buttons", async () => {
+  await withTable({ rows: [song(0)] }, ({ container }) => {
+    const cells = container.querySelectorAll("tbody tr")[0].querySelectorAll("td");
+    // Columns: the checkbox, Song, Artist, Album, Total played, Last played, overall, fun.
+    for (const index of [6, 7]) {
+      const groups = cells[index]!.querySelectorAll(`:scope > span.${RATING_CLASS}`);
+      assert.equal(groups.length, 1, `cell ${index}`);
+      assert.equal(groups[0]!.tagName, "SPAN");
+      assert.equal(groups[0]!.querySelectorAll(":scope > button").length, 5, `cell ${index}`);
+    }
+  });
+});
+
+test("the watch URL is gone and the search URL encodes its value", () => {
   assert.equal(searchUrl("Your Name"), "https://music.youtube.com/search?q=Your%20Name");
+  assert.equal(searchUrl("a b&c"), "https://music.youtube.com/search?q=a%20b%26c");
 });
 
 test("the artist and the album link to a search for their name, with spaces and non-ASCII encoded", async () => {
@@ -319,7 +364,7 @@ test("an empty artist or album renders plain text with no link", async () => {
 test("a click on a link does not change the row's checkbox or report a toggle", async () => {
   await withTable({ rows: [song(0)] }, ({ container, calls }) => {
     const box = container.querySelector<HTMLInputElement>("tbody input")!;
-    const link = container.querySelector<HTMLAnchorElement>("tbody td:nth-child(2) a")!;
+    const link = container.querySelector<HTMLAnchorElement>("tbody td:nth-child(3) a")!;
     // jsdom does not navigate; the anchor's default action is prevented so the test stays quiet.
     link.addEventListener("click", (event) => event.preventDefault());
     link.click();

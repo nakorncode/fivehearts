@@ -1,5 +1,6 @@
 // The song table's header and rows, drawn with Preact. The component takes props and holds no state.
 import { Fragment, h, type ComponentChild, type VNode } from "preact";
+import { RATING_CLASS } from "./hearts-control.ts";
 import { iconFor, iconNode, type IconPreset } from "./icons.ts";
 import { lastPlayedText } from "./plays.ts";
 import type { SongRow, TableSort } from "./songtable.ts";
@@ -26,13 +27,10 @@ export type TableRowsProps = {
   onToggle: (videoId: string, on: boolean) => void;
   // A click on a heart button: the song, the category and the level the hearts are set to.
   onRate: (videoId: string, category: string, level: number) => void;
+  // A click on a song title: the video id of the song to play. Optional; without it the title is plain text.
+  onPlay?: (videoId: string) => void;
   onSelectShown: (on: boolean) => void;
 };
-
-// The watch page of a song, from its video id.
-export function watchUrl(videoId: string): string {
-  return `https://music.youtube.com/watch?v=${encodeURIComponent(videoId)}`;
-}
 
 // The YouTube Music search for a name, such as an artist or an album.
 export function searchUrl(name: string): string {
@@ -67,8 +65,9 @@ function dateCell(seconds: number | undefined): ComponentChild {
   return h("time", { dateTime: when.toISOString() }, DATE_FORMAT.format(when));
 }
 
-// Five heart buttons for one category, by its name: each draws the category's icon, solid up to the count and outlined
-// above it. A click on button n sets the hearts to n, and a click on the current count sets them to 0.
+// Five heart buttons for one category, by its name, in one span of the rating class: each draws the category's icon,
+// solid up to the count and outlined above it. A click on button n sets the hearts to n, and a click on the current
+// count sets them to 0.
 function heartButtons(
   row: SongRow,
   name: string,
@@ -78,7 +77,7 @@ function heartButtons(
 ): ComponentChild {
   const count = Object.hasOwn(row.hearts, name) ? (row.hearts[name] ?? 0) : 0;
   const preset = iconFor(icons, name);
-  return Array.from({ length: HEARTS_MAX }, (_, index) => {
+  const buttons = Array.from({ length: HEARTS_MAX }, (_, index) => {
     const level = index + 1;
     return h(
       "button",
@@ -91,17 +90,19 @@ function heartButtons(
       iconNode(preset, level <= count),
     );
   });
+  return h("span", { className: RATING_CLASS }, buttons);
 }
 
-// The content of one body cell: the title links to its watch page, and the artist and album link to a search for
-// their name when the name is not empty. The dates show as dates. A category shows its heart buttons. Other cells, and
-// an empty name, show plain text.
+// The content of one body cell: the title is a play button when a play handler is given, and plain text otherwise.
+// The artist and album link to a search for their name when the name is not empty. The dates show as dates. A category
+// shows its rating group of heart buttons. Other cells, and an empty name, show plain text.
 function cellContent(
   row: SongRow,
   column: string,
   label: string,
   onRate: TableRowsProps["onRate"],
   icons: TableRowsProps["icons"],
+  onPlay: TableRowsProps["onPlay"],
 ): ComponentChild {
   if (column === "loved") {
     return dateCell(row.loved);
@@ -115,7 +116,20 @@ function cellContent(
   }
   const text = cellText(row, column);
   if (column === "title") {
-    return h("a", { href: watchUrl(row.videoId), target: "_blank", rel: "noopener" }, text);
+    if (onPlay === undefined) {
+      return text;
+    }
+    const shown = row.title || row.videoId;
+    return h(
+      "button",
+      {
+        type: "button",
+        className: "fh-title-play",
+        "aria-label": "Play " + shown,
+        onClick: () => onPlay(row.videoId),
+      },
+      shown,
+    );
   }
   if ((column === "artist" || column === "album") && text !== "") {
     return h("a", { href: searchUrl(text), target: "_blank", rel: "noopener" }, text);
@@ -125,7 +139,7 @@ function cellContent(
 
 // Returns the thead and the tbody, to be placed inside a table element.
 export function tableRows(props: TableRowsProps): VNode {
-  const { columns, sort, rows, selected, allShown, icons, onSort, onToggle, onRate, onSelectShown } = props;
+  const { columns, sort, rows, selected, allShown, icons, onSort, onToggle, onRate, onPlay, onSelectShown } = props;
 
   const headCells = columns.map(([column, label]) =>
     h(
@@ -168,7 +182,7 @@ export function tableRows(props: TableRowsProps): VNode {
           onChange: (event) => onToggle(row.videoId, event.currentTarget.checked),
         }),
       ),
-      ...columns.map(([column, label]) => h("td", { key: column }, cellContent(row, column, label, onRate, icons))),
+      ...columns.map(([column, label]) => h("td", { key: column }, cellContent(row, column, label, onRate, icons, onPlay))),
     ),
   );
 

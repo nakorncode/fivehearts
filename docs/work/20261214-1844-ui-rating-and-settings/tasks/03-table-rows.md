@@ -1,6 +1,6 @@
 ---
 id: 03
-status: open
+status: done
 blocked_by: [02]
 owns: [extension/src/table-rows.ts, extension/test/table-rows.test.ts]
 ---
@@ -14,11 +14,11 @@ when it does not. The watch-page link is gone.
 
 ## Acceptance
 
-- [ ] A category's heart cell renders one `span` with the class `fh-rating` that holds its five buttons. Test: `table-rows.test.ts`.
-- [ ] `TableRowsProps` has an optional `onPlay: (videoId: string) => void`. When it is given, the title renders as a `button` with the class `fh-title-play`, `aria-label` `Play <title>`, and a click calls `onPlay` with the row's video id. When it is not given, the title renders as plain text. Test: `table-rows.test.ts`.
-- [ ] No title cell contains a link to a watch page. The artist and album cells keep their search links. Test: `table-rows.test.ts`.
-- [ ] A heart button still calls `onRate` with the row's video id, the category name and the level, and a click on the current count still sends 0. Existing tests pass.
-- [ ] `watchUrl` is removed if nothing else reads it, and its test is removed with it.
+- [x] A category's heart cell renders one `span` with the class `fh-rating` that holds its five buttons. Test: `table-rows.test.ts`.
+- [x] `TableRowsProps` has an optional `onPlay: (videoId: string) => void`. When it is given, the title renders as a `button` with the class `fh-title-play`, `aria-label` `Play <title>`, and a click calls `onPlay` with the row's video id. When it is not given, the title renders as plain text. Test: `table-rows.test.ts`.
+- [x] No title cell contains a link to a watch page. The artist and album cells keep their search links. Test: `table-rows.test.ts`.
+- [x] A heart button still calls `onRate` with the row's video id, the category name and the level, and a click on the current count still sends 0. Existing tests pass.
+- [x] `watchUrl` is removed if nothing else reads it, and its test is removed with it.
 
 ## Notes
 
@@ -32,4 +32,7 @@ when it does not. The watch-page link is gone.
 
 ## Result
 
-Not run yet.
+- Test file `node --test test/table-rows.test.ts`: 25 tests, 25 pass, 0 fail (red run before the source change: 5 fail).
+- `npm --prefix extension run check`: pass, 388 tests, 388 pass, 0 fail.
+- Untitled row, play button: the spec says the text falls back to the video id; the plain-text branch keeps the old
+  empty text, as the spec says.
