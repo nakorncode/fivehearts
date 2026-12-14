@@ -40,9 +40,12 @@ The version is the one in `package.json`.
 - `src/library.ts`: ratings, categories, dates, import and export, with no page access.
 - `src/page.ts`: the hearts on the YouTube Music page (song rows, queue, player bar) and what the menu does.
 - `src/hearts-control.ts`: the five-heart control, in the player bar and in the rows.
-- `src/menu.ts`: the floating group: the logo button, the active category and its menu. It has no hearts.
-- `src/icons.ts`: the six category icons, and the category-to-icon map kept on this device only.
-- `src/table-columns.ts`: the song table's columns, and which of them are hidden on this device.
+- `src/menu.ts`: the floating group: the logo button, the active category and its menu. It has no hearts. The
+  Settings view holds the checkbox "Ask before clearing a song's hearts", on by default.
+- `src/icons.ts`: the fifteen category icons, and the category-to-icon map kept on this device only.
+- `src/table-columns.ts`: the song table's columns, which of them are hidden on this device, and their order on
+  this device. Song is always the first column.
+- `src/settings.ts`: the device settings, such as the ask-before-clearing choice. Blocked storage gives the defaults.
 - `src/style.ts`: the shared stylesheet and the colour tokens of every extension surface.
 - `src/play.ts`: fetches chosen songs and puts them in the app's own queue.
 - `src/songs.ts`: reads songs from the data of the page's elements.

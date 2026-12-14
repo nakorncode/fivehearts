@@ -12,17 +12,31 @@ import { CATEGORY_KEY } from "../src/library.ts";
 import { queueData } from "../test/fixtures.ts";
 
 const SHOTS = path.join(path.dirname(fileURLToPath(import.meta.url)), "screenshots");
+// A playlist page, where song rows and queue items get their rating groups. The home page gets none.
+const PLAYLIST_URL = "https://music.youtube.com/playlist?list=PLfivehearts";
 const SONGS = [
   queueData("aaaaaaaaaaa", "Sparkle", "RADWIMPS", "Your Name", "8:54"),
   queueData("bbbbbbbbbbb", "前前前世", "RADWIMPS", "Your Name", "4:46"),
   queueData("ccccccccccc", "เพลงทดสอบ", "A & B", "X", "3:00"),
 ];
-const FIXTURE = `<!doctype html><meta charset="utf-8"><body style="background:#030303;color:#fff">
+const FIXTURE = `<!doctype html><meta charset="utf-8"><style>ytmusic-player-bar{position:fixed;left:0;right:0;bottom:0;display:block;height:72px;background:#121212}</style><body style="background:#030303;color:#fff">
 <ytmusic-app></ytmusic-app><ytmusic-player-bar><ytmusic-like-button-renderer></ytmusic-like-button-renderer><ytmusic-dislike-button-renderer></ytmusic-dislike-button-renderer></ytmusic-player-bar><ytmusic-player-queue id="queue"></ytmusic-player-queue>
 ${SONGS.map(() => "<ytmusic-player-queue-item></ytmusic-player-queue-item>").join("")}
 <div id="movie_player"></div>
 <script>const songs=${JSON.stringify(SONGS).replaceAll("<", "\\u003c")};
 document.querySelectorAll("ytmusic-player-queue-item").forEach((node, index) => (node.data = songs[index]));
+// A song row, as a playlist page lists them: a watch link inside its title column. The page gives it a rating group off the home page.
+const row = document.createElement("ytmusic-responsive-list-item-renderer");
+const titleColumn = document.createElement("div");
+titleColumn.className = "title-column";
+const titleLink = document.createElement("a");
+titleLink.setAttribute("href", "/watch?v=" + songs[2].videoId);
+const titleText = document.createElement("yt-formatted-string");
+titleText.textContent = "Playlist song";
+titleLink.append(titleText);
+titleColumn.append(titleLink);
+row.append(titleColumn);
+document.body.append(row);
 // Stand-ins for the app's own queue.
 const entry = (data) => ({ playlistPanelVideoRenderer: data });
 const state = { items: [], selectedItemIndex: -1, automixItems: [], nextQueueItemId: 1 };
@@ -69,7 +83,8 @@ before(async () => {
   );
   page = await context.newPage();
   page.on("pageerror", (error) => errors.push(error.message));
-  await page.goto("https://music.youtube.com/");
+  // The tests load a playlist page, where song rows get rating groups; the home page gives its song rows none.
+  await page.goto(PLAYLIST_URL);
   await page.locator("#fivehearts-hearts").waitFor({ state: "attached" });
 });
 
@@ -216,10 +231,14 @@ test("a heart in the table rates that row's category, and the active category do
   await closeTable();
 });
 
-test("the title link of Sparkle points to its watch page", async () => {
+test("clicking the title of Sparkle in the table plays it", async () => {
+  // Opens a playlist page first; the page reload also clears the app's queue, so the queue holds only what this test plays.
+  await page.goto(PLAYLIST_URL);
+  await menuLogo().waitFor();
   await openTable();
-  const titleLink = page.locator("#fivehearts-table tbody tr", { hasText: "Sparkle" }).locator("td:nth-child(2) a");
-  assert.equal(await titleLink.getAttribute("href"), "https://music.youtube.com/watch?v=aaaaaaaaaaa");
+  await songTable().getByRole("button", { name: "Play Sparkle", exact: true }).click();
+  await page.locator(".fivehearts-table-result", { hasText: "Playing 1 songs" }).waitFor();
+  assert.deepEqual(await page.evaluate("window.queuedIds()"), ["aaaaaaaaaaa"]);
   await closeTable();
 });
 
@@ -461,4 +480,83 @@ test("leftover sync keys are removed on load and the ratings stay", async () => 
   assert.equal(await isSolid(heart), true);
   assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 5);
   assert.deepEqual(errors, []);
+});
+
+test("Ask before clearing a song's hearts is on by default, and turning it off clears a heart with no confirm", async () => {
+  // Sparkle has 5 Overall hearts from the test before, so a click on heart 5 would clear it.
+  const heart = page.getByRole("button", { name: "Rate 5 of 5 hearts: Sparkle" });
+  const closeMenu = async (): Promise<void> => {
+    if ((await menuLogo().getAttribute("aria-expanded")) === "true") {
+      await menuLogo().click();
+    }
+  };
+  const askBox = () => page.getByRole("checkbox", { name: "Ask before clearing a song's hearts" });
+  await openSettings();
+  assert.equal(await askBox().isChecked(), true);
+  await page.locator("button.fivehearts-back").click();
+  await closeMenu();
+
+  // With the box on, a clear asks first; the dismissed prompt keeps the five hearts.
+  // The prompt blocks the page, so the handler is set before the click, as the reset checks do.
+  let asked = false;
+  page.once("dialog", (dialog) => {
+    asked = true;
+    void dialog.dismiss();
+  });
+  await heart.click();
+  assert.equal(asked, true);
+  assert.equal((await library()).ratings.aaaaaaaaaaa.overall, 5);
+
+  // With the box off, the same click clears the heart and no prompt shows.
+  await openSettings();
+  await askBox().uncheck();
+  await page.locator("button.fivehearts-back").click();
+  await closeMenu();
+  let prompted = false;
+  const onDialog = (dialog: { dismiss: () => Promise<void> }) => {
+    prompted = true;
+    void dialog.dismiss();
+  };
+  page.on("dialog", onDialog);
+  try {
+    await heart.click();
+    await page.waitForFunction(() => (JSON.parse(localStorage.getItem("fivehearts.library.v1") ?? "null")?.ratings?.aaaaaaaaaaa?.overall ?? 0) === 0);
+    assert.equal(prompted, false);
+    assert.equal(await isSolid(heart), false);
+  } finally {
+    page.off("dialog", onDialog);
+  }
+});
+
+test("a playlist page gives each song row a rating group of five hearts, and a click on one rates that song", async () => {
+  await page.goto(PLAYLIST_URL);
+  const rowHearts = () =>
+    page.locator("ytmusic-responsive-list-item-renderer").getByRole("button", { name: /^Rate \d of 5 hearts: Playlist song$/ });
+  await rowHearts().first().waitFor();
+  assert.equal(await rowHearts().count(), 5);
+  // The row is the song ccccccccccc, which has no Overall hearts after the reset, so heart 4 sets it to 4 rather than clearing it.
+  await rowHearts().nth(3).click();
+  assert.equal((await library()).ratings.ccccccccccc.overall, 4);
+  assert.equal(await isSolid(rowHearts().nth(3)), true);
+});
+
+test("the home page gives its song rows no rating group", async () => {
+  await page.goto("https://music.youtube.com/");
+  await page.getByRole("button", { name: "fivehearts menu" }).waitFor();
+  // The row is on the page, so the zero below is about the home page and not a missing row.
+  assert.equal(await page.locator("ytmusic-responsive-list-item-renderer").count(), 1);
+  assert.equal(await page.locator("ytmusic-responsive-list-item-renderer .fivehearts-row").count(), 0);
+});
+
+test("the song table stops above the player bar, and the bar stays visible", async () => {
+  await page.goto(PLAYLIST_URL);
+  await menuLogo().waitFor();
+  // Sparkle has no hearts left after the checks above, so the table may not list it; only the table's box matters here.
+  await openTable([]);
+  const table = await page.locator("#fivehearts-table").boundingBox();
+  const bar = await page.locator("ytmusic-player-bar").boundingBox();
+  assert.ok(table !== null && bar !== null);
+  assert.equal(Math.round(bar.height), 72);
+  assert.equal(Math.round(table.y + table.height), Math.round(bar.y));
+  await closeTable();
 });
