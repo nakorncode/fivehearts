@@ -238,14 +238,14 @@ test("the rating group is an inline row with no gap", () => {
   assertDeclarations(".fh-rating", ["display: inline-flex", "align-items: center", "gap: 0"]);
 });
 
-test("rating buttons are 18px, borderless, transparent and muted", () => {
+test("rating buttons are 20px wide and 24px tall, borderless, transparent and muted", () => {
   assertDeclarations(".fh-rating button", [
     "display: inline-flex",
     "align-items: center",
     "justify-content: center",
     "margin: 0",
-    "width: 18px",
-    "height: 18px",
+    "width: 20px",
+    "height: 24px",
     "padding: 0",
     "border: 0",
     "background: none",
@@ -254,8 +254,8 @@ test("rating buttons are 18px, borderless, transparent and muted", () => {
   ]);
 });
 
-test("rating icons are 16px, set by class so a page rule on svg cannot shrink them", () => {
-  assertDeclarations(".fh-rating button svg", ["display: block", "flex: none", "width: 16px", "height: 16px"]);
+test("rating icons are 18px, set by class so a page rule on svg cannot shrink them", () => {
+  assertDeclarations(".fh-rating button svg", ["display: block", "flex: none", "width: 18px", "height: 18px"]);
 });
 
 test("player bar rating buttons are 24px with 22px icons set by class", () => {

@@ -581,7 +581,7 @@ test("the heart icons keep their size when the page shrinks svg elements", async
   const rowBox = await rowIcon.boundingBox();
   const barBox = await barIcon.boundingBox();
   assert.ok(rowBox !== null && barBox !== null);
-  assert.deepEqual([Math.round(rowBox.width), Math.round(rowBox.height)], [16, 16]);
+  assert.deepEqual([Math.round(rowBox.width), Math.round(rowBox.height)], [18, 18]);
   assert.deepEqual([Math.round(barBox.width), Math.round(barBox.height)], [22, 22]);
 });
 

@@ -28,8 +28,8 @@ export const CONTROL_CSS = `
   align-items: center;
   justify-content: center;
   margin: 0;
-  width: 18px;
-  height: 18px;
+  width: 20px;
+  height: 24px;
   padding: 0;
   border: 0;
   background: none;
@@ -37,12 +37,13 @@ export const CONTROL_CSS = `
   font-size: 16px;
 }
 
-/* The icon's size is set by class, so a page rule on svg elements cannot shrink it. */
+/* The icon's size is set by class, so a page rule on svg elements cannot shrink it. The button is taller than the icon,
+   so the hit area is easier to press. */
 .fh-rating button svg {
   display: block;
   flex: none;
-  width: 16px;
-  height: 16px;
+  width: 18px;
+  height: 18px;
 }
 
 .fh-player-hearts button {
