@@ -6,6 +6,7 @@ import type { IconPreset } from "./icons.ts";
 import { UI_CLASS } from "./style.ts";
 
 export const PLAYER_HEARTS_CLASS = "fh-player-hearts";
+export const RATING_CLASS = "fh-rating";
 
 const HEART_COUNT = 5;
 const LIKE_SELECTOR = "ytmusic-like-button-renderer";
@@ -14,22 +15,46 @@ const DISLIKE_SELECTOR = "ytmusic-dislike-button-renderer";
 const STOPPED_EVENTS = ["click", "dblclick", "pointerdown", "mousedown"];
 
 // Size and gap of the five-heart control. Colours come from BASE_CSS in style.ts.
+// The solid icon colour comes from BASE_CSS too, so it is not repeated here.
 export const CONTROL_CSS = `
-.fh-player-hearts {
+.fh-rating {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
+  gap: 0;
 }
 
-.fh-player-hearts button,
-.fivehearts-row button[data-icon] {
+.fh-rating button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 32px;
-  height: 32px;
+  margin: 0;
+  width: 22px;
+  height: 22px;
   padding: 0;
+  border: 0;
+  background: none;
+  color: var(--fh-muted);
   font-size: 16px;
+}
+
+.fh-player-hearts button {
+  width: 28px;
+  height: 28px;
+  font-size: 20px;
+}
+
+.fh-title-play {
+  border: 0;
+  background: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fh-title-play:hover {
+  text-decoration: underline;
 }
 `;
 
@@ -57,7 +82,7 @@ export function mountBarHearts(bar: Element, doc: Document, onRate: (hearts: num
     return null;
   }
   const control = doc.createElement("div");
-  control.className = `${UI_CLASS} ${PLAYER_HEARTS_CLASS}`;
+  control.className = `${UI_CLASS} ${PLAYER_HEARTS_CLASS} ${RATING_CLASS}`;
   for (let n = 1; n <= HEART_COUNT; n++) {
     const button = doc.createElement("button");
     button.type = "button";

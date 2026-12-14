@@ -1,6 +1,6 @@
 ---
 id: 02
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/hearts-control.ts, extension/test/hearts-control.test.ts]
 ---
@@ -14,14 +14,14 @@ bar share. The player bar's group is larger, and the title play button has a res
 
 ## Acceptance
 
-- [ ] `RATING_CLASS` is exported and equals `"fh-rating"`. Test: `hearts-control.test.ts`.
-- [ ] `CONTROL_CSS` contains `.fh-rating { display: inline-flex; align-items: center; gap: 0; }`. Test: `hearts-control.test.ts`.
-- [ ] `CONTROL_CSS` contains a `.fh-rating button` rule with `width: 22px`, `height: 22px`, `padding: 0`, `border: 0`, `background: none`, `color: var(--fh-muted)` and `font-size: 16px`. Test: `hearts-control.test.ts`.
-- [ ] `CONTROL_CSS` contains a `.fh-player-hearts button` rule with `width: 28px`, `height: 28px` and `font-size: 20px`. Test: `hearts-control.test.ts`.
-- [ ] `CONTROL_CSS` contains a `.fh-title-play` rule that resets a button to look like text: no border, no background, no padding, `color: inherit`, `font: inherit`, `text-align: left`, `cursor: pointer`, and underline on hover. Test: `hearts-control.test.ts`.
-- [ ] The player bar group carries both `fh-player-hearts` and `fh-rating`. Test: `hearts-control.test.ts`.
-- [ ] `CONTROL_CSS` no longer depends on `.fivehearts-row`; the row selector is removed from it. Test: `hearts-control.test.ts`.
-- [ ] `drawHearts` and `barTarget` keep their behaviour. Existing tests pass.
+- [x] `RATING_CLASS` is exported and equals `"fh-rating"`. Test: `hearts-control.test.ts`.
+- [x] `CONTROL_CSS` contains `.fh-rating { display: inline-flex; align-items: center; gap: 0; }`. Test: `hearts-control.test.ts`.
+- [x] `CONTROL_CSS` contains a `.fh-rating button` rule with `width: 22px`, `height: 22px`, `padding: 0`, `border: 0`, `background: none`, `color: var(--fh-muted)` and `font-size: 16px`. Test: `hearts-control.test.ts`.
+- [x] `CONTROL_CSS` contains a `.fh-player-hearts button` rule with `width: 28px`, `height: 28px` and `font-size: 20px`. Test: `hearts-control.test.ts`.
+- [x] `CONTROL_CSS` contains a `.fh-title-play` rule that resets a button to look like text: no border, no background, no padding, `color: inherit`, `font: inherit`, `text-align: left`, `cursor: pointer`, and underline on hover. Test: `hearts-control.test.ts`.
+- [x] The player bar group carries both `fh-player-hearts` and `fh-rating`. Test: `hearts-control.test.ts`.
+- [x] `CONTROL_CSS` no longer depends on `.fivehearts-row`; the row selector is removed from it. Test: `hearts-control.test.ts`.
+- [x] `drawHearts` and `barTarget` keep their behaviour. Existing tests pass.
 
 ## Notes
 
@@ -40,4 +40,6 @@ bar share. The player bar's group is larger, and the title play button has a res
 
 ## Result
 
-Not run yet.
+- `node --test test/hearts-control.test.ts` (from `extension/`): 21 tests, 21 pass, 0 fail. Before the change the file failed to load (missing `RATING_CLASS` export), as expected.
+- `npm --prefix extension run check`: pass. 384 tests, 384 pass, 0 fail, exit 0.
+- Added `RATING_CLASS`, rewrote `CONTROL_CSS` with the four rules, `.fh-title-play:hover` as a separate rule right after `.fh-title-play`, and the player bar group now carries `fh-rating`.

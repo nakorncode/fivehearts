@@ -4,7 +4,14 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { JSDOM } from "jsdom";
-import { barTarget, drawHearts, mountBarHearts, PLAYER_HEARTS_CLASS } from "../src/hearts-control.ts";
+import {
+  barTarget,
+  CONTROL_CSS,
+  drawHearts,
+  mountBarHearts,
+  PLAYER_HEARTS_CLASS,
+  RATING_CLASS,
+} from "../src/hearts-control.ts";
 import { iconElement } from "../src/icons.ts";
 
 function freshDocument(bodyHtml: string): Document {
@@ -28,6 +35,24 @@ function barOf(document: Document): HTMLElement {
 
 function pathFills(svg: Element): string[] {
   return Array.from(svg.querySelectorAll("path")).map((path) => path.getAttribute("fill") ?? "");
+}
+
+// The declarations of the standalone rule for one selector in CSS, each trimmed and on one line.
+function declarationsOf(css: string, selector: string): string[] {
+  const escaped = selector.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = new RegExp(`${escaped}\\s*\\{([^}]*)\\}`).exec(css);
+  assert.ok(match, `CONTROL_CSS has no standalone rule for ${selector}`);
+  return match[1]!
+    .split(";")
+    .map((declaration) => declaration.replace(/\s+/g, " ").trim())
+    .filter((declaration) => declaration.length > 0);
+}
+
+function assertDeclarations(selector: string, expected: string[]): void {
+  const declared = declarationsOf(CONTROL_CSS, selector);
+  for (const declaration of expected) {
+    assert.ok(declared.includes(declaration), `${selector} lacks "${declaration}"`);
+  }
 }
 
 test("barTarget returns the dislike renderer's parent and the dislike renderer", () => {
@@ -203,4 +228,58 @@ test("hearts-control.ts never uses innerHTML", () => {
   const here = path.dirname(fileURLToPath(import.meta.url));
   const source = fs.readFileSync(path.join(here, "..", "src", "hearts-control.ts"), "utf8");
   assert.equal(source.includes("innerHTML"), false);
+});
+
+test("RATING_CLASS is fh-rating", () => {
+  assert.equal(RATING_CLASS, "fh-rating");
+});
+
+test("the rating group is an inline row with no gap", () => {
+  assertDeclarations(".fh-rating", ["display: inline-flex", "align-items: center", "gap: 0"]);
+});
+
+test("rating buttons are 22px, borderless, transparent and muted", () => {
+  assertDeclarations(".fh-rating button", [
+    "display: inline-flex",
+    "align-items: center",
+    "justify-content: center",
+    "margin: 0",
+    "width: 22px",
+    "height: 22px",
+    "padding: 0",
+    "border: 0",
+    "background: none",
+    "color: var(--fh-muted)",
+    "font-size: 16px",
+  ]);
+});
+
+test("player bar rating buttons are 28px with 20px icons", () => {
+  assertDeclarations(".fh-player-hearts button", ["width: 28px", "height: 28px", "font-size: 20px"]);
+});
+
+test("the title play button resets to text, and underlines on hover", () => {
+  assertDeclarations(".fh-title-play", [
+    "border: 0",
+    "background: none",
+    "padding: 0",
+    "color: inherit",
+    "font: inherit",
+    "text-align: left",
+    "cursor: pointer",
+  ]);
+  assertDeclarations(".fh-title-play:hover", ["text-decoration: underline"]);
+});
+
+test("CONTROL_CSS does not depend on the fivehearts-row class", () => {
+  assert.equal(CONTROL_CSS.includes("fivehearts-row"), false);
+});
+
+test("the player bar group carries both fh-player-hearts and fh-rating", () => {
+  const document = freshDocument(FULL_BAR);
+  const element = mountBarHearts(barOf(document), document, () => {});
+  assert.ok(element);
+  const classes = element.className.split(/\s+/);
+  assert.equal(classes.includes(PLAYER_HEARTS_CLASS), true);
+  assert.equal(classes.includes(RATING_CLASS), true);
 });
