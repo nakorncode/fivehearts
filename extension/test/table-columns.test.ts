@@ -7,8 +7,14 @@ import {
   COLUMNS_KEY,
   isShown,
   loadHidden,
+  loadOrder,
+  moveColumn,
+  ORDER_KEY,
+  orderedColumns,
   saveHidden,
+  saveOrder,
   toggleHidden,
+  type ColumnDef,
 } from "../src/table-columns.ts";
 import type { StorageLike } from "../src/library.ts";
 
@@ -168,4 +174,126 @@ test("saveHidden returns false and does not throw when setItem throws", () => {
 
 test("COLUMNS_KEY is fivehearts.columns.v1", () => {
   assert.equal(COLUMNS_KEY, "fivehearts.columns.v1");
+});
+
+test("ORDER_KEY is fivehearts.columnorder.v1", () => {
+  assert.equal(ORDER_KEY, "fivehearts.columnorder.v1");
+});
+
+const sampleDefs: ColumnDef[] = [
+  { id: "title", label: "Song", hideable: false },
+  { id: "artist", label: "Artist", hideable: true },
+  { id: "album", label: "Album", hideable: true },
+  { id: "category:overall", label: "Overall", hideable: true },
+];
+
+test("orderedColumns with no saved order gives the default order", () => {
+  assert.deepEqual(
+    orderedColumns(sampleDefs, []).map((column) => column.id),
+    ["title", "artist", "album", "category:overall"],
+  );
+});
+
+test("orderedColumns puts the saved order first, then the rest in default order, with Song always first", () => {
+  assert.deepEqual(
+    orderedColumns(sampleDefs, ["category:overall", "album"]).map((column) => column.id),
+    ["title", "category:overall", "album", "artist"],
+  );
+});
+
+test("orderedColumns keeps Song first even when the saved order puts it later", () => {
+  assert.deepEqual(
+    orderedColumns(sampleDefs, ["album", "title", "artist"]).map((column) => column.id),
+    ["title", "album", "artist", "category:overall"],
+  );
+});
+
+test("orderedColumns ignores saved ids that match no column", () => {
+  assert.deepEqual(
+    orderedColumns(sampleDefs, ["nope", "album", "category:gone", "artist"]).map((column) => column.id),
+    ["title", "album", "artist", "category:overall"],
+  );
+});
+
+test("orderedColumns returns the same column objects it was given", () => {
+  const ordered = orderedColumns(sampleDefs, ["album"]);
+  assert.equal(ordered.length, sampleDefs.length);
+  for (const column of ordered) {
+    assert.ok(sampleDefs.includes(column));
+  }
+});
+
+test("orderedColumns does not change its defs or saved arguments", () => {
+  const saved = ["category:overall", "album"];
+  const before = sampleDefs.map((column) => column.id);
+  orderedColumns(sampleDefs, saved);
+  assert.deepEqual(sampleDefs.map((column) => column.id), before);
+  assert.deepEqual(saved, ["category:overall", "album"]);
+});
+
+test("moveColumn moves an id to the index given and returns a new array", () => {
+  const order = ["a", "b", "c", "d"];
+  assert.deepEqual(moveColumn(order, "a", 2), ["b", "c", "a", "d"]);
+  assert.deepEqual(moveColumn(order, "d", 0), ["d", "a", "b", "c"]);
+  assert.deepEqual(moveColumn(order, "b", 1), ["a", "b", "c", "d"]);
+  assert.notEqual(moveColumn(order, "b", 1), order);
+});
+
+test("moveColumn clamps the index to the bounds of the array", () => {
+  const order = ["a", "b", "c"];
+  assert.deepEqual(moveColumn(order, "a", 99), ["b", "c", "a"]);
+  assert.deepEqual(moveColumn(order, "c", -5), ["c", "a", "b"]);
+});
+
+test("moveColumn returns a copy when the id is not in the order", () => {
+  const order = ["a", "b"];
+  const moved = moveColumn(order, "zzz", 0);
+  assert.deepEqual(moved, ["a", "b"]);
+  assert.notEqual(moved, order);
+});
+
+test("moveColumn does not change its argument", () => {
+  const order = ["a", "b", "c"];
+  moveColumn(order, "a", 2);
+  assert.deepEqual(order, ["a", "b", "c"]);
+});
+
+test("loadOrder reads the saved array", () => {
+  const storage = memoryStorage({ [ORDER_KEY]: JSON.stringify(["album", "artist"]) });
+  assert.deepEqual(loadOrder(storage), ["album", "artist"]);
+});
+
+test("loadOrder removes duplicates and keeps the first occurrence", () => {
+  const storage = memoryStorage({ [ORDER_KEY]: JSON.stringify(["album", "artist", "album"]) });
+  assert.deepEqual(loadOrder(storage), ["album", "artist"]);
+});
+
+test("loadOrder drops non-string entries", () => {
+  const storage = memoryStorage({ [ORDER_KEY]: JSON.stringify(["album", 3, null, { id: "x" }, "artist", true]) });
+  assert.deepEqual(loadOrder(storage), ["album", "artist"]);
+});
+
+test("loadOrder returns an empty array when nothing is saved", () => {
+  assert.deepEqual(loadOrder(memoryStorage()), []);
+});
+
+test("loadOrder returns an empty array for bad JSON or a value that is not an array", () => {
+  assert.deepEqual(loadOrder(memoryStorage({ [ORDER_KEY]: "{not json" })), []);
+  assert.deepEqual(loadOrder(memoryStorage({ [ORDER_KEY]: JSON.stringify({ album: true }) })), []);
+  assert.deepEqual(loadOrder(memoryStorage({ [ORDER_KEY]: JSON.stringify("album") })), []);
+});
+
+test("loadOrder returns an empty array when storage throws", () => {
+  assert.deepEqual(loadOrder(blockedStorage()), []);
+});
+
+test("saveOrder writes the array under ORDER_KEY and returns true", () => {
+  const storage = memoryStorage();
+  assert.equal(saveOrder(storage, ["album", "artist"]), true);
+  assert.equal(storage.data[ORDER_KEY], JSON.stringify(["album", "artist"]));
+  assert.deepEqual(loadOrder(storage), ["album", "artist"]);
+});
+
+test("saveOrder returns false and does not throw when setItem throws", () => {
+  assert.equal(saveOrder(blockedStorage(), ["album"]), false);
 });
