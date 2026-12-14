@@ -108,13 +108,14 @@ function shapesOf(preset: IconPreset, solid: boolean): IconShape[] {
   return solid ? forms.solid : forms.outline;
 }
 
-// An outline shape is stroked; a solid shape is filled, with fill-rule evenodd when it is marked so.
-// An undefined value means the attribute is left out.
+// An outline shape is stroked; a solid shape is filled and stroked too, with fill-rule evenodd when it is marked so.
+// The stroke spreads half its width outside the path, so the solid form strokes the same width: its outer edge then
+// matches the outline's, and it does not look 1 to 2 px smaller. An undefined value means the attribute is left out.
 function shapeAttributes(shape: IconShape, solid: boolean): Record<string, string | undefined> {
   return {
     d: shape.d,
     fill: solid ? "currentColor" : "none",
-    stroke: solid ? "none" : "currentColor",
+    stroke: "currentColor",
     "fill-rule": solid && shape.evenodd ? "evenodd" : undefined,
   };
 }

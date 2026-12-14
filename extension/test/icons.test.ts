@@ -105,13 +105,13 @@ test("the outline form of every preset has at least one shape, stroked and never
   }
 });
 
-test("the solid form of every preset has at least one shape, filled and never stroked", () => {
+test("the solid form of every preset has at least one shape, filled and stroked like the outline", () => {
   for (const preset of ICON_PRESETS) {
     const paths = vnodePaths(iconNode(preset, true));
     assert.ok(paths.length > 0, `${preset} solid should have a shape`);
     for (const path of paths) {
       assert.equal(path.fill, "currentColor", `${preset} solid should fill currentColor`);
-      assert.equal(path.stroke, "none", `${preset} solid should stroke none`);
+      assert.equal(path.stroke, "currentColor", `${preset} solid should stroke currentColor, as the outline does`);
     }
   }
 });
