@@ -87,6 +87,7 @@ ${CONTROL_CSS}
 #fivehearts-table .fivehearts-table-panel { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
   width: 96vw; height: 96%; padding: 12px; background: var(--fh-ink); border-radius: 12px; }
 #fivehearts-table .fh-rating button { padding: 0; border: 0; background: none; }
+#fivehearts-table .fh-title-play { padding: 0; border: 0; background: none; color: inherit; }
 #fivehearts-table .fivehearts-table-row { display: flex; gap: 6px; align-items: center; }
 #fivehearts-table .fh-grip { padding: 0; border: 0; background: none; color: var(--fh-muted); cursor: grab; touch-action: none; }
 #fivehearts-table .fivehearts-table-scroll { flex: 1; overflow: auto; }
