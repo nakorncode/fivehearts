@@ -1,6 +1,6 @@
 ---
 id: 20261214-1844-ui-rating-and-settings
-status: active
+status: done
 created: 2026-12-14T18:44+07:00
 kind: feature
 ---
@@ -30,16 +30,16 @@ Withdrawn: removing the row controls on every page, since the owner named the ho
 
 ## Acceptance
 
-- [ ] The five-icon controls in the song table, the song rows and the player bar sit side by side with no gap. The table and row buttons are 22 px wide, and the player bar's are 28 px. Test: `hearts-control.test.ts`, `table-rows.test.ts`, `table-dialog.test.ts`.
-- [ ] The home page (path `/`) adds no row controls, and a playlist page does. Test: `page.test.ts`.
-- [ ] The icon picker offers fifteen presets, and each one draws an outline form and a solid form. Test: `icons.test.ts`, `menu-panel.test.ts`.
-- [ ] The solid note fills its heads, its stems and its beam. Test: `icons.test.ts`.
-- [ ] Clicking a song's title in the song table plays that song. Test: `table-rows.test.ts`, `table-dialog.test.ts`.
-- [ ] The song table's overlay stops at the top of the player bar: its bottom inset is `var(--fh-bar, 0px)`, and page.ts sets `--fh-bar` to the bar's height. Test: `table-dialog.test.ts`, `page.test.ts`.
-- [ ] The Columns menu lists the hideable columns, each with a grip handle. ArrowUp and ArrowDown move a column, the new order is saved under the column-order key, and the table draws in that order. Song stays first. Test: `table-columns.test.ts`, `table-dialog.test.ts`.
-- [ ] Settings has the checkbox "Ask before clearing a song's hearts", on by default. When it is off, a click on a song's current heart level clears it with no confirm. Test: `settings.test.ts`, `page.test.ts`.
-- [ ] "Reset everything" deletes the column-order and settings keys, and the setting returns to on. Test: `reset.test.ts`, `page.test.ts`.
-- [ ] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes, with the screenshots in `extension/e2e/screenshots` looked at.
+- [x] The five-icon controls in the song table, the song rows and the player bar sit side by side with no gap. The table and row buttons are 22 px wide, and the player bar's are 28 px. Test: `hearts-control.test.ts`, `table-rows.test.ts`, `table-dialog.test.ts`.
+- [x] The home page (path `/`) adds no row controls, and a playlist page does. Test: `page.test.ts`.
+- [x] The icon picker offers fifteen presets, and each one draws an outline form and a solid form. Test: `icons.test.ts`, `menu-panel.test.ts`.
+- [x] The solid note fills its heads, its stems and its beam. Test: `icons.test.ts`.
+- [x] Clicking a song's title in the song table plays that song. Test: `table-rows.test.ts`, `table-dialog.test.ts`.
+- [x] The song table's overlay stops at the top of the player bar: its bottom inset is `var(--fh-bar, 0px)`, and page.ts sets `--fh-bar` to the bar's height. Test: `table-dialog.test.ts`, `page.test.ts`.
+- [x] The Columns menu lists the hideable columns, each with a grip handle. ArrowUp and ArrowDown move a column, the new order is saved under the column-order key, and the table draws in that order. Song stays first. Test: `table-columns.test.ts`, `table-dialog.test.ts`.
+- [x] Settings has the checkbox "Ask before clearing a song's hearts", on by default. When it is off, a click on a song's current heart level clears it with no confirm. Test: `settings.test.ts`, `page.test.ts`.
+- [x] "Reset everything" deletes the column-order and settings keys, and the setting returns to on. Test: `reset.test.ts`, `page.test.ts`.
+- [x] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes, with the screenshots in `extension/e2e/screenshots` looked at.
 
 ## Out of scope
 
