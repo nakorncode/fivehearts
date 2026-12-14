@@ -457,8 +457,8 @@ export function startPage(): void {
   }
 
   function syncListElement(el: Element): void {
-    // On the home page no list element gets a rating group, so any left from before are removed.
-    if (isHomePage()) {
+    // On the home page no song row gets a rating group, so any left from before are removed. The player queue keeps its own.
+    if (isHomePage() && el.localName === ROW_TAG) {
       for (const old of el.querySelectorAll(`.${ROW_CLASS}`)) {
         old.remove();
       }

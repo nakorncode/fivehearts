@@ -395,6 +395,23 @@ test("the home page gives no song row a rating group, and removes the ones alrea
   }
 });
 
+test("the home page keeps the player queue's rating groups, since only song rows lose theirs", () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-player-queue-item></ytmusic-player-queue-item></body></html>',
+    { url: "https://music.youtube.com/", runScripts: "outside-only" },
+  );
+  try {
+    const queueItem = dom.window.document.querySelector("ytmusic-player-queue-item") as HTMLElement & { data?: unknown };
+    queueItem.data = { videoId: "qqqqqqqqqqq", title: "Queued" };
+    dom.window.eval(bundle);
+    const { document } = dom.window;
+    assert.equal(document.querySelectorAll("ytmusic-player-queue-item > .fivehearts-row.fh-rating").length, 1);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("every song row's rating group carries the fh-rating class as well as fivehearts-row", () => {
   const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
   const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, {
