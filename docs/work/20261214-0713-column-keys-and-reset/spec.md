@@ -1,6 +1,6 @@
 ---
 id: 20261214-0713-column-keys-and-reset
-status: active
+status: done
 created: 2026-12-14T07:13+07:00
 kind: fix
 ---
@@ -24,13 +24,13 @@ Withdrawn: a naming rule that refuses song-column names for categories; it would
 
 ## Acceptance
 
-- [ ] `categoryColumnKey("loved")` is `category:loved`, and `categoryNameOf` gives `loved` back; `categoryNameOf("loved")` is `null`. Test: `table-columns.test.ts`.
-- [ ] A category named loved, changed, plays, title, artist, album or lastPlayed shows its own hearts, sorts by them, and calls `rate` with its name. Test: `songtable.test.ts`, `table-rows.test.ts`, `table-dialog.test.ts`.
-- [ ] The song columns still sort and show as before. Test: the existing `songtable.test.ts` and `table-state.test.ts` pass after their key updates.
-- [ ] `DEVICE_KEYS` is the library, category, details, plays, icon and column keys in that order, and `clearDevice` removes all six. Test: `reset.test.ts`.
-- [ ] The reset text names the icons and the column choice. Test: `page.test.ts`.
-- [ ] After a reset the page draws the default heart for every category and shows every column, with no reload. Test: `page.test.ts`.
-- [ ] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
+- [x] `categoryColumnKey("loved")` is `category:loved`, and `categoryNameOf` gives `loved` back; `categoryNameOf("loved")` is `null`. Test: `table-columns.test.ts`.
+- [x] A category named loved, changed, plays, title, artist, album or lastPlayed shows its own hearts, sorts by them, and calls `rate` with its name. Test: `songtable.test.ts`, `table-rows.test.ts`, `table-dialog.test.ts`.
+- [x] The song columns still sort and show as before. Test: the existing `songtable.test.ts` and `table-state.test.ts` pass after their key updates.
+- [x] `DEVICE_KEYS` is the library, category, details, plays, icon and column keys in that order, and `clearDevice` removes all six. Test: `reset.test.ts`.
+- [x] The reset text names the icons and the column choice. Test: `page.test.ts`.
+- [x] After a reset the page draws the default heart for every category and shows every column, with no reload. Test: `page.test.ts`.
+- [x] `npm --prefix extension run check` passes, and `npm --prefix extension run e2e` passes.
 
 ## Out of scope
 
