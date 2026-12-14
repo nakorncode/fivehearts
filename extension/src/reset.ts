@@ -3,10 +3,21 @@ import { CATEGORY_KEY, STORAGE_KEY } from "./library.ts";
 import { DETAILS_KEY } from "./details.ts";
 import { PLAYS_KEY } from "./plays.ts";
 import { ICONS_KEY } from "./icons.ts";
-import { COLUMNS_KEY } from "./table-columns.ts";
+import { COLUMNS_KEY, ORDER_KEY } from "./table-columns.ts";
+import { SETTINGS_KEY } from "./settings.ts";
 
-// The six keys hold this device's ratings, categories, song details, play counts, category icons and column choice.
-export const DEVICE_KEYS: readonly string[] = [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY];
+// The eight keys hold this device's ratings, categories, song details, play counts, category icons, column choice,
+// column order and settings.
+export const DEVICE_KEYS: readonly string[] = [
+  STORAGE_KEY,
+  CATEGORY_KEY,
+  DETAILS_KEY,
+  PLAYS_KEY,
+  ICONS_KEY,
+  COLUMNS_KEY,
+  ORDER_KEY,
+  SETTINGS_KEY,
+];
 
 // The two keys the removed browser sync left on this device: its on or off flag and its merge base.
 export const SYNC_FLAG_LEFTOVER_KEY = "fivehearts.sync.v1";

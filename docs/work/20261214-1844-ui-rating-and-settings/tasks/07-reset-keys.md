@@ -1,6 +1,6 @@
 ---
 id: 07
-status: open
+status: done
 blocked_by: [04, 06]
 owns: [extension/src/reset.ts, extension/test/reset.test.ts]
 ---
@@ -13,9 +13,9 @@ owns: [extension/src/reset.ts, extension/test/reset.test.ts]
 
 ## Acceptance
 
-- [ ] `DEVICE_KEYS` is exactly the library, category, details, plays, icons, columns, column order and settings keys, in that order. Test: `reset.test.ts`.
-- [ ] `clearDevice` removes all eight keys and keeps other keys. Test: `reset.test.ts`.
-- [ ] The sync leftover keys and `clearSyncLeftovers` keep their behaviour. Existing tests pass.
+- [x] `DEVICE_KEYS` is exactly the library, category, details, plays, icons, columns, column order and settings keys, in that order. Test: `reset.test.ts`.
+- [x] `clearDevice` removes all eight keys and keeps other keys. Test: `reset.test.ts`.
+- [x] The sync leftover keys and `clearSyncLeftovers` keep their behaviour. Existing tests pass.
 
 ## Notes
 
@@ -28,4 +28,5 @@ owns: [extension/src/reset.ts, extension/test/reset.test.ts]
 
 ## Result
 
-Not run yet.
+- `node --test test/reset.test.ts` (run from `extension/`): 18 tests, 18 pass, 0 fail. Before the change the new `DEVICE_KEYS` assertion failed as expected (six keys against eight).
+- `npm --prefix extension run check`: exit 0, 428 tests, 428 pass, 0 fail.

@@ -14,7 +14,8 @@ import { CATEGORY_KEY, STORAGE_KEY } from "../src/library.ts";
 import { DETAILS_KEY } from "../src/details.ts";
 import { PLAYS_KEY } from "../src/plays.ts";
 import { ICONS_KEY } from "../src/icons.ts";
-import { COLUMNS_KEY } from "../src/table-columns.ts";
+import { COLUMNS_KEY, ORDER_KEY } from "../src/table-columns.ts";
+import { SETTINGS_KEY } from "../src/settings.ts";
 
 class MemoryStorage {
   items = new Map<string, string>();
@@ -32,20 +33,31 @@ class MemoryStorage {
   }
 }
 
-test("clearDevice removes the six device keys and keeps other keys", () => {
+test("clearDevice removes the eight device keys and keeps other keys", () => {
   const storage = new MemoryStorage();
-  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY]) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY, ORDER_KEY, SETTINGS_KEY]) {
     storage.setItem(key, "{}");
   }
   storage.setItem("unrelated.key", "keep");
 
   clearDevice(storage);
 
-  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY]) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY, ORDER_KEY, SETTINGS_KEY]) {
     assert.equal(storage.getItem(key), null);
   }
   assert.equal(storage.getItem("unrelated.key"), "keep");
   assert.equal(storage.items.size, 1);
+});
+
+test("clearDevice removes the column order key and the settings key", () => {
+  const storage = new MemoryStorage();
+  storage.setItem(ORDER_KEY, JSON.stringify(["artist", "song"]));
+  storage.setItem(SETTINGS_KEY, JSON.stringify({ askBeforeClearing: true }));
+
+  clearDevice(storage);
+
+  assert.equal(storage.getItem(ORDER_KEY), null);
+  assert.equal(storage.getItem(SETTINGS_KEY), null);
 });
 
 test("clearDevice removes the category icon key and the column choice key", () => {
@@ -76,7 +88,7 @@ test("clearDevice on empty storage does not throw and leaves it empty", () => {
   assert.equal(storage.items.size, 0);
 });
 
-test("DEVICE_KEYS lists the library, category, details, plays, icon and column keys by value", () => {
+test("DEVICE_KEYS lists the library, category, details, plays, icon, column, column order and settings keys by value", () => {
   assert.deepEqual(DEVICE_KEYS, [
     "fivehearts.library.v1",
     "fivehearts.category.v1",
@@ -84,6 +96,8 @@ test("DEVICE_KEYS lists the library, category, details, plays, icon and column k
     "fivehearts.plays.v1",
     "fivehearts.icons.v1",
     "fivehearts.columns.v1",
+    "fivehearts.columnorder.v1",
+    "fivehearts.settings.v1",
   ]);
 });
 
