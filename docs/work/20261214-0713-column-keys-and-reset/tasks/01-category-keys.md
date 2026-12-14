@@ -1,6 +1,6 @@
 ---
 id: 01
-status: open
+status: done
 blocked_by: []
 owns: [extension/src/table-columns.ts, extension/src/songtable.ts, extension/src/table-rows.ts, extension/src/table-dialog.ts, extension/test/table-columns.test.ts, extension/test/songtable.test.ts, extension/test/table-rows.test.ts, extension/test/table-dialog.test.ts, extension/test/table-state.test.ts]
 ---
@@ -14,15 +14,15 @@ their word keys. No category name collides with a song column.
 
 ## Acceptance
 
-- [ ] `categoryColumnKey("loved")` returns `category:loved`; `categoryNameOf("category:loved")` returns `loved`;
+- [x] `categoryColumnKey("loved")` returns `category:loved`; `categoryNameOf("category:loved")` returns `loved`;
   `categoryNameOf("loved")` returns `null`. `columnsFor` builds its category ids with `categoryColumnKey`.
-- [ ] `sortRows` by `category:loved` sorts on the hearts of the category `loved`, and ties fall back as before.
-- [ ] A category named `loved`, `changed`, `plays`, `title`, `artist`, `album` or `lastPlayed` renders its hearts in a
+- [x] `sortRows` by `category:loved` sorts on the hearts of the category `loved`, and ties fall back as before.
+- [x] A category named `loved`, `changed`, `plays`, `title`, `artist`, `album` or `lastPlayed` renders its hearts in a
   heart cell, not a date or text cell, and its heart click calls `host.rate` with the name, not the key.
-- [ ] The song columns still sort and render as before, with keys `title`, `artist`, `album`, `plays`, `lastPlayed`,
+- [x] The song columns still sort and render as before, with keys `title`, `artist`, `album`, `plays`, `lastPlayed`,
   `loved` and `changed`.
-- [ ] No stored data is written by this change: the sort key lives only in memory.
-- [ ] Every test that used a category name as a sort key now uses the prefixed key, and passes.
+- [x] No stored data is written by this change: the sort key lives only in memory.
+- [x] Every test that used a category name as a sort key now uses the prefixed key, and passes.
 
 ## Notes
 
@@ -45,4 +45,8 @@ their word keys. No category name collides with a song column.
 
 ## Result
 
-Not run yet.
+Tests (node --test, one file each): table-columns 20 pass, 0 fail; songtable 40 pass, 0 fail; table-rows 21 pass,
+0 fail; table-dialog 33 pass, 0 fail; table-state 12 pass, 0 fail.
+`npm --prefix extension run check`: exit 0, 372 tests pass, 0 fail.
+The category column key is `category:<name>`; song keys are unchanged. The table-dialog pair list at the former
+line 254 is read by the filter select in table-bars.ts, so it stays keyed by name.

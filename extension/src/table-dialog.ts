@@ -9,7 +9,7 @@ import { nextShown, setAll, shownRows, toggle, untitled, type SongRow } from "./
 import { tableBars } from "./table-bars.ts";
 import { tableRows } from "./table-rows.ts";
 import { applyFilter, applySort, createTableState, rateRow, refreshRows, type TableFilter } from "./table-state.ts";
-import { columnsFor, isShown, loadHidden, saveHidden, toggleHidden, type ColumnDef } from "./table-columns.ts";
+import { categoryNameOf, columnsFor, isShown, loadHidden, saveHidden, toggleHidden, type ColumnDef } from "./table-columns.ts";
 import { BASE_CSS, POPOVER_CLASS, UI_CLASS } from "./style.ts";
 
 export type { TableFilter } from "./table-state.ts";
@@ -77,12 +77,9 @@ const STYLE = `${BASE_CSS}
 #fivehearts-table a { color: inherit; text-decoration: none; } #fivehearts-table a:hover { text-decoration: underline; }
 `;
 
-// The three song columns and the two play columns come from columnsFor; a category column's id is this prefix and the name.
-const CATEGORY_PREFIX = "category:";
-
-// The sort and filter key of a column: the category name for a category column, otherwise the column id.
+// The sort key of a column: its id, which is category:<name> for a category column and the word for a song column.
 function columnKey(column: ColumnDef): string {
-  return column.id.startsWith(CATEGORY_PREFIX) ? column.id.slice(CATEGORY_PREFIX.length) : column.id;
+  return column.id;
 }
 
 // The storage that holds the column choice on this device, or null when the page blocks storage.
@@ -190,9 +187,10 @@ export function createTableDialog(host: TableHost): TableDialog {
     return shownRows(state.rows.value, state.shown.value);
   }
 
-  // The header text of a column: the host's label for a category, otherwise the label from columnsFor.
+  // The header text of a column: the host's label for the category's name, otherwise the label from columnsFor.
   function headerLabel(column: ColumnDef): string {
-    return column.id.startsWith(CATEGORY_PREFIX) ? host.label(columnKey(column)) : column.label;
+    const name = categoryNameOf(column.id);
+    return name === null ? column.label : host.label(name);
   }
 
   // Saves the hidden list with one column toggled, then draws the table again. Song is never hidden.

@@ -252,10 +252,44 @@ test("sortRows sorts a category column by hearts ascending and descending", () =
     sortRow("b", "B", "", "", { overall: 2, Sad: 5 }),
     sortRow("c", "C", "", "", { overall: 3, Sad: 5 }),
   ];
-  assert.deepEqual(idsOf(sortRows(rows, { column: "overall", direction: "asc" })), ["b", "c", "a"]);
-  assert.deepEqual(idsOf(sortRows(rows, { column: "overall", direction: "desc" })), ["a", "c", "b"]);
-  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "asc" })), ["a", "b", "c"]);
-  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "desc" })), ["b", "c", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:overall", direction: "asc" })), ["b", "c", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:overall", direction: "desc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:Sad", direction: "asc" })), ["a", "b", "c"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:Sad", direction: "desc" })), ["b", "c", "a"]);
+});
+
+test("sortRows sorts a category named like a song column by its own hearts", () => {
+  const rows = [
+    { ...sortRow("a", "A", "", "", { loved: 1, plays: 4, title: 2 }), loved: 900, plays: 0 },
+    { ...sortRow("b", "B", "", "", { loved: 5, plays: 2, title: 3 }), loved: 100, plays: 9 },
+    { ...sortRow("c", "C", "", "", { loved: 3, plays: 1, title: 1 }), loved: 500, plays: 5 },
+  ];
+  // The hearts of the category loved: a 1, b 5, c 3.
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:loved", direction: "asc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:loved", direction: "desc" })), ["b", "c", "a"]);
+  // The hearts of the category plays, not the play count.
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:plays", direction: "asc" })), ["c", "b", "a"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:plays", direction: "desc" })), ["a", "b", "c"]);
+  // The hearts of the category title, not the title text: a 2, b 3, c 1.
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:title", direction: "asc" })), ["c", "a", "b"]);
+});
+
+test("sortRows keeps the song column loved on the date, not on a category named loved", () => {
+  const rows = [
+    { ...sortRow("a", "A", "", "", { loved: 1 }), loved: 900 },
+    { ...sortRow("b", "B", "", "", { loved: 5 }), loved: 100 },
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "loved", direction: "asc" })), ["b", "a"]);
+});
+
+test("sortRows sorts a category key by hearts, with ties falling back to title and video id", () => {
+  const rows = [
+    sortRow("b", "Two", "", "", { loved: 2 }),
+    sortRow("c", "One", "", "", { loved: 2 }),
+    sortRow("a", "One", "", "", { loved: 2 }),
+  ];
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:loved", direction: "asc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:loved", direction: "desc" })), ["a", "c", "b"]);
 });
 
 test("sortRows sorts the plays column as numbers, ascending and descending", () => {
@@ -305,8 +339,8 @@ test("sortRows breaks ties by title, then video id, and the direction does not r
   ];
   // All hearts are equal, so the category order is a tie.
   const tied = rows.map((row) => ({ ...row, hearts: { overall: 1 } }));
-  assert.deepEqual(idsOf(sortRows(tied, { column: "overall", direction: "asc" })), ["a", "c", "b"]);
-  assert.deepEqual(idsOf(sortRows(tied, { column: "overall", direction: "desc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(tied, { column: "category:overall", direction: "asc" })), ["a", "c", "b"]);
+  assert.deepEqual(idsOf(sortRows(tied, { column: "category:overall", direction: "desc" })), ["a", "c", "b"]);
   // Equal titles fall back to video id ascending, in both directions.
   const same = [sortRow("c", "Same", "", ""), sortRow("a", "Same", "", ""), sortRow("b", "Same", "", "")];
   assert.deepEqual(idsOf(sortRows(same, { column: "title", direction: "asc" })), ["a", "b", "c"]);
@@ -319,8 +353,8 @@ test("sortRows counts a missing category value as zero", () => {
     sortRow("b", "B", "", "", {}),
     sortRow("c", "C", "", "", { Sad: 1 }),
   ];
-  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "asc" })), ["a", "b", "c"]);
-  assert.deepEqual(idsOf(sortRows(rows, { column: "Sad", direction: "desc" })), ["c", "a", "b"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:Sad", direction: "asc" })), ["a", "b", "c"]);
+  assert.deepEqual(idsOf(sortRows(rows, { column: "category:Sad", direction: "desc" })), ["c", "a", "b"]);
 });
 
 test("sortRows returns a new array and leaves the input unchanged", () => {

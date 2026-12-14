@@ -13,8 +13,8 @@ const COLUMNS: Array<[string, string]> = [
   ["album", "Album"],
   ["plays", "Total played"],
   ["lastPlayed", "Last played"],
-  ["overall", "Label overall"],
-  ["fun", "Label fun"],
+  ["category:overall", "Label overall"],
+  ["category:fun", "Label fun"],
 ];
 
 // A row with a title; the title is "" for an untitled row. The song has been played 3 times and never on a date.
@@ -140,7 +140,7 @@ test("the loved and changed cells show the medium date and short time in a time 
     ["title", "Song"],
     ["loved", "Date loved"],
     ["changed", "Last changed"],
-    ["overall", "Label overall"],
+    ["category:overall", "Label overall"],
   ];
   await withTable({ rows, columns }, ({ container }) => {
     // Columns: the checkbox, Song, Date loved, Last changed, overall.
@@ -170,6 +170,25 @@ test("a click on button n calls onRate with the song, the category and n, and a 
       ["s0", "fun", 1],
     ]);
   });
+});
+
+test("a category named like a song column draws hearts, and a click rates it by the name", async () => {
+  for (const name of ["loved", "changed", "plays", "title", "artist", "album", "lastPlayed"]) {
+    const rows: SongRow[] = [{ ...song(0), hearts: { [name]: 2 } }];
+    const columns: Array<[string, string]> = [
+      ["title", "Song"],
+      [`category:${name}`, `Label ${name}`],
+    ];
+    await withTable({ rows, columns }, ({ container, calls }) => {
+      const cell = container.querySelectorAll("tbody tr")[0].querySelectorAll("td")[2]!;
+      assert.equal(cell.querySelectorAll("button").length, 5, name);
+      assert.equal(cell.querySelector("time"), null, name);
+      assert.deepEqual(solidFlags(cell), [true, true, false, false, false], name);
+      cell.querySelectorAll("button")[3]!.click();
+      assert.deepEqual(calls.rate, [["s0", name, 4]], name);
+      calls.rate.length = 0;
+    });
+  }
 });
 
 test("a heart button of an untitled row is labelled with the video id", async () => {

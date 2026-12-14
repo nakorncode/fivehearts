@@ -1,6 +1,15 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { columnsFor, COLUMNS_KEY, isShown, loadHidden, saveHidden, toggleHidden } from "../src/table-columns.ts";
+import {
+  categoryColumnKey,
+  categoryNameOf,
+  columnsFor,
+  COLUMNS_KEY,
+  isShown,
+  loadHidden,
+  saveHidden,
+  toggleHidden,
+} from "../src/table-columns.ts";
 import type { StorageLike } from "../src/library.ts";
 
 function memoryStorage(initial: Record<string, string> = {}): StorageLike & { data: Record<string, string> } {
@@ -53,6 +62,32 @@ test("columnsFor gives the fixed columns their ids and each category the id cate
     "category:overall",
     "category:slow",
   ]);
+});
+
+test("categoryColumnKey prefixes the name, so a category named like a song column gets its own key", () => {
+  assert.equal(categoryColumnKey("loved"), "category:loved");
+  assert.equal(categoryColumnKey("overall"), "category:overall");
+  assert.equal(categoryColumnKey("plays"), "category:plays");
+});
+
+test("categoryNameOf gives the name back from a category key, and null for a song column key", () => {
+  assert.equal(categoryNameOf("category:loved"), "loved");
+  assert.equal(categoryNameOf(categoryColumnKey("Sad")), "Sad");
+  assert.equal(categoryNameOf("loved"), null);
+  assert.equal(categoryNameOf("title"), null);
+  assert.equal(categoryNameOf("lastPlayed"), null);
+});
+
+test("columnsFor builds each category id with categoryColumnKey", () => {
+  const columns = columnsFor(["loved", "plays"]);
+  assert.deepEqual(
+    columns.slice(7).map((column) => column.id),
+    [categoryColumnKey("loved"), categoryColumnKey("plays")],
+  );
+  assert.deepEqual(
+    columns.slice(7).map((column) => categoryNameOf(column.id)),
+    ["loved", "plays"],
+  );
 });
 
 test("columnsFor gives only the Song column hideable: false", () => {

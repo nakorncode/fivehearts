@@ -40,13 +40,13 @@ function inRange(row: SongRow, f: TableFilter): boolean {
 }
 
 // Builds the dialog on a fresh page. loadDetails fills in the titles of the source rows, and rows() copies them.
-function setup(source: SongRow[], icons: Record<string, IconPreset> = {}) {
+function setup(source: SongRow[], icons: Record<string, IconPreset> = {}, categories: string[] = ["overall", "fun"]) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
   const log: Log = { plays: [], loads: [], rates: [] };
   const host: TableHost = {
     rows: (f) => source.filter((row) => inRange(row, f)).map((row) => ({ ...row })),
-    categories: () => ["overall", "fun"],
+    categories: () => categories,
     label: (name) => `Label ${name}`,
     icons: () => icons,
     rate: (videoId, category, level) => {
@@ -194,6 +194,26 @@ test("a click on a heart button rates the song through the host and updates its 
     assert.equal(bodyRows().length, 3);
     assert.deepEqual(solidOf(bodyRows()[1].querySelectorAll("td")[8]!), [false, false, false, false, false]);
   });
+});
+
+test("a category named loved draws its hearts in a heart cell, and a click rates it by the name", async () => {
+  const source: SongRow[] = [{ ...song(1), hearts: { overall: 2, loved: 3 } }];
+  const page = setup(source, {}, ["overall", "loved"]);
+  try {
+    page.table.open(filter);
+    const headers = Array.from(page.doc.querySelectorAll("#fivehearts-table thead button"), (button) => button.textContent);
+    assert.equal(headers.at(-1), "Label loved");
+    // Columns: the checkbox, Song, Artist, Album, Total played, Last played, Date loved, Last changed, overall, loved.
+    const cells = page.bodyRows()[0].querySelectorAll("td");
+    assert.equal(cells[9]!.querySelector("time"), null, "not a date cell");
+    assert.deepEqual(solidOf(cells[9]!), [true, true, true, false, false]);
+    page.doc.querySelector<HTMLButtonElement>('[aria-label="Rate 4 of 5 hearts: Title 1, Label loved"]')!.click();
+    await flush();
+    assert.deepEqual(page.log.rates, [["s1", "loved", 4]]);
+  } finally {
+    page.dom.window.close();
+    Reflect.deleteProperty(globalThis, "document");
+  }
 });
 
 test("a cancelled clear shows the hearts the host kept, and a rate shows the dates the host now holds", async () => {

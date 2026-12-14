@@ -2,6 +2,7 @@
 import { CATEGORY, categoryNames, getChanged, getHearts, getLoved, selectSongs, type Library } from "./library.ts";
 import type { DetailsMap } from "./details.ts";
 import type { PlaysMap } from "./plays.ts";
+import { categoryNameOf } from "./table-columns.ts";
 
 export type SongRow = {
   videoId: string;
@@ -127,8 +128,10 @@ function compareColumn(a: SongRow, b: SongRow, column: string, sign: number): nu
     }
     return sign * (x - y);
   }
-  const x = Object.hasOwn(a.hearts, column) ? a.hearts[column] : undefined;
-  const y = Object.hasOwn(b.hearts, column) ? b.hearts[column] : undefined;
+  // A category column is keyed category:<name>; its hearts are keyed by the name.
+  const name = categoryNameOf(column) ?? column;
+  const x = Object.hasOwn(a.hearts, name) ? a.hearts[name] : undefined;
+  const y = Object.hasOwn(b.hearts, name) ? b.hearts[name] : undefined;
   return sign * ((x ?? 0) - (y ?? 0));
 }
 

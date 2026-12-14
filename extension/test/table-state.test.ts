@@ -12,7 +12,10 @@ const FILTER: TableFilter = { category: "overall", lowest: 2, highest: 4 };
 
 test("nextSort on a new column gives ascending", () => {
   assert.deepEqual(nextSort({ column: "title", direction: "desc" }, "artist"), { column: "artist", direction: "asc" });
-  assert.deepEqual(nextSort({ column: "title", direction: "asc" }, "overall"), { column: "overall", direction: "asc" });
+  assert.deepEqual(nextSort({ column: "title", direction: "asc" }, "category:overall"), {
+    column: "category:overall",
+    direction: "asc",
+  });
 });
 
 test("nextSort on the same column flips the direction", () => {

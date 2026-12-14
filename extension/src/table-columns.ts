@@ -23,10 +23,23 @@ const FIXED_COLUMNS: ColumnDef[] = [
   { id: "changed", label: "Last changed", hideable: true },
 ];
 
+// The prefix of every category column key. It keeps a category name apart from the song column keys.
+export const CATEGORY_PREFIX = "category:";
+
+// The key of a category column, for sorting, its cells and its header.
+export function categoryColumnKey(name: string): string {
+  return `${CATEGORY_PREFIX}${name}`;
+}
+
+// The category name of a category column key, or null when the key is not a category column key.
+export function categoryNameOf(key: string): string | null {
+  return key.startsWith(CATEGORY_PREFIX) ? key.slice(CATEGORY_PREFIX.length) : null;
+}
+
 // The fixed columns, then one column per category in the order given.
 export function columnsFor(categories: string[]): ColumnDef[] {
   const categoryColumns = categories.map((name) => ({
-    id: `category:${name}`,
+    id: categoryColumnKey(name),
     label: name === OVERALL ? "Overall" : name,
     hideable: true,
   }));

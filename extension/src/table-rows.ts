@@ -3,11 +3,10 @@ import { Fragment, h, type ComponentChild, type VNode } from "preact";
 import { iconFor, iconNode, type IconPreset } from "./icons.ts";
 import { lastPlayedText } from "./plays.ts";
 import type { SongRow, TableSort } from "./songtable.ts";
+import { categoryNameOf } from "./table-columns.ts";
 
 // Each category has five hearts, so five buttons.
 const HEARTS_MAX = 5;
-// The columns that show song text or dates, not hearts; every other column is a category.
-const SONG_COLUMNS = new Set(["title", "artist", "album", "plays", "lastPlayed", "loved", "changed"]);
 // The dates of the loved and changed columns, in the reader's own locale and time zone.
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -68,17 +67,17 @@ function dateCell(seconds: number | undefined): ComponentChild {
   return h("time", { dateTime: when.toISOString() }, DATE_FORMAT.format(when));
 }
 
-// Five heart buttons for one category: each draws the category's icon, solid up to the count and outlined above it. A
-// click on button n sets the hearts to n, and a click on the current count sets them to 0.
+// Five heart buttons for one category, by its name: each draws the category's icon, solid up to the count and outlined
+// above it. A click on button n sets the hearts to n, and a click on the current count sets them to 0.
 function heartButtons(
   row: SongRow,
-  column: string,
+  name: string,
   label: string,
   onRate: TableRowsProps["onRate"],
   icons: TableRowsProps["icons"],
 ): ComponentChild {
-  const count = Object.hasOwn(row.hearts, column) ? (row.hearts[column] ?? 0) : 0;
-  const preset = iconFor(icons, column);
+  const count = Object.hasOwn(row.hearts, name) ? (row.hearts[name] ?? 0) : 0;
+  const preset = iconFor(icons, name);
   return Array.from({ length: HEARTS_MAX }, (_, index) => {
     const level = index + 1;
     return h(
@@ -87,7 +86,7 @@ function heartButtons(
         key: level,
         type: "button",
         "aria-label": `Rate ${level} of ${HEARTS_MAX} hearts: ${row.title || row.videoId}, ${label}`,
-        onClick: () => onRate(row.videoId, column, level === count ? 0 : level),
+        onClick: () => onRate(row.videoId, name, level === count ? 0 : level),
       },
       iconNode(preset, level <= count),
     );
@@ -110,8 +109,9 @@ function cellContent(
   if (column === "changed") {
     return dateCell(row.changed);
   }
-  if (!SONG_COLUMNS.has(column)) {
-    return heartButtons(row, column, label, onRate, icons);
+  const name = categoryNameOf(column);
+  if (name !== null) {
+    return heartButtons(row, name, label, onRate, icons);
   }
   const text = cellText(row, column);
   if (column === "title") {
