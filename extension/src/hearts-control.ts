@@ -28,8 +28,8 @@ export const CONTROL_CSS = `
   align-items: center;
   justify-content: center;
   margin: 0;
-  width: 22px;
-  height: 22px;
+  width: 18px;
+  height: 18px;
   padding: 0;
   border: 0;
   background: none;
@@ -37,10 +37,23 @@ export const CONTROL_CSS = `
   font-size: 16px;
 }
 
+/* The icon's size is set by class, so a page rule on svg elements cannot shrink it. */
+.fh-rating button svg {
+  display: block;
+  flex: none;
+  width: 16px;
+  height: 16px;
+}
+
 .fh-player-hearts button {
-  width: 28px;
-  height: 28px;
-  font-size: 20px;
+  width: 24px;
+  height: 24px;
+  font-size: 22px;
+}
+
+.fh-player-hearts button svg {
+  width: 22px;
+  height: 22px;
 }
 
 .fh-title-play {

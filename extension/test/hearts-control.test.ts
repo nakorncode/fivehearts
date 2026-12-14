@@ -238,14 +238,14 @@ test("the rating group is an inline row with no gap", () => {
   assertDeclarations(".fh-rating", ["display: inline-flex", "align-items: center", "gap: 0"]);
 });
 
-test("rating buttons are 22px, borderless, transparent and muted", () => {
+test("rating buttons are 18px, borderless, transparent and muted", () => {
   assertDeclarations(".fh-rating button", [
     "display: inline-flex",
     "align-items: center",
     "justify-content: center",
     "margin: 0",
-    "width: 22px",
-    "height: 22px",
+    "width: 18px",
+    "height: 18px",
     "padding: 0",
     "border: 0",
     "background: none",
@@ -254,8 +254,13 @@ test("rating buttons are 22px, borderless, transparent and muted", () => {
   ]);
 });
 
-test("player bar rating buttons are 28px with 20px icons", () => {
-  assertDeclarations(".fh-player-hearts button", ["width: 28px", "height: 28px", "font-size: 20px"]);
+test("rating icons are 16px, set by class so a page rule on svg cannot shrink them", () => {
+  assertDeclarations(".fh-rating button svg", ["display: block", "flex: none", "width: 16px", "height: 16px"]);
+});
+
+test("player bar rating buttons are 24px with 22px icons set by class", () => {
+  assertDeclarations(".fh-player-hearts button", ["width: 24px", "height: 24px", "font-size: 22px"]);
+  assertDeclarations(".fh-player-hearts button svg", ["width: 22px", "height: 22px"]);
 });
 
 test("the title play button resets to text, and underlines on hover", () => {

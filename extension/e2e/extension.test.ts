@@ -19,7 +19,7 @@ const SONGS = [
   queueData("bbbbbbbbbbb", "前前前世", "RADWIMPS", "Your Name", "4:46"),
   queueData("ccccccccccc", "เพลงทดสอบ", "A & B", "X", "3:00"),
 ];
-const FIXTURE = `<!doctype html><meta charset="utf-8"><style>ytmusic-player-bar{position:fixed;left:0;right:0;bottom:0;display:block;height:72px;background:#121212}</style><body style="background:#030303;color:#fff">
+const FIXTURE = `<!doctype html><meta charset="utf-8"><style>ytmusic-player-bar{position:fixed;left:0;right:0;bottom:0;display:block;height:72px;background:#121212}ytmusic-player-bar svg,ytmusic-responsive-list-item-renderer svg{width:8px;height:8px}</style><body style="background:#030303;color:#fff">
 <ytmusic-app></ytmusic-app><ytmusic-player-bar><ytmusic-like-button-renderer></ytmusic-like-button-renderer><ytmusic-dislike-button-renderer></ytmusic-dislike-button-renderer></ytmusic-player-bar><ytmusic-player-queue id="queue"></ytmusic-player-queue>
 ${SONGS.map(() => "<ytmusic-player-queue-item></ytmusic-player-queue-item>").join("")}
 <div id="movie_player"></div>
@@ -559,4 +559,18 @@ test("the song table stops above the player bar, and the bar stays visible", asy
   assert.equal(Math.round(bar.height), 72);
   assert.equal(Math.round(table.y + table.height), Math.round(bar.y));
   await closeTable();
+});
+
+test("the heart icons keep their size when the page shrinks svg elements", async () => {
+  // The fixture's page rules shrink every svg in the player bar and in the song rows to 8px; the icon classes must win.
+  await page.goto(PLAYLIST_URL);
+  const rowIcon = page.locator("ytmusic-responsive-list-item-renderer .fh-rating button svg").first();
+  const barIcon = page.locator("#fivehearts-hearts button svg").first();
+  await rowIcon.waitFor();
+  await barIcon.waitFor();
+  const rowBox = await rowIcon.boundingBox();
+  const barBox = await barIcon.boundingBox();
+  assert.ok(rowBox !== null && barBox !== null);
+  assert.deepEqual([Math.round(rowBox.width), Math.round(rowBox.height)], [16, 16]);
+  assert.deepEqual([Math.round(barBox.width), Math.round(barBox.height)], [22, 22]);
 });
