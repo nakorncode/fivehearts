@@ -45,6 +45,8 @@ async function withPanel(
     picking: null,
     onPicking: (name) => log.push(`picking ${name}`),
     onSetIcon: (name, preset) => log.push(`set ${name} ${preset}`),
+    syncStatus: "Sync is off",
+    onSyncNow: () => log.push("sync now"),
     ...props,
   };
   const container = doc.createElement("div");
@@ -212,6 +214,9 @@ test("the Settings view lists Back, title, Export, Import, both resets and the s
       "button.fivehearts-item.fivehearts-back",
       "div.fivehearts-title",
       "label",
+      "div.fivehearts-title",
+      "span.fivehearts-sync-status",
+      "button.fivehearts-item.fivehearts-sync-now",
       "button.fivehearts-item.fivehearts-export",
       "button.fivehearts-item.fivehearts-import",
       "button.fivehearts-item.fivehearts-reset.fivehearts-reset-plays",
@@ -257,7 +262,7 @@ test("the status line in Settings keeps its text and uses the fivehearts-status 
   await withPanel({ view: "settings", status: "Imported" }, ({ container }) => {
     const status = panelOf(container).querySelector("span.fivehearts-status")!;
     assert.equal(status.textContent, "Imported");
-    assert.equal(panelOf(container).querySelector("[class*='fivehearts-sync']"), null);
+    assert.equal(panelOf(container).querySelectorAll("span.fivehearts-status").length, 1);
   });
 });
 
@@ -358,5 +363,32 @@ test("the main view lists Show songs, categories, create, Settings and the statu
       "button.fivehearts-item.fivehearts-to-settings",
       "span.fivehearts-status",
     ]);
+  });
+});
+
+test("the Settings view shows the Cloud sync title and the status text from syncStatus", async () => {
+  await withPanel({ view: "settings", syncStatus: "Synced 14:30" }, ({ container }) => {
+    const panel = panelOf(container);
+    const titles = [...panel.querySelectorAll("div.fivehearts-title")].map((title) => title.textContent);
+    assert.deepEqual(titles, ["Settings", "Cloud sync"]);
+    assert.equal(panel.querySelector("span.fivehearts-sync-status")?.textContent, "Synced 14:30");
+  });
+});
+
+test("Sync now calls onSyncNow once and no other callback", async () => {
+  await withPanel({ view: "settings" }, ({ container, log }) => {
+    const syncNow = panelOf(container).querySelector<HTMLButtonElement>("button.fivehearts-sync-now")!;
+    assert.equal(syncNow.textContent, "Sync now");
+    syncNow.click();
+    assert.deepEqual(log, ["sync now"]);
+  });
+});
+
+test("the main view has no Cloud sync entry", async () => {
+  await withPanel({ view: "main" }, ({ container }) => {
+    const panel = panelOf(container);
+    assert.equal(panel.querySelector(".fivehearts-sync-now"), null);
+    assert.equal(panel.querySelector(".fivehearts-sync-status"), null);
+    assert.equal(panel.textContent?.includes("Cloud sync"), false);
   });
 });

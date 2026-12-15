@@ -438,6 +438,8 @@ export function startPage(): void {
     },
     settings: () => state.settings,
     setAskBeforeClear,
+    syncStatus: () => "Sync is off",
+    syncNow: () => {},
   });
   // YouTube Music shows a selection checkbox in the row's fixed columns on hover, at the right edge. The rating group goes
   // before the first fixed column, so it does not sit under that checkbox. A row with no fixed column gets it at the end.

@@ -39,6 +39,10 @@ export type MenuPanelProps = {
   // Whether clearing a song's hearts asks first; the Settings checkbox shows it.
   askBeforeClear: boolean;
   onAskBeforeClear: (value: boolean) => void;
+  // The cloud sync line of the Settings view, for example "Sync is off" or "Synced 14:30".
+  syncStatus: string;
+  // Runs a sync now, from the Sync now button.
+  onSyncNow: () => void;
 };
 
 // The strip of six preset buttons under a row; the current preset is pressed.
@@ -176,6 +180,13 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
         onChange: (event: Event) => props.onAskBeforeClear((event.currentTarget as HTMLInputElement).checked),
       }),
       "Ask before clearing a song's hearts",
+    ),
+    h("div", { className: "fivehearts-title" }, "Cloud sync"),
+    h("span", { className: "fivehearts-sync-status" }, props.syncStatus),
+    h(
+      "button",
+      { type: "button", className: "fivehearts-item fivehearts-sync-now", onClick: () => props.onSyncNow() },
+      "Sync now",
     ),
     h(
       "button",

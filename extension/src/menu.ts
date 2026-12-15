@@ -32,6 +32,10 @@ export type MenuHost = {
   settings: () => Settings;
   // Saves the ask-before-clearing choice from the Settings checkbox.
   setAskBeforeClear: (value: boolean) => void;
+  // The short cloud sync line for the Settings view, for example "Sync is off"; read at each refresh.
+  syncStatus: () => string;
+  // Runs a sync now, from the Sync now button.
+  syncNow: () => void;
 };
 
 export type Menu = {
@@ -73,6 +77,7 @@ ${ROOT} .fivehearts-icon-choice { font-size: 18px; line-height: 0; padding: 6px;
 ${ROOT} .fivehearts-icon-choice[aria-pressed="true"] { color: var(--fh-heart); }
 ${ROOT} hr { border: 0; border-top: 1px solid var(--fh-line); margin: 6px 0; }
 ${ROOT} .fivehearts-status { display: block; padding: 0 8px; color: var(--fh-muted); }
+${ROOT} .fivehearts-sync-status { display: block; padding: 0 8px; color: var(--fh-muted); }
 ${ROOT} .fivehearts-reset { color: #ff6b6b; }
 `;
 
@@ -120,6 +125,8 @@ export function createMenu(host: MenuHost): Menu {
   const picking = signal<string | null>(null);
   // Whether clearing a song's hearts asks first, shown by the Settings checkbox.
   const askBeforeClear = signal(true);
+  // The cloud sync line shown in Settings, read by refresh.
+  const syncText = signal("");
 
   const logo = button("fivehearts-logo", "", () => show(!isOpen.value), "Open the fivehearts menu");
   logo.setAttribute("aria-expanded", "false");
@@ -182,6 +189,8 @@ export function createMenu(host: MenuHost): Menu {
       onResetPlays: () => host.resetPlays(),
       askBeforeClear: askBeforeClear.value,
       onAskBeforeClear: (value) => host.setAskBeforeClear(value),
+      syncStatus: syncText.value,
+      onSyncNow: () => host.syncNow(),
       hidden: !isOpen.value,
     });
     return panel;
@@ -237,6 +246,11 @@ export function createMenu(host: MenuHost): Menu {
     const icons = host.icons();
     // The setting is read on every refresh; a signal changes only when its value does.
     askBeforeClear.value = host.settings().askBeforeClear;
+    // The sync line is read on every refresh too; its signal changes only when the text does.
+    const sync = host.syncStatus();
+    if (syncText.value !== sync) {
+      syncText.value = sync;
+    }
     const signature = JSON.stringify([names, active, icons]);
     if (signature !== drawn) {
       drawn = signature;

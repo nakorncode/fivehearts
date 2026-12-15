@@ -14,6 +14,8 @@ type Log = {
   plays: number;
   // The [category, preset] pairs the host was asked to set.
   icons: Array<[string, string]>;
+  // How many times the host was asked to sync now.
+  syncs: number;
 };
 
 // The menu renders through the framework after a change, so a check reads the DOM after one turn.
@@ -23,11 +25,12 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 function setup() {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { shows: [], resets: 0, plays: 0, icons: [] };
-  const state: { names: string[]; active: string; icons: Record<string, IconPreset> } = {
+  const log: Log = { shows: [], resets: 0, plays: 0, icons: [], syncs: 0 };
+  const state: { names: string[]; active: string; icons: Record<string, IconPreset>; sync: string } = {
     names: ["overall"],
     active: "overall",
     icons: {},
+    sync: "Sync is off",
   };
   const host: MenuHost = {
     categories: () => state.names,
@@ -50,6 +53,10 @@ function setup() {
     exportRatings: () => {},
     settings: () => ({ askBeforeClear: true }),
     setAskBeforeClear: () => {},
+    syncStatus: () => state.sync,
+    syncNow: () => {
+      log.syncs += 1;
+    },
     importText: () => {},
     showSongs: (...args: unknown[]) => {
       log.shows.push(args.length);
@@ -265,5 +272,48 @@ test("the status line uses the fivehearts-status class and shows the text the me
     await flush();
     assert.equal($(".fivehearts-status").textContent, "Exported");
     assert.equal(doc.querySelector("[class*='fivehearts-sync']"), null);
+  });
+});
+
+test("the Settings view shows the Cloud sync title, the sync status and a Sync now button", async () => {
+  await withMenu(async ({ $, doc, byText }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-settings").click();
+    await flush();
+    assert.ok(byText(".fivehearts-title", "Cloud sync"));
+    assert.equal($(".fivehearts-sync-status").textContent, "Sync is off");
+    assert.equal($(".fivehearts-sync-now").textContent, "Sync now");
+    assert.equal(doc.querySelector(".fivehearts-sync-now")?.className, "fivehearts-item fivehearts-sync-now");
+  });
+});
+
+test("the sync status is read from the host on each refresh", async () => {
+  await withMenu(async ({ $, state, menu, log }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-settings").click();
+    await flush();
+    assert.equal($(".fivehearts-sync-status").textContent, "Sync is off");
+    state.sync = "Synced 14:30";
+    menu.refresh();
+    await flush();
+    assert.equal($(".fivehearts-sync-status").textContent, "Synced 14:30");
+    assert.equal(log.syncs, 0);
+  });
+});
+
+test("Sync now calls the host's syncNow once and no other host callback", async () => {
+  await withMenu(async ({ $, log }) => {
+    $(".fivehearts-logo").click();
+    await flush();
+    $(".fivehearts-to-settings").click();
+    await flush();
+    $(".fivehearts-sync-now").click();
+    assert.equal(log.syncs, 1);
+    assert.equal(log.resets, 0);
+    assert.equal(log.plays, 0);
+    assert.deepEqual(log.shows, []);
+    assert.deepEqual(log.icons, []);
   });
 });
