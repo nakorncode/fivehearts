@@ -14,7 +14,7 @@ The spike `spikes/upstash` was run by the owner in a Chromium browser (user agen
 
 ## Answer
 
-Upstash works as a store from an extension page: reads, writes, compare-and-set and publish all pass, and a published message arrived in 28 ms. A subscribe stream held by the service worker did not survive: the worker restarted three times, and the stream was lost once. So the sync cannot rely on a long-lived stream in the service worker. It needs a wake-up by alarm and a poll, or another holder for the stream.
+Upstash works as a store from an extension page: reads, writes, compare-and-set and publish all pass, and a published message arrived in 28 ms. A subscribe stream held by the service worker did not survive: the worker restarted three times, and the stream was lost once. A second run, driven by automation, kept the stream for 12 minutes with 17 of 17 pings received, but that browser had the worker attached to a debugger, which is not the owner's situation. So the sync cannot rely on a long-lived stream in the service worker. It needs a wake-up by alarm and a poll, or another holder for the stream.
 
 ## Findings
 
@@ -25,6 +25,9 @@ Upstash works as a store from an extension page: reads, writes, compare-and-set 
 | `EVAL` works over REST, and compare-and-set with two concurrent writers lets exactly one win. A stale version is refused, final version 2 | verified | same report |
 | A message published on a channel reaches a subscribe stream held by an extension page in 28 ms | verified | same report |
 | A subscribe stream held by the service worker is lost when the worker restarts. The log shows 3 worker starts, 1 restart that lost an active stream, 2 pings sent and 1 received | verified for this run | same report |
+| Second run, in Playwright's Chromium (HeadlessChrome 159, headless), 12 minutes: all four probes PASS (a 500 KB round trip in 291 ms, a publish delivered in 46 ms), 17 pings sent and 17 received, 1 worker start, no lost stream | verified for this run | spike report printed by the runner on 2026-12-15 |
+| The second run does not show that a stream survives in a normal browser: the worker was attached to a debugger by the automation, which commonly keeps a worker alive. This is our inference | unverified | settled by a run in the owner's Brave with no debugger attached, over 12 minutes or more |
+| The command counter from `INFO stats` rose from 2 to 11 over a run that sent far more than 9 commands, so it does not count what the dashboard counts | verified for this run | runner output; only the dashboard gives the real cost |
 | How long the worker lived: the run was shorter than the 10 minutes asked for (2 pings at 45 s), so the exact lifetime is not measured. It is consistent with the documented 30-second idle rule | verified for the run; the lifetime is unverified | the Chrome service worker lifecycle page, cited in the earlier record |
 | Command cost of the run, and of a stream left open | unverified: the dashboard counts were not filled in | the owner reads the dashboard before and after a run |
 | Removal of an idle free database | unverified | Upstash's free-tier terms, or an idle database |
@@ -45,5 +48,5 @@ Upstash works as a store from an extension page: reads, writes, compare-and-set 
 
 ## Limits of this record
 
-- One run by one person, in a browser whose name is not confirmed, shorter than the planned 10 minutes.
+- The first run was by the owner, in a browser whose name is not confirmed, and shorter than the planned 10 minutes. The second was automated and probably kept the worker alive.
 - Nothing about cost, or about what happens when the database sits idle.
