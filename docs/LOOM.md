@@ -1,4 +1,4 @@
-<!-- loom v:15 -->
+<!-- loom v:16 -->
 # How this project works with loom
 
 This project keeps its goal, plans, knowledge and history as documents. Follow this file in every session,
@@ -50,7 +50,7 @@ When a request matches a row, use that skill. Any other request to change someth
 |---|---|
 | `docs/GOAL.md` | what the project is for |
 | `docs/PLAN.md` | what may come next |
-| `docs/PROPOSED.md` | choices made for the owner, waiting for a check |
+| `docs/CHOICES.md` | choices made for the owner, waiting for a check |
 | `docs/GLOSSARY.md` | the words of this project |
 | `docs/work/<id>.md` | one large piece of work: problem, decisions, tasks and result |
 | `docs/decisions/` | choices that later work must respect |
@@ -59,6 +59,20 @@ When a request matches a row, use that skill. Any other request to change someth
 | `docs/handoff/` | temporary notes for the next session, never committed |
 
 `<id>` is `YYYYMMDD-HHmm-<slug>`. Create a file only when the work needs it.
+
+## Codes
+
+| Code | Means | Lives in |
+|---|---|---|
+| `P<n>` | a plan row | `docs/PLAN.md` |
+| `C<n>` | a choice waiting for the owner's check | `docs/CHOICES.md` |
+| `D<n>` | a decision | the Decisions table of a work file |
+| `T<n>` | a task | the Tasks list of a work file |
+| `Q<n>` | a question in a round of questions | the chat only |
+| `F<n>` | a finding of a review | the chat only |
+
+`P` and `C` numbers are never reused; the line `Highest id used` keeps count. Earlier documents may call plan
+rows `R<n>` and choices `P<n>`; the number is the same.
 
 ## Before and during work
 
