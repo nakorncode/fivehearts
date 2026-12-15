@@ -259,8 +259,8 @@ test("when both changed, the conflict dialog waits for a choice, and Merge keeps
   const dialog = phone.page.locator("#fivehearts-sync-dialog");
   await dialog.waitFor();
   const text = (await dialog.textContent()) ?? "";
-  assert.match(text, /This device: 1 songs/);
-  assert.match(text, /Cloud: 1 songs/);
+  assert.match(text, /This device: 1 song(?!s)/);
+  assert.match(text, /Cloud: 1 song(?!s)/);
   assert.match(text, /by laptop-a/);
   // Nothing is written before the choice.
   assert.equal(cloudVersion(fake), 1);

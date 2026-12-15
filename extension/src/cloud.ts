@@ -44,23 +44,38 @@ function toVersion(value: unknown, name: string): number {
   return version;
 }
 
-// Returns null unless the url is https and a token is saved; nothing is sent without both.
+// True only for an https url with no credentials whose host is upstash.io or a subdomain of it, so the token
+// can never be sent to another host, even after a typing mistake.
+export function isUpstashUrl(text: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(text.trim());
+  } catch (error) {
+    return false;
+  }
+  const host = parsed.hostname;
+  return (
+    parsed.protocol === "https:" &&
+    parsed.username === "" &&
+    parsed.password === "" &&
+    (host === "upstash.io" || host.endsWith(".upstash.io"))
+  );
+}
+
+export const REFUSED_URL_TEXT = "the REST URL must be an https address on upstash.io, without a user name or password";
+
+// Returns null unless the url is an https Upstash address and a token is saved; nothing is sent without both.
 export function cloudFrom(
   config: Partial<CloudConfig> | null | undefined,
   fetchImpl: typeof fetch = globalThis.fetch,
 ): Cloud | null {
   const url = typeof config?.url === "string" ? config.url.trim() : "";
   const token = typeof config?.token === "string" ? config.token.trim() : "";
-  if (!url.startsWith("https://") || token === "") {
+  if (!isUpstashUrl(url) || token === "") {
     return null;
   }
   const base = url.replace(/\/+$/, "");
-  let host = "";
-  try {
-    host = new URL(base).host;
-  } catch (error) {
-    return null;
-  }
+  const host = new URL(base).host;
   const secrets = [token, base, url, host];
   const headers = { Authorization: `Bearer ${token}`, "Content-Type": "application/json" };
 

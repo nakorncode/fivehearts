@@ -46,7 +46,7 @@ export function formatWhen(ms: number): string {
 
 // The line that describes the cloud copy. The time and the device are left out when the cloud does not give them.
 function cloudLine(info: ConflictInfo): string {
-  const base = `Cloud: ${info.cloudSongs} songs`;
+  const base = `Cloud: ${songs(info.cloudSongs)}`;
   const parts: string[] = [];
   // A time that is not a valid date (NaN, Infinity, out of range) is left out like a missing one.
   if (info.cloudTime !== null && Number.isFinite(new Date(info.cloudTime).getTime())) {
@@ -106,7 +106,7 @@ function ConflictView(props: ViewProps): VNode {
       "div",
       { className: "fivehearts-sync-panel" },
       h("h2", null, "This device and the cloud both changed"),
-      h("p", null, `This device: ${props.info.localSongs} songs`),
+      h("p", null, `This device: ${songs(props.info.localSongs)}`),
       h("p", null, cloudLine(props.info)),
       ...CHOICES.map((item) =>
         h(
@@ -223,4 +223,9 @@ export function createSyncDialog(doc: Document): SyncDialog {
   }
 
   return { ask };
+}
+
+// "1 song", "12 songs".
+function songs(count: number): string {
+  return `${count} ${count === 1 ? "song" : "songs"}`;
 }

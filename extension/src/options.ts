@@ -1,7 +1,7 @@
 // The options page: saves the REST URL, token and device name, tests the connection and removes the saved sync.
 // The saved token is never shown; the field holds nothing and shows the placeholder "saved" when one exists.
 
-import { cloudFrom } from "./cloud.ts";
+import { REFUSED_URL_TEXT, cloudFrom, isUpstashUrl } from "./cloud.ts";
 import { isPlainObject } from "./library.ts";
 import { CLOUD_KEY } from "./worker-core.ts";
 
@@ -132,6 +132,10 @@ export async function mountOptions(doc: Document, storage: OptionsStorage, fetch
 
   async function save(): Promise<void> {
     const current = typed();
+    if (current.url !== "" && !isUpstashUrl(current.url)) {
+      show(REFUSED_URL_TEXT);
+      return;
+    }
     const next: Saved = {
       url: current.url,
       token: current.token,
@@ -144,6 +148,10 @@ export async function mountOptions(doc: Document, storage: OptionsStorage, fetch
 
   async function test(): Promise<void> {
     const current = typed();
+    if (current.url !== "" && !isUpstashUrl(current.url)) {
+      show(REFUSED_URL_TEXT);
+      return;
+    }
     const cloud = cloudFrom({ url: current.url, token: current.token }, fetchImpl);
     if (cloud === null) {
       show("enter the REST URL and the token first");

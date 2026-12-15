@@ -283,3 +283,12 @@ test("the dialog sits above the menu and the table dialog", async () => {
     await answer;
   });
 });
+
+test("one song is counted in the singular", async () => {
+  await withDialog(async ({ doc, ask }) => {
+    const answer = ask({ localSongs: 1, cloudSongs: 1, cloudTime: null, cloudBy: null });
+    assert.deepEqual(countLines(doc), ["This device: 1 song", "Cloud: 1 song"]);
+    click(doc, ".fivehearts-cancel");
+    await answer;
+  });
+});

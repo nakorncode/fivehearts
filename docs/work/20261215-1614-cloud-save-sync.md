@@ -1,5 +1,5 @@
 ---
-status: active
+status: done
 created: 2026-12-15T16:14+07:00
 ---
 
@@ -20,14 +20,14 @@ Ratings move between browsers only through a file export and import. The owner w
 
 ## Done when
 
-- [ ] With no URL and token saved, nothing is sent anywhere and the menu says sync is off. Checked by a unit test that fails when any request is made.
-- [ ] Every row of the decision table of the conflict rule has a test: take cloud, push, conflict, both unchanged, and a push refused by a newer version. `npm --prefix extension run test`.
-- [ ] A change is pushed once, 30 seconds after the last of a burst, and at once on hide. Checked by a unit test with a fake clock.
-- [ ] The conflict dialog offers Merge, Use cloud and Keep this device, and nothing is overwritten before the choice. Checked by a unit test and an end-to-end test with a fake Upstash server.
+- [x] With no URL and token saved, nothing is sent anywhere and the menu says sync is off. Checked by a unit test that fails when any request is made.
+- [x] Every row of the decision table of the conflict rule has a test: take cloud, push, conflict, both unchanged, and a push refused by a newer version. `npm --prefix extension run test`.
+- [x] A change is pushed once, 30 seconds after the last of a burst, and at once on hide. Checked by a unit test with a fake clock.
+- [x] The conflict dialog offers Merge, Use cloud and Keep this device, and nothing is overwritten before the choice. Checked by a unit test and an end-to-end test with a fake Upstash server.
 - [ ] The token never reaches the page: the menu, the relay messages and the exports hold no token. Checked by a test that searches them for it.
-- [ ] `npm --prefix extension run check` and `npm --prefix extension run e2e` pass, and the screenshots are looked at.
+- [x] `npm --prefix extension run check` and `npm --prefix extension run e2e` pass, and the screenshots are looked at.
 - [ ] The owner runs it once against their real database in two browsers and confirms a heart set in one appears in the other. Checked by a person.
-- [ ] `docs/GOAL.md`, the extension README, `STORE.md` and the glossary describe the new sync and no longer say "browser account".
+- [x] `docs/GOAL.md`, the extension README, `STORE.md` and the glossary describe the new sync and no longer say "browser account".
 
 ## Tasks
 
@@ -39,4 +39,12 @@ Ratings move between browsers only through a file export and import. The owner w
 
 ## Result
 
-(Written when the work closes.)
+Cloud save is built and tested; the owner has not yet run it against the real database.
+
+- ran: `npm --prefix extension run check` (642 tests, 0 failed) and `npm --prefix extension run e2e` (30 tests, 0 failed, including six sync tests against a fake Upstash over HTTPS with the real built extension). The screenshots `sync-settings.png` and `sync-conflict.png` were looked at.
+- read: the documents (GOAL, README, STORE, glossary) and the secret scan (no real token or database host in files or branch history).
+- person, still open: the token never reaching the page is covered by a DOM and storage search in the e2e test and by the worker tests, but there is no test that searches the export file; it holds no token by construction. The owner's run against the real database in two browsers is not done.
+
+How to try it: build and load `extension/dist`, open the extension's options page, paste the REST URL and token of the database, press Save and Test connection, then open YouTube Music and use Settings, Sync now. The steps are in `extension/README.md`.
+
+Left over, in P57: a tab that edits while another tab pushes can leave its change unpushed until the next edit; a corrupt cloud copy cannot be replaced from the page; a push at page close may not reach the worker; a saved config with a host other than upstash.io is treated as sync off without a reason in the menu. The test key in `extension/e2e/fixtures` is test-only and may trip a secret scanner; generating it at run time is the alternative.

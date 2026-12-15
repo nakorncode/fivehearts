@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { cloudFrom } from "../src/cloud.ts";
+import { cloudFrom, isUpstashUrl } from "../src/cloud.ts";
 
 const URL_ = "https://example-db.upstash.io";
 const TOKEN = "secret-token-123";
@@ -205,4 +205,35 @@ test("the url is trimmed and an unparseable url gives no client", () => {
   const spy = fakeFetch(() => resultReply(null));
   assert.notEqual(cloudFrom({ url: ` ${URL_} `, token: TOKEN }, spy.fn), null);
   assert.equal(cloudFrom({ url: "https://", token: TOKEN }, spy.fn), null);
+});
+
+const REFUSED_URLS = [
+  "https://evil-upstash.io",
+  "https://upstash.io.evil.example",
+  "https://x.upstash.io.evil.example",
+  "https://evil.example/x.upstash.io",
+  "https://evil.example?h=x.upstash.io",
+  "https://x.upstash.io@evil.example",
+  "https://user:pw@x.upstash.io",
+  "https://user@x.upstash.io",
+  "https://x.upstash.io.",
+  "https://notupstash.io",
+  "http://x.upstash.io",
+  "ftp://x.upstash.io",
+  "https://localhost",
+];
+
+test("cloudFrom refuses every look-alike or unsafe url and sends nothing", async () => {
+  for (const url of REFUSED_URLS) {
+    const spy = fakeFetch(() => resultReply(null));
+    assert.equal(cloudFrom({ url, token: TOKEN }, spy.fn), null, url);
+    assert.equal(spy.calls.length, 0, url);
+    assert.equal(isUpstashUrl(url), false, url);
+  }
+});
+
+test("cloudFrom accepts upstash.io, its subdomains and a port", () => {
+  for (const url of ["https://upstash.io", "https://a.b.upstash.io", "HTTPS://A.UPSTASH.IO", "https://fake-db.upstash.io:8443"]) {
+    assert.notEqual(cloudFrom({ url, token: TOKEN }, fakeFetch(() => resultReply(null)).fn), null, url);
+  }
 });

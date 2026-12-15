@@ -181,3 +181,20 @@ test("the token value is never put in any text of the page", async () => {
   assert.equal(doc.body.textContent?.includes(NEW_TOKEN), false);
   assert.equal(doc.body.textContent?.includes(TOKEN), false);
 });
+
+test("Save and Test connection refuse a url that is not on upstash.io and send nothing", async () => {
+  for (const bad of ["https://evil-upstash.io", "http://x.upstash.io", "https://user:pw@x.upstash.io"]) {
+    const upstash = fakeUpstash(() => ({ result: "1" }));
+    const { doc, data } = await mount({}, upstash.fetchImpl);
+    field(doc, "cloud-url").value = bad;
+    field(doc, "cloud-token").value = TOKEN;
+    button(doc, "Save").click();
+    await settle();
+    assert.equal(data.has(CLOUD_KEY), false, bad);
+    assert.match(statusText(doc), /must be an https address on upstash\.io/, bad);
+    button(doc, "Test connection").click();
+    await settle();
+    assert.match(statusText(doc), /must be an https address on upstash\.io/, bad);
+    assert.equal(upstash.calls.length, 0, bad);
+  }
+});
