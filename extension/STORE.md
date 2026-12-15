@@ -13,7 +13,11 @@ These steps need your own accounts, so only you can do them. Facts and their sou
    `dist-zip/fivehearts-<version>.zip` by hand (check: the API cannot create an item).
 4. Fill in the listing: description, at least one screenshot of 1280x800 or 640x400, and the privacy
    practices tab. The extension keeps ratings in the browser, in this site's own storage. Nothing goes to the
-   developer or to any other service. The user can save the ratings to a file and load them again. A privacy policy
+   developer. The user can save the ratings to a file and load them again. An optional cloud save sends the
+   ratings and one setting to a database the user created at Upstash, and only after the user saves that
+   database's address and token on the extension's options page. The address and token stay in the extension's
+   own storage. The permissions are `storage` (for that address and token) and the host `*.upstash.io` (to
+   reach the user's database). A privacy policy
    link may be required (check). Replace the placeholder icons in `icons/` if you want your own. Then submit
    this first version for review in the Dashboard (check: needed before the API can publish updates).
 5. Note the publisher id and the item id from the Dashboard.

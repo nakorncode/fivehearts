@@ -35,7 +35,7 @@ Ratings move between browsers only through a file export and import. The owner w
 - [x] T2 Plumbing. Files: `extension/manifest.json`, `extension/build.ts`, a service worker, a relay content script, an options page with the URL, token and device name. Restore the shape of the removed bridge from `e5ac734`'s parent. Check: the build unit test reads the manifest; the token appears only in the worker and the options page.
 - [x] T3 Menu and dialog. Files: `extension/src/menu*.ts`, a conflict dialog. A status line, a Sync now button, and the three-button conflict dialog. Check: menu unit tests.
 - [x] T4 Triggers. Files: `extension/src/page.ts`. Pull on open and on focus after 5 minutes, push after the delay and on hide. Check: unit tests with a fake clock.
-- [ ] T5 End to end and documents. Files: `extension/e2e`, `docs/GOAL.md`, README, `STORE.md`, glossary. A fake Upstash server in the test serves the REST calls. Check: `npm --prefix extension run e2e`.
+- [x] T5 End to end and documents. Files: `extension/e2e`, `docs/GOAL.md`, README, `STORE.md`, glossary. A fake Upstash server in the test serves the REST calls. Check: `npm --prefix extension run e2e`.
 
 ## Result
 

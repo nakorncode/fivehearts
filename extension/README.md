@@ -23,6 +23,22 @@ Then open `chrome://extensions` (or `edge://extensions`), turn on **Developer mo
 An earlier copy loaded from the `extension` folder itself no longer works: remove it and load `dist`.
 Ratings are kept in the site's own storage, so they stay.
 
+## Cloud save (optional)
+
+Ratings, categories and the ask-before-clearing setting can be saved to your own free Upstash Redis database, so
+they come back on another computer. It is off until you set it up:
+
+1. Create a Redis database at https://console.upstash.com (the free plan needs no card). Copy its REST URL and REST token.
+2. Open the extension's options page (`chrome://extensions`, then Details, then Extension options). Paste the URL and
+   the token, name this device, press Save and then Test connection.
+3. Open YouTube Music. The menu's Settings view shows the sync state and a **Sync now** button.
+
+It pulls when a page opens and when a tab regains focus after five minutes, and it pushes thirty seconds after your
+last change and when the tab is hidden. When two devices changed, a dialog asks you to **Merge**, **Use cloud** or
+**Keep this device**. Merge keeps this device's hearts and adds what only the cloud has, so a deletion is not spread by
+it. Song details and play counts stay on each device. The token is held by the extension's service worker only; the
+page never sees it.
+
 ## Commands
 
 | Command | What it does |
@@ -50,3 +66,9 @@ The version is the one in `package.json`.
 - `src/play.ts`: fetches chosen songs and puts them in the app's own queue.
 - `src/songs.ts`: reads songs from the data of the page's elements.
 - `src/content.ts`: the entry point.
+- `src/cloud.ts`, `src/sync-rules.ts`, `src/sync-engine.ts`: the Upstash client, the pure sync rules, and the engine
+  that decides when and which way to sync.
+- `src/sync-protocol.ts`, `src/relay.ts`, `src/background.ts`, `src/worker-core.ts`: the messages between the page, the
+  relay content script and the service worker, which alone holds the token.
+- `src/sync-dialog.ts`: the dialog that asks which copy to keep.
+- `src/options.ts`: the options page for the database address, token and device name.

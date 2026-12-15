@@ -5,7 +5,7 @@ same.
 
 The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the goal](GOAL.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by P37. The release phase stays last.
 
-Highest id used: P56
+Highest id used: P57
 
 ## 5. Compact view
 
@@ -18,6 +18,7 @@ Highest id used: P56
 | ID | Item | Status | Work |
 |---|---|---|---|
 | P56 | Sync all settings and saved songs between the owner's browsers, through a hosted account service | doing | 20261215-1614-cloud-save-sync |
+| P57 | Cloud save follow-ups: a tab that edits while another tab pushes can leave its change unpushed until the next edit; a corrupt cloud copy cannot be replaced from the page; a push at page close may not reach the worker | todo | - |
 
 ## 7. Extras
 

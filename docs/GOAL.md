@@ -26,8 +26,10 @@ Browser extension only, for Chrome and Edge, published to the Chrome Web Store.
   lowest and a highest number of hearts. Play selected and play all matching follow the table's sort
   order; play all matching, shuffled plays the same songs in random order. Songs play at once in
   YouTube Music's own queue.
-- Ratings and settings stored on the user's device, with a file export and import, and sync through
-  the user's own browser account.
+- Ratings and settings stored on the user's device, with a file export and import, and an optional
+  cloud save to a database the user owns (their own Upstash Redis). It is off until the user saves the
+  database's address and token, it saves a short while after a change and when a page opens, and it asks
+  the user which copy to keep when two devices changed.
 
 ## Out of scope
 
