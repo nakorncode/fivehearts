@@ -17,7 +17,7 @@ Highest id used: P56
 
 | ID | Item | Status | Work |
 |---|---|---|---|
-| P56 | Sync all settings and saved songs between the owner's browsers, through a hosted account service | todo | - |
+| P56 | Sync all settings and saved songs between the owner's browsers, through a hosted account service | doing | 20261215-1439-upstash-spike |
 
 ## 7. Extras
 
