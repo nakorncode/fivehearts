@@ -1,4 +1,5 @@
-// Builds the unpacked extension into extension/dist: content.js, manifest.json and icons/.
+// Builds the unpacked extension into extension/dist: content.js, relay.js, background.js, options.js,
+// options.html, manifest.json and icons/.
 import { build as bundle } from "esbuild";
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +13,7 @@ export async function build(outDir: string = DEFAULT_OUT_DIR): Promise<void> {
   fs.mkdirSync(outDir, { recursive: true });
 
   await bundle({
-    entryPoints: [path.join(EXTENSION_DIR, "src", "content.ts")],
+    entryPoints: ["content", "relay", "background", "options"].map((name) => path.join(EXTENSION_DIR, "src", `${name}.ts`)),
     bundle: true,
     format: "iife",
     target: "chrome111",
@@ -26,6 +27,8 @@ export async function build(outDir: string = DEFAULT_OUT_DIR): Promise<void> {
   const pkg = JSON.parse(fs.readFileSync(path.join(EXTENSION_DIR, "package.json"), "utf8")) as { version: string };
   const manifest = Object.assign({}, source, { version: pkg.version });
   fs.writeFileSync(path.join(outDir, "manifest.json"), JSON.stringify(manifest, null, 2) + "\n");
+
+  fs.copyFileSync(path.join(EXTENSION_DIR, "options.html"), path.join(outDir, "options.html"));
 
   fs.cpSync(path.join(EXTENSION_DIR, "icons"), path.join(outDir, "icons"), { recursive: true });
 }

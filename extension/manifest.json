@@ -8,12 +8,25 @@
     "48": "icons/48.png",
     "128": "icons/128.png"
   },
+  "permissions": ["storage"],
+  "host_permissions": ["https://*.upstash.io/*"],
+  "background": {
+    "service_worker": "background.js"
+  },
+  "options_page": "options.html",
   "content_scripts": [
     {
       "matches": ["https://music.youtube.com/*"],
       "js": ["content.js"],
       "world": "MAIN",
       "run_at": "document_idle"
+    },
+    {
+      "matches": ["https://music.youtube.com/*"],
+      "js": ["relay.js"],
+      "world": "ISOLATED",
+      "all_frames": false,
+      "run_at": "document_start"
     }
   ]
 }
