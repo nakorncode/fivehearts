@@ -1,0 +1,49 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>fivehearts upstash spike</title>
+  <style>
+    body { font: 14px system-ui, sans-serif; max-width: 52rem; margin: 2rem auto; padding: 0 1rem; }
+    label { display: block; margin: .6rem 0 .2rem; }
+    input[type=text], input[type=password] { width: 100%; box-sizing: border-box; padding: .4rem; }
+    button { margin: .6rem .4rem 0 0; padding: .4rem .8rem; }
+    pre, textarea { width: 100%; box-sizing: border-box; background: #f4f4f4; padding: .6rem; white-space: pre-wrap; }
+    textarea { height: 12rem; }
+    h2 { margin-top: 2rem; }
+  </style>
+</head>
+<body>
+  <h1>Upstash spike</h1>
+  <p>Throwaway probes. The URL and token stay in this browser's extension storage and are never printed.</p>
+
+  <h2>1. Connection</h2>
+  <label for="url">REST URL (https://&lt;name&gt;.upstash.io)</label>
+  <input id="url" type="text" autocomplete="off">
+  <label for="token">REST token</label>
+  <input id="token" type="password" autocomplete="off">
+  <button id="save">Save</button> <span id="saved"></span>
+
+  <h2>2. Probes</h2>
+  <p>Round trips of 100 KB and 500 KB, compare-and-set with two writers, publish and receive.</p>
+  <button id="run">Run probes</button>
+  <pre id="results">No run yet.</pre>
+
+  <h2>3. Does the stream survive in the service worker?</h2>
+  <p>Start the listener, then start the ping loop and leave this tab open for 10 minutes or more. The service worker
+  is listening, not this page, so compare pings sent with pings received.</p>
+  <button id="listen">Start listener in service worker</button>
+  <button id="ping">Start pings every 45 s</button>
+  <button id="stop">Stop everything</button>
+  <button id="refresh">Refresh log</button>
+  <button id="clear">Clear log</button>
+  <pre id="status"></pre>
+  <pre id="log"></pre>
+
+  <h2>4. Report</h2>
+  <button id="report">Build report</button>
+  <textarea id="reportText" readonly></textarea>
+
+  <script type="module" src="page.js"></script>
+</body>
+</html>
