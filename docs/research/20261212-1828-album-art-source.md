@@ -36,4 +36,4 @@ the full mode cannot be specified, so R53 is set aside.
 
 - `extension/src/songs.ts`, `extension/test/fixtures.ts` (read in this repository).
 - `docs/work/20261208-1518-userscript-list-hearts/spec.md`, decision D2 (the live check of 2026-12-08, recorded by the owner's earlier work item).
-- The roadmap note for R53 in `docs/ROADMAP.md`, which asked for this record first.
+- The roadmap note for R53 in `docs/PLAN.md`, which asked for this record first.

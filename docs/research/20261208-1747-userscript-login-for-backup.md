@@ -10,7 +10,7 @@ superseded_by: none
 
 ## Question
 
-Which login and storage combination lets a userscript running in the browser on music.youtube.com create and edit one small backup JSON file (about 1 MB at most) with no server of our own? GitHub Gist is the main candidate, and Google login (OAuth) is the alternative. The decision that waits on it: the login and storage choice for R17 (sync ratings between devices). R17 is `deferred` in `docs/ROADMAP.md`.
+Which login and storage combination lets a userscript running in the browser on music.youtube.com create and edit one small backup JSON file (about 1 MB at most) with no server of our own? GitHub Gist is the main candidate, and Google login (OAuth) is the alternative. The decision that waits on it: the login and storage choice for R17 (sync ratings between devices). R17 is `deferred` in `docs/PLAN.md`.
 
 This record builds on `20261208-1734-sync-storage-options.md`, which surveyed hosted storage. It does not repeat that survey.
 

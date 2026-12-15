@@ -12,7 +12,7 @@ superseded_by: none
 
 Which hosted service can keep one small JSON file (the ratings, at most about 1 MB, rewritten on each change) as a backup and as the sync point between the owner's devices, when the file is read and written by a userscript running in the browser?
 
-The decision that waits on it: whether R17 (sync ratings between devices) starts as a file-based sync, and which service it uses. R17 is `deferred` in `docs/ROADMAP.md`.
+The decision that waits on it: whether R17 (sync ratings between devices) starts as a file-based sync, and which service it uses. R17 is `deferred` in `docs/PLAN.md`.
 
 ## Answer
 

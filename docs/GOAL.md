@@ -1,11 +1,11 @@
-# Vision
+# Goal
 
-## Goal
+## Aim
 
 A small browser extension for YouTube Music that does one thing: keeps 1-5 heart ratings for songs, in
 several categories, and plays songs chosen by those hearts. YouTube Music's own features keep working.
 
-## Users
+## For whom
 
 The owner, who uses it every day, and other YouTube Music listeners of any genre. They rate songs by
 how much they like them, change a rating whenever their taste changes, and play songs by it.

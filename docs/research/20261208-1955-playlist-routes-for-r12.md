@@ -10,7 +10,7 @@ superseded_by: none
 
 ## Question
 
-How could the userscript let the owner build a custom playlist from their five-heart ratings, and could that playlist be sorted by all-time popularity? The decision that waits on it: whether R12 (worldwide popularity of all time, deferred in `docs/ROADMAP.md`) can be built, and by which route.
+How could the userscript let the owner build a custom playlist from their five-heart ratings, and could that playlist be sorted by all-time popularity? The decision that waits on it: whether R12 (worldwide popularity of all time, deferred in `docs/PLAN.md`) can be built, and by which route.
 
 Five routes are compared:
 

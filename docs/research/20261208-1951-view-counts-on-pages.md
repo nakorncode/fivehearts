@@ -12,7 +12,7 @@ superseded_by: none
 
 On the public YouTube Music pages a visitor opens (search results, an album page, an artist page), which view or play counts are shown, for which item (a song, a video, a playlist, or the whole album), and do they cover all time or a period?
 
-The decision that waits on it: whether R12 (worldwide popularity of all time) and R13 (worldwide popularity this month) can take their figures from what the page already shows, and over what period those figures run. Both rows are `deferred` in `docs/ROADMAP.md`.
+The decision that waits on it: whether R12 (worldwide popularity of all time) and R13 (worldwide popularity this month) can take their figures from what the page already shows, and over what period those figures run. Both rows are `deferred` in `docs/PLAN.md`.
 
 This record builds on `20261208-1804-view-count-local-access.md`. What still holds from it: the terms analysis and the option table are not repeated here. The API route stays the only route that the policies clearly allow, and it returns a current lifetime total per video, not a period figure. This observation does not change that.
 

@@ -12,7 +12,7 @@ superseded_by: none
 
 Can an offline browser extension or userscript, installed on each user's own machine with no server of ours, read YouTube view counts for songs, both lifetime per video and figures over time, without the developer or the user signing up for a Google Cloud project, and within YouTube's Terms of Service and API Developer Policies?
 
-The decision that waits on it: whether R12 (worldwide popularity of all time) and R13 (worldwide popularity this month) can be built as a local-only feature, and which route they would use. Both rows are `deferred` in `docs/ROADMAP.md`.
+The decision that waits on it: whether R12 (worldwide popularity of all time) and R13 (worldwide popularity this month) can be built as a local-only feature, and which route they would use. Both rows are `deferred` in `docs/PLAN.md`.
 
 This record replaces `20261208-1747-view-count-sources.md`. That older file was never committed, so it is deleted in the same step. What still holds from it is restated in the Findings below.
 
