@@ -16,6 +16,7 @@ import { PLAYS_KEY } from "../src/plays.ts";
 import { ICONS_KEY } from "../src/icons.ts";
 import { COLUMNS_KEY, ORDER_KEY } from "../src/table-columns.ts";
 import { SETTINGS_KEY } from "../src/settings.ts";
+import { SYNC_STATE_KEY } from "../src/sync-engine.ts";
 
 class MemoryStorage {
   items = new Map<string, string>();
@@ -33,16 +34,16 @@ class MemoryStorage {
   }
 }
 
-test("clearDevice removes the eight device keys and keeps other keys", () => {
+test("clearDevice removes the nine device keys and keeps other keys", () => {
   const storage = new MemoryStorage();
-  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY, ORDER_KEY, SETTINGS_KEY]) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY, ORDER_KEY, SETTINGS_KEY, SYNC_STATE_KEY]) {
     storage.setItem(key, "{}");
   }
   storage.setItem("unrelated.key", "keep");
 
   clearDevice(storage);
 
-  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY, ORDER_KEY, SETTINGS_KEY]) {
+  for (const key of [STORAGE_KEY, CATEGORY_KEY, DETAILS_KEY, PLAYS_KEY, ICONS_KEY, COLUMNS_KEY, ORDER_KEY, SETTINGS_KEY, SYNC_STATE_KEY]) {
     assert.equal(storage.getItem(key), null);
   }
   assert.equal(storage.getItem("unrelated.key"), "keep");
@@ -88,7 +89,7 @@ test("clearDevice on empty storage does not throw and leaves it empty", () => {
   assert.equal(storage.items.size, 0);
 });
 
-test("DEVICE_KEYS lists the library, category, details, plays, icon, column, column order and settings keys by value", () => {
+test("DEVICE_KEYS lists the library, category, details, plays, icon, column, column order, settings and sync state keys by value", () => {
   assert.deepEqual(DEVICE_KEYS, [
     "fivehearts.library.v1",
     "fivehearts.category.v1",
@@ -98,7 +99,13 @@ test("DEVICE_KEYS lists the library, category, details, plays, icon, column, col
     "fivehearts.columns.v1",
     "fivehearts.columnorder.v1",
     "fivehearts.settings.v1",
+    "fivehearts.syncstate.v1",
   ]);
+});
+
+test("the sync state key holds the exact string, so Reset everything forgets the sync base", () => {
+  assert.equal(SYNC_STATE_KEY, "fivehearts.syncstate.v1");
+  assert.equal(DEVICE_KEYS.includes(SYNC_STATE_KEY), true);
 });
 
 test("the leftover sync keys hold the exact strings the removed sync used", () => {

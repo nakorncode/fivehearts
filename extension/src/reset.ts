@@ -5,9 +5,11 @@ import { PLAYS_KEY } from "./plays.ts";
 import { ICONS_KEY } from "./icons.ts";
 import { COLUMNS_KEY, ORDER_KEY } from "./table-columns.ts";
 import { SETTINGS_KEY } from "./settings.ts";
+import { SYNC_STATE_KEY } from "./sync-engine.ts";
 
-// The eight keys hold this device's ratings, categories, song details, play counts, category icons, column choice,
-// column order and settings.
+// The nine keys hold this device's ratings, categories, song details, play counts, category icons, column choice,
+// column order, settings and sync state. The sync state is forgotten too, so the next sync pulls the cloud copy
+// instead of pushing an empty library.
 export const DEVICE_KEYS: readonly string[] = [
   STORAGE_KEY,
   CATEGORY_KEY,
@@ -17,6 +19,7 @@ export const DEVICE_KEYS: readonly string[] = [
   COLUMNS_KEY,
   ORDER_KEY,
   SETTINGS_KEY,
+  SYNC_STATE_KEY,
 ];
 
 // The two keys the removed browser sync left on this device: its on or off flag and its merge base.

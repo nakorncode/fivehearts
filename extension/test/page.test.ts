@@ -9,7 +9,10 @@ import { ICONS_KEY } from "../src/icons.ts";
 import { COLUMNS_KEY } from "../src/table-columns.ts";
 import { RATING_CLASS } from "../src/hearts-control.ts";
 import { SETTINGS_KEY } from "../src/settings.ts";
-import { clearMessage } from "../src/library.ts";
+import { clearMessage, emptyLibrary, setHearts } from "../src/library.ts";
+import { SYNC_STATE_KEY } from "../src/sync-engine.ts";
+import { makePayload } from "../src/sync-rules.ts";
+import type { Reply, Request } from "../src/sync-protocol.ts";
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-page-"));
 
@@ -565,6 +568,214 @@ test("Reset everything brings the ask-before-clearing setting back to on", async
     await settle();
     assert.equal(window.localStorage.getItem(SETTINGS_KEY), null);
     assert.equal(document.querySelector<HTMLInputElement>("input.fivehearts-ask-clear")?.checked, true);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("with no extension answering the bridge, the page starts, the menu renders and the sync line says syncing", async () => {
+  // The menu draws after a turn of the event loop, so the click is followed by one.
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', {
+    url: "https://music.youtube.com/",
+    runScripts: "outside-only",
+  });
+  try {
+    const { window } = dom;
+    assert.doesNotThrow(() => window.eval(bundle));
+    const { document } = window;
+    (document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await settle();
+    (document.querySelector(".fivehearts-to-settings") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(document.querySelector(".fivehearts-sync-status")?.textContent, "Syncing...");
+  } finally {
+    dom.window.close();
+  }
+});
+
+// A window with a fake relay: every request the page posts is recorded and answered by `respond` on the next turn.
+function withFakeRelay(window: JSDOM["window"], respond: (request: Request) => Reply): Request[] {
+  const requests: Request[] = [];
+  const target = window as unknown as { postMessage: (message: unknown, origin: string) => void };
+  target.postMessage = (message: unknown) => {
+    const { source, id, request } = message as { source: string; id: string; request: Request };
+    if (source !== "fivehearts-page") {
+      return;
+    }
+    requests.push(request);
+    const reply = respond(request);
+    setTimeout(() => {
+      const event = new window.MessageEvent("message", { data: { source: "fivehearts-relay", id, reply } });
+      Object.defineProperty(event, "source", { value: window });
+      window.dispatchEvent(event);
+    }, 0);
+  };
+  return requests;
+}
+
+function cloudAt(version: number, data: string | null): (request: Request) => Reply {
+  return (request) => {
+    switch (request.type) {
+      case "status":
+        return { ok: true, configured: true, device: "Test PC" };
+      case "version":
+        return { ok: true, version };
+      case "read":
+        return { ok: true, version, data, time: null, by: null };
+      case "write":
+        return { ok: true, written: true };
+    }
+  };
+}
+
+const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+test("one heart makes no request until the tab is hidden, then one push; the interval, focus and storage events send none", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    const requests = withFakeRelay(window, cloudAt(0, null));
+    window.eval(bundle);
+    await wait(150);
+    assert.deepEqual(requests.map((request) => request.type), ["status", "version"]);
+
+    // Three one-second ticks of the plays interval, five focus events and a storage event of another key.
+    await wait(1100);
+    for (let count = 0; count < 5; count += 1) {
+      window.dispatchEvent(new window.Event("focus"));
+    }
+    window.dispatchEvent(new window.StorageEvent("storage", { key: "fivehearts.plays.v1" }));
+    window.document.body.appendChild(window.document.createElement("div"));
+    await wait(150);
+    assert.equal(requests.length, 2);
+
+    const heart = window.document.querySelector<HTMLButtonElement>('button[data-hearts="3"]');
+    assert.ok(heart);
+    heart.click();
+    heart.click();
+    await wait(150);
+    assert.equal(requests.length, 2, "the change waits for the push delay");
+
+    window.document.dispatchEvent(new window.Event("visibilitychange"));
+    await wait(150);
+    assert.deepEqual(requests.map((request) => request.type), ["status", "version", "status", "version", "write"]);
+    const write = requests[4];
+    assert.ok(write !== undefined && write.type === "write");
+    assert.equal(write.expected, 0);
+
+    window.dispatchEvent(new window.Event("pagehide"));
+    await wait(150);
+    assert.equal(requests.length, 5);
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 1, dirty: false });
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a fresh device with an empty library pulls the cloud copy, and pushes nothing afterwards", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: "https://music.youtube.com/", runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    const cloudLibrary = setHearts(emptyLibrary(), "abcdefghijk", "overall", 4, 100);
+    const requests = withFakeRelay(window, cloudAt(3, makePayload({ library: cloudLibrary, settings: { askBeforeClear: false } })));
+    window.eval(bundle);
+    await wait(150);
+    
+
+    const stored = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null") as { ratings: unknown };
+    assert.deepEqual(stored.ratings, { abcdefghijk: { overall: 4 } });
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? "null"), { askBeforeClear: false });
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 3, dirty: false });
+
+    window.dispatchEvent(new window.Event("pagehide"));
+    await wait(150);
+    assert.equal(requests.some((request) => request.type === "write"), false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a library of another tab and a settings change of another tab are read without marking the device dirty", async () => {
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: "https://music.youtube.com/", runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(SYNC_STATE_KEY, JSON.stringify({ base: 1, dirty: false }));
+    const requests = withFakeRelay(window, cloudAt(1, null));
+    window.eval(bundle);
+    await wait(150);
+
+    const remote = setHearts(emptyLibrary(), "abc123", "overall", 5, 100);
+    window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(remote));
+    window.localStorage.setItem(SETTINGS_KEY, JSON.stringify({ askBeforeClear: false }));
+    window.dispatchEvent(new window.StorageEvent("storage", { key: LIBRARY_KEY }));
+    window.dispatchEvent(new window.StorageEvent("storage", { key: SETTINGS_KEY }));
+    window.dispatchEvent(new window.Event("pagehide"));
+    await wait(150);
+
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 1, dirty: false });
+    assert.equal(requests.some((request) => request.type === "write"), false);
+    (window.document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await settle();
+    (window.document.querySelector(".fivehearts-to-settings") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(window.document.querySelector<HTMLInputElement>("input.fivehearts-ask-clear")?.checked, false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a library that could not be read sends no request and writes no sync state", async () => {
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: "https://music.youtube.com/", runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(LIBRARY_KEY, "{broken");
+    const requests = withFakeRelay(window, cloudAt(5, null));
+    window.eval(bundle);
+    window.dispatchEvent(new window.Event("focus"));
+    window.dispatchEvent(new window.Event("pagehide"));
+    await wait(150);
+
+    assert.deepEqual(requests, []);
+    assert.equal(window.localStorage.getItem(SYNC_STATE_KEY), null);
+    assert.equal(window.localStorage.getItem(LIBRARY_KEY), "{broken");
+    (window.document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await settle();
+    (window.document.querySelector(".fivehearts-to-settings") as HTMLButtonElement).click();
+    await settle();
+    assert.equal(window.document.querySelector(".fivehearts-sync-status")?.textContent, "Sync stopped: the saved ratings could not be read");
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("when storage refuses the cloud copy, the device is not recorded as synced", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: "https://music.youtube.com/", runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    const cloudLibrary = setHearts(emptyLibrary(), "abcdefghijk", "overall", 4, 100);
+    const requests = withFakeRelay(window, cloudAt(3, makePayload({ library: cloudLibrary, settings: { askBeforeClear: true } })));
+    const original = window.Storage.prototype.setItem;
+    window.Storage.prototype.setItem = function (key: string, value: string) {
+      if (key === LIBRARY_KEY) {
+        throw new Error("quota");
+      }
+      original.call(this, key, value);
+    };
+    window.eval(bundle);
+    await wait(150);
+
+    assert.equal(requests.some((request) => request.type === "read"), true);
+    assert.equal(window.localStorage.getItem(SYNC_STATE_KEY), null);
+    assert.equal(requests.some((request) => request.type === "write"), false);
   } finally {
     dom.window.close();
   }

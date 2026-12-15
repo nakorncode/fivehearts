@@ -36,7 +36,11 @@ import { createMenu, groupBottom } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
 import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, clearSyncLeftovers, typedMatches } from "./reset.ts";
-import { DEFAULT_SETTINGS, loadSettings, saveSettings, withAskBeforeClear, type Settings } from "./settings.ts";
+import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveSettings, withAskBeforeClear, type Settings } from "./settings.ts";
+import { createSyncDialog } from "./sync-dialog.ts";
+import { SYNC_STATE_KEY, createSyncEngine, parseSyncState } from "./sync-engine.ts";
+import { createBridge } from "./sync-protocol.ts";
+import type { Snapshot } from "./sync-rules.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
 import { createTableDialog } from "./table-dialog.ts";
@@ -195,6 +199,8 @@ export function startPage(): void {
       saveRefused = true;
       menu.status(NOT_SAVED);
     }
+    // Every change of the library is a change for the cloud sync, saved or not.
+    engine.markDirty();
   }
 
   // Another tab may have saved, for example while a question was open.
@@ -211,6 +217,8 @@ export function startPage(): void {
     ({ library: state.library, ok: state.ok } = load(store));
     state.category = readCategory(store, state.library);
     state.icons = readIcons(store);
+    // A cloud copy applied by another tab changes the settings too. Reading them marks nothing for the sync.
+    state.settings = readSettings(store);
     refreshAll();
   }
 
@@ -241,6 +249,7 @@ export function startPage(): void {
       saveSettings(store, next);
     }
     state.settings = next;
+    engine.markDirty();
     refreshAll();
   }
 
@@ -271,7 +280,7 @@ export function startPage(): void {
   // Deletes this device's ratings, categories, song details and play counts after the owner types the phrase.
   function resetEverything(): void {
     const answer = window.prompt(
-      "Type \"delete everything\" exactly to confirm.\n\nThis deletes every rating, category, song detail, date, category icon and column choice on this device. It cannot be undone.",
+      "Type \"delete everything\" exactly to confirm.\n\nThis deletes every rating, category, song detail, date, category icon and column choice on this device. It cannot be undone. The cloud copy is not deleted.",
     );
     if (!typedMatches(answer, EVERYTHING_PHRASE)) {
       menu.status(RESET_NOT_CONFIRMED_EVERYTHING);
@@ -438,8 +447,64 @@ export function startPage(): void {
     },
     settings: () => state.settings,
     setAskBeforeClear,
-    syncStatus: () => "Sync is off",
-    syncNow: () => {},
+    syncStatus: () => engine.status(),
+    syncNow: () => {
+      void engine.syncNow();
+    },
+  });
+
+  // Takes the library and settings of a cloud copy. They are saved but not marked dirty, so they are not pushed back.
+  // When storage refuses, the page still shows the cloud copy, the menu says it is not saved, and the error goes on to
+  // the engine, so that it does not record the device as synced.
+  function applyRemote(snapshot: Snapshot): void {
+    state.library = snapshot.library;
+    state.settings = snapshot.settings;
+    if (!categoryNames(state.library).includes(state.category)) {
+      state.category = CATEGORY;
+    }
+    let refused: unknown = null;
+    try {
+      if (store !== null) {
+        save(store, state.library, state.ok);
+        saveSettings(store, state.settings);
+      }
+    } catch (error) {
+      refused = error;
+      saveRefused = true;
+      menu.status(NOT_SAVED);
+    }
+    refreshAll();
+    if (refused !== null) {
+      throw refused;
+    }
+  }
+
+  // The cloud sync. Its requests go through the bridge to the extension's service worker; the token never reaches here.
+  const bridge = createBridge(window);
+  const syncDialog = createSyncDialog(document);
+  const engine = createSyncEngine({
+    request: (req) => bridge.request(req),
+    getSnapshot: () => ({ library: state.library, settings: state.settings }),
+    applyRemote,
+    askConflict: (info) => syncDialog.ask(info),
+    canSync: () => state.ok && store !== null,
+    loadState: () => {
+      try {
+        return parseSyncState(store?.getItem(SYNC_STATE_KEY));
+      } catch (error) {
+        // Storage was blocked; the device counts as new.
+        return null;
+      }
+    },
+    saveState: (next) => {
+      try {
+        store?.setItem(SYNC_STATE_KEY, JSON.stringify(next));
+      } catch (error) {
+        // Storage was blocked or full; the sync state is kept only until the page closes.
+      }
+    },
+    now: () => Date.now(),
+    onStatus: () => menu.refresh(),
   });
   // YouTube Music shows a selection checkbox in the row's fixed columns on hover, at the right edge. The rating group goes
   // before the first fixed column, so it does not sit under that checkbox. A row with no fixed column gets it at the end.
@@ -535,7 +600,13 @@ export function startPage(): void {
 
   // Another tab changed the library, the category or the icons, or cleared the storage (key null): read them again.
   window.addEventListener("storage", (event) => {
-    if (event.key === STORAGE_KEY || event.key === CATEGORY_KEY || event.key === ICONS_KEY || event.key === null) {
+    if (
+      event.key === STORAGE_KEY ||
+      event.key === CATEGORY_KEY ||
+      event.key === ICONS_KEY ||
+      event.key === SETTINGS_KEY ||
+      event.key === null
+    ) {
       reload();
     }
   });
@@ -565,4 +636,16 @@ export function startPage(): void {
       countPlay(detailsStore, sampled.play, Date.now());
     }
   }, 1000);
+
+  // The sync runs when the page opens, pulls again when the tab regains focus, and pushes when the tab is hidden or closed.
+  engine.start();
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      engine.hide();
+    } else {
+      engine.focus();
+    }
+  });
+  window.addEventListener("pagehide", () => engine.hide());
+  window.addEventListener("focus", () => engine.focus());
 }
