@@ -20,7 +20,7 @@ export type Request =
   | { type: "read" }
   | { type: "write"; expected: number; data: string };
 
-export type StatusReply = { ok: true; configured: boolean; device: string };
+export type StatusReply = { ok: true; configured: boolean; device: string; problem?: string };
 export type VersionReply = { ok: true; version: number };
 export type ReadReply = { ok: true; version: number; data: string | null; time: number | null; by: string | null };
 export type WriteReply = { ok: true; written: boolean };

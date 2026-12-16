@@ -39,6 +39,11 @@ last change and when the tab is hidden. When two devices changed, a dialog asks 
 it. Song details and play counts stay on each device. The token is held by the extension's service worker only; the
 page never sees it.
 
+If the cloud copy cannot be read, the Settings view shows a **Replace cloud copy** button, which writes this device's
+copy over it after you confirm. A copy from a newer version of the extension cannot be replaced: update the extension
+instead. When something is saved but cannot be used, the sync line says why: "Sync is off: the saved address is not on
+upstash.io" or "Sync is off: no token is saved".
+
 ## Commands
 
 | Command | What it does |

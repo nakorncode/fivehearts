@@ -39,6 +39,8 @@ async function settle(): Promise<void> {
 // A fake Upstash that follows the compare-and-set rules of the real cloud.
 class FakeCloud {
   configured = true;
+  // The problem the status reply gives when the saved config cannot sync; none when null.
+  problem: string | null = null;
   version = 0;
   data: string | null = null;
   time: number | null = START_MS;
@@ -76,7 +78,12 @@ class FakeCloud {
     }
     switch (req.type) {
       case "status":
-        return { ok: true, configured: this.configured, device: "Test PC" };
+        return {
+          ok: true,
+          configured: this.configured,
+          device: "Test PC",
+          ...(this.problem === null ? {} : { problem: this.problem }),
+        };
       case "version":
         return { ok: true, version: this.version };
       case "read":
@@ -290,6 +297,19 @@ test("with no URL and token saved, only the status request is sent and the menu 
   assert.deepEqual(cloud.calls, [{ type: "status" }]);
   assert.equal(engine.status(), "Sync is off");
   assert.deepEqual(env.stored, { base: 2, dirty: true, edit: 0 });
+});
+
+test("a status problem is shown after sync is off, and an empty problem leaves sync is off alone", async () => {
+  const { cloud, engine } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: false, edit: 0 } });
+  cloud.configured = false;
+  cloud.problem = "no token is saved";
+
+  await engine.syncNow();
+  assert.equal(engine.status(), "Sync is off: no token is saved");
+
+  cloud.problem = "";
+  await engine.syncNow();
+  assert.equal(engine.status(), "Sync is off");
 });
 
 test("when the library cannot be used, the engine sends no request at all, whatever triggers it", async () => {
@@ -863,6 +883,21 @@ for (const [name, answers] of [["push", []], ["merge", ["merge"]]] as const) {
     assert.equal(payload(env.local.library), payload((JSON.parse(written) as { library: Library }).library));
   });
 }
+
+test("Reset everything during the first write of a device keeps the state forgotten", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3) });
+  const held = gate();
+  cloud.holdOn = { type: "write", gate: held.promise };
+
+  const running = engine.syncNow();
+  await settle();
+  env.stored = null;
+  env.local = snapshot(emptyLibrary());
+  held.release();
+  await running;
+
+  assert.equal(env.stored, null);
+});
 
 test("a heart given while the conflict dialog is open survives Merge and is pushed", async () => {
   const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: true, edit: 0 }, answers: ["merge"] });

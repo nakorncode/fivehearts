@@ -68,6 +68,51 @@ test("with nothing saved every request but status is refused and fetch is never 
   assert.deepEqual(spy.calls, []);
 });
 
+test("status names the saved address when it is not on upstash.io, and the reply holds neither url nor token", async () => {
+  const spy = noFetch();
+  const badUrl = "https://fresh-owl-12345.example.com";
+  const reply = await run({ type: "status" }, { url: badUrl, token: TOKEN }, spy.fetchImpl);
+  assert.deepEqual(reply, {
+    ok: true,
+    configured: false,
+    device: "this device",
+    problem: "the saved address is not on upstash.io",
+  });
+  assert.equal(JSON.stringify(reply).includes(badUrl), false);
+  assert.equal(JSON.stringify(reply).includes(TOKEN), false);
+  assert.deepEqual(spy.calls, []);
+});
+
+test("status names the missing token when the address is on upstash.io but no token is saved", async () => {
+  const spy = noFetch();
+  const reply = await run({ type: "status" }, { url: URL_TEXT, token: "" }, spy.fetchImpl);
+  assert.deepEqual(reply, { ok: true, configured: false, device: "this device", problem: "no token is saved" });
+  assert.equal(JSON.stringify(reply).includes(URL_TEXT), false);
+  assert.deepEqual(spy.calls, []);
+});
+
+test("status names the address first when both the address is wrong and no token is saved", async () => {
+  const spy = noFetch();
+  const reply = await run({ type: "status" }, { url: "https://fresh-owl-12345.example.com", token: "" }, spy.fetchImpl);
+  assert.deepEqual(reply, {
+    ok: true,
+    configured: false,
+    device: "this device",
+    problem: "the saved address is not on upstash.io",
+  });
+  assert.deepEqual(spy.calls, []);
+});
+
+test("status gives no problem when nothing usable is saved, so the reply has no problem field", async () => {
+  const spy = noFetch();
+  for (const saved of [{ url: "", token: "" }, { url: "", token: TOKEN }]) {
+    const reply = await run({ type: "status" }, saved, spy.fetchImpl);
+    assert.deepEqual(reply, { ok: true, configured: false, device: "this device" });
+    assert.equal("problem" in reply, false);
+  }
+  assert.deepEqual(spy.calls, []);
+});
+
 test("a saved config without a token counts as not configured", async () => {
   const spy = noFetch();
   assert.deepEqual(await run({ type: "read" }, { url: URL_TEXT, token: "" }, spy.fetchImpl), {

@@ -149,6 +149,23 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     return { base: 0, dirty: songCount(library) > 0 || library.categories.length > 0, edit: 0 };
   }
 
+  // The stored state as a write begins. A device with none stores it first, so that a Reset everything during the
+  // write is seen there too.
+  function stateBeforeWrite(): SyncState | null {
+    const saved = deps.loadState();
+    if (saved !== null) {
+      return saved;
+    }
+    const first = readState();
+    try {
+      deps.saveState(first);
+    } catch (error) {
+      // A storage that refuses must not stop the write; saving its result reports the failure.
+      return null;
+    }
+    return first;
+  }
+
   // Records a finished write; before is the stored state when the write began. A state that was stored then and is
   // gone now was forgotten by Reset everything: it stays forgotten, so that the next sync pulls the cloud copy
   // instead of pushing the emptied library.
@@ -196,7 +213,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   // Returns true when another device wrote first, so the decision must run again.
   async function push(version: number): Promise<boolean> {
-    const before = deps.loadState();
+    const before = stateBeforeWrite();
     const write = await ask<WriteReply>({ type: "write", expected: version, data: makePayload(deps.getSnapshot()) });
     if (write === null) {
       return false;
@@ -243,7 +260,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return;
     }
     // The library is read again, because a change made while the dialog was open must not be lost by Merge or Keep.
-    const before = deps.loadState();
+    const before = stateBeforeWrite();
     const local = deps.getSnapshot();
     const result = resolveConflict(choice, local, cloud);
     deps.applyRemote(result.snapshot);
@@ -303,7 +320,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return;
     }
     if (!status.configured) {
-      setStatus(OFF);
+      const problem = status.problem;
+      setStatus(typeof problem === "string" && problem !== "" ? `${OFF}: ${problem}` : OFF);
       return;
     }
     for (let attempt = 0; attempt < MAX_ATTEMPTS; attempt += 1) {
@@ -349,7 +367,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       setStatus(NEWER);
       return;
     }
-    const before = deps.loadState();
+    const before = stateBeforeWrite();
     const write = await ask<WriteReply>({
       type: "write",
       expected: read.version,

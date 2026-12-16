@@ -1,10 +1,10 @@
 // The service worker's logic, without chrome APIs: turns a request into a reply and calls the database.
 // A reply never holds the token or the url.
 
-import { cloudFrom } from "./cloud.ts";
+import { cloudFrom, isUpstashUrl } from "./cloud.ts";
 import { isPlainObject } from "./library.ts";
 import { parsePayload } from "./sync-rules.ts";
-import type { Reply, Request } from "./sync-protocol.ts";
+import type { Reply, Request, StatusReply } from "./sync-protocol.ts";
 
 export const CLOUD_KEY = "fivehearts.cloud.v1";
 
@@ -28,6 +28,20 @@ export function isPageSender(
 
 const DEFAULT_DEVICE = "this device";
 const NOT_CONFIGURED = "sync is not configured";
+// Said by a status reply when something is saved but cannot be used. It never holds the saved text itself.
+const URL_PROBLEM = "the saved address is not on upstash.io";
+const TOKEN_PROBLEM = "no token is saved";
+
+// The reason a saved config cannot sync, or null when nothing is saved or the saved config is usable.
+function problemWith(url: string, token: string): string | null {
+  if (url !== "" && !isUpstashUrl(url)) {
+    return URL_PROBLEM;
+  }
+  if (url !== "" && token.trim() === "") {
+    return TOKEN_PROBLEM;
+  }
+  return null;
+}
 
 export async function handleRequest(
   request: Request,
@@ -44,7 +58,12 @@ export async function handleRequest(
     const cloud = cloudFrom({ url, token }, deps.fetchImpl);
 
     if (request.type === "status") {
-      return { ok: true, configured: cloud !== null, device };
+      const reply: StatusReply = { ok: true, configured: cloud !== null, device };
+      const problem = cloud === null ? problemWith(url, token) : null;
+      if (problem !== null) {
+        reply.problem = problem;
+      }
+      return reply;
     }
     if (cloud === null) {
       return { ok: false, error: NOT_CONFIGURED };
