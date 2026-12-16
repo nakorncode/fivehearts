@@ -37,7 +37,7 @@ import { appQueue, fetchEntries, playChoices } from "./play.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
 import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, clearSyncLeftovers, typedMatches } from "./reset.ts";
 import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveSettings, withAskBeforeClear, type Settings } from "./settings.ts";
-import { createSyncDialog } from "./sync-dialog.ts";
+import { createSyncDialog, songCount, songs } from "./sync-dialog.ts";
 import { SYNC_STATE_KEY, createSyncEngine, parseSyncState } from "./sync-engine.ts";
 import { createBridge } from "./sync-protocol.ts";
 import type { Snapshot } from "./sync-rules.ts";
@@ -450,6 +450,17 @@ export function startPage(): void {
     syncStatus: () => engine.status(),
     syncNow: () => {
       void engine.syncNow();
+    },
+    canReplaceCloud: () => engine.canReplace(),
+    replaceCloud: () => {
+      // The unreadable copy is lost for good, and other devices take the new one, so the owner sees how much this
+      // device holds and confirms before anything is written.
+      const question =
+        `Replace the cloud copy with this device's ratings and settings (${songs(songCount(state.library))})? ` +
+        "The unreadable copy is lost, and your other devices will sync to the new one.";
+      if (window.confirm(question)) {
+        void engine.replaceCloud();
+      }
     },
   });
 

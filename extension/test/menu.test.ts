@@ -57,6 +57,8 @@ function setup() {
     syncNow: () => {
       log.syncs += 1;
     },
+    canReplaceCloud: () => false,
+    replaceCloud: () => {},
     importText: () => {},
     showSongs: (...args: unknown[]) => {
       log.shows.push(args.length);

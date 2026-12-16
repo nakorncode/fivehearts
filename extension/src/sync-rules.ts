@@ -135,6 +135,25 @@ export function parsePayload(text: unknown): Snapshot | null {
   return { library, settings: { askBeforeClear } };
 }
 
+// True only for a copy that a newer version of the extension wrote: its format, or the version of its library, is a
+// number above 1.
+export function isNewerPayload(text: unknown): boolean {
+  if (typeof text !== "string") {
+    return false;
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return false;
+  }
+  if (!isPlainObject(parsed)) {
+    return false;
+  }
+  const newer = (value: unknown): boolean => typeof value === "number" && value > 1;
+  return newer(parsed.format) || (isPlainObject(parsed.library) && newer(parsed.library.version));
+}
+
 // A change is pushed this long after the last change of a burst.
 export const PUSH_DELAY_MS = 30000;
 // The tab pulls again on focus when the last pull is at least this old.

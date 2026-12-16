@@ -43,6 +43,10 @@ export type MenuPanelProps = {
   syncStatus: string;
   // Runs a sync now, from the Sync now button.
   onSyncNow: () => void;
+  // Whether the cloud copy is unreadable and can be replaced; the Settings view shows the Replace cloud copy button.
+  canReplaceCloud: boolean;
+  // Replaces the unreadable cloud copy, from the Replace cloud copy button.
+  onReplaceCloud: () => void;
 };
 
 // The strip of six preset buttons under a row; the current preset is pressed.
@@ -188,6 +192,15 @@ function settingsView(props: MenuPanelProps): VNode<any>[] {
       { type: "button", className: "fivehearts-item fivehearts-sync-now", onClick: () => props.onSyncNow() },
       "Sync now",
     ),
+    ...(props.canReplaceCloud
+      ? [
+          h(
+            "button",
+            { type: "button", className: "fivehearts-item fivehearts-sync-replace", onClick: () => props.onReplaceCloud() },
+            "Replace cloud copy",
+          ),
+        ]
+      : []),
     h(
       "button",
       { type: "button", className: "fivehearts-item fivehearts-export", onClick: () => props.onExport() },

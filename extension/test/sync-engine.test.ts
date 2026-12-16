@@ -388,7 +388,8 @@ test("an unreadable cloud copy on a pull applies nothing and keeps the state", a
 
   await engine.syncNow();
 
-  assert.equal(engine.status(), "Cloud copy is unreadable or from a newer version");
+  assert.equal(engine.status(), "Cloud copy is unreadable");
+  assert.equal(engine.canReplace(), true);
   assert.equal(env.applied.length, 0);
   assert.deepEqual(env.stored, { base: 2, dirty: false, edit: 0 });
 });
@@ -400,7 +401,8 @@ test("an unreadable cloud copy on a conflict asks nothing and writes nothing", a
 
   await engine.syncNow();
 
-  assert.equal(engine.status(), "Cloud copy is unreadable or from a newer version");
+  assert.equal(engine.status(), "Cloud copy is unreadable");
+  assert.equal(engine.canReplace(), true);
   assert.equal(env.asks.length, 0);
   assert.equal(cloud.writes().length, 0);
   assert.deepEqual(env.stored, { base: 2, dirty: true, edit: 0 });
@@ -989,7 +991,8 @@ test("a cloud copy in a newer format is neither applied nor overwritten", async 
 
   await engine.syncNow();
 
-  assert.equal(engine.status(), "Cloud copy is unreadable or from a newer version");
+  assert.equal(engine.status(), "Cloud copy is from a newer version: update the extension");
+  assert.equal(engine.canReplace(), false);
   assert.equal(env.applied.length, 0);
   assert.equal(cloud.writes().length, 0);
 
@@ -999,6 +1002,79 @@ test("a cloud copy in a newer format is neither applied nor overwritten", async 
   await clean.engine.syncNow();
   assert.equal(clean.env.applied.length, 0);
   assert.equal(clean.cloud.writes().length, 0);
+});
+
+test("an unreadable cloud copy can be replaced: the replace writes this device's copy on the version it read", async () => {
+  const local = library(SONG_A, 3);
+  const { cloud, engine, env } = setup({ local, stored: { base: 2, dirty: false, edit: 0 } });
+  cloud.version = 5;
+  cloud.data = "not a payload";
+  await engine.syncNow();
+  assert.equal(engine.canReplace(), true);
+
+  await engine.replaceCloud();
+
+  assert.deepEqual(
+    cloud.writes().map((call) => (call.type === "write" ? call.expected : -1)),
+    [5],
+  );
+  assert.equal(cloud.version, 6);
+  assert.equal(cloud.data, payload(local));
+  assert.deepEqual(env.stored, { base: 6, dirty: false, edit: 0 });
+  assert.equal(engine.status(), syncedText(START_MS));
+  assert.equal(engine.canReplace(), false);
+});
+
+test("a newer cloud copy cannot be replaced: replaceCloud sends no request at all", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: false, edit: 0 } });
+  cloud.version = 5;
+  cloud.data = JSON.stringify({ format: 2, library: {} });
+  await engine.syncNow();
+  assert.equal(engine.status(), "Cloud copy is from a newer version: update the extension");
+  assert.equal(engine.canReplace(), false);
+
+  const calls = cloud.calls.length;
+  await engine.replaceCloud();
+
+  assert.equal(cloud.calls.length, calls);
+  assert.equal(cloud.writes().length, 0);
+  assert.equal(env.applied.length, 0);
+  assert.equal(engine.status(), "Cloud copy is from a newer version: update the extension");
+});
+
+test("a replace refused by another device says to try again and leaves the copy as the other device wrote it", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: false, edit: 0 } });
+  cloud.version = 5;
+  cloud.data = "not a payload";
+  await engine.syncNow();
+  // Another device writes between the read and the write, so the replace is refused.
+  cloud.otherWrite = payload(library(SONG_B, 4));
+
+  await engine.replaceCloud();
+
+  assert.equal(cloud.writes().length, 1);
+  assert.equal(cloud.data, payload(library(SONG_B, 4)));
+  assert.equal(engine.status(), "Cloud changed again, try Sync now");
+  assert.equal(engine.canReplace(), false);
+  assert.deepEqual(env.stored, { base: 2, dirty: false, edit: 0 });
+});
+
+test("a copy that parses again before the replace is not overwritten: a normal sync runs instead", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: false, edit: 0 } });
+  cloud.version = 5;
+  cloud.data = "not a payload";
+  await engine.syncNow();
+  assert.equal(engine.canReplace(), true);
+  // Another device repairs the copy before the owner replaces it.
+  cloud.data = payload(library(SONG_B, 4));
+
+  await engine.replaceCloud();
+
+  assert.equal(cloud.writes().length, 0);
+  assert.equal(env.applied.length, 1);
+  assert.deepEqual(env.stored, { base: 5, dirty: false, edit: 0 });
+  assert.equal(engine.status(), syncedText(START_MS));
+  assert.equal(engine.canReplace(), false);
 });
 
 test("a failed push is not retried by a timer, and the status says when it is retried", async () => {

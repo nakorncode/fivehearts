@@ -47,6 +47,8 @@ async function withPanel(
     onSetIcon: (name, preset) => log.push(`set ${name} ${preset}`),
     syncStatus: "Sync is off",
     onSyncNow: () => log.push("sync now"),
+    canReplaceCloud: false,
+    onReplaceCloud: () => log.push("replace cloud"),
     ...props,
   };
   const container = doc.createElement("div");
@@ -381,6 +383,25 @@ test("Sync now calls onSyncNow once and no other callback", async () => {
     assert.equal(syncNow.textContent, "Sync now");
     syncNow.click();
     assert.deepEqual(log, ["sync now"]);
+  });
+});
+
+test("the Settings view shows Replace cloud copy under Sync now only when the copy can be replaced", async () => {
+  await withPanel({ view: "settings", canReplaceCloud: true }, ({ container }) => {
+    const replace = panelOf(container).querySelector<HTMLButtonElement>("button.fivehearts-sync-replace");
+    assert.equal(replace?.textContent, "Replace cloud copy");
+    assert.equal(replace?.previousElementSibling?.textContent, "Sync now");
+  });
+  await withPanel({ view: "settings", canReplaceCloud: false }, ({ container }) => {
+    assert.equal(panelOf(container).querySelector(".fivehearts-sync-replace"), null);
+  });
+});
+
+test("Replace cloud copy calls onReplaceCloud once and no other callback", async () => {
+  await withPanel({ view: "settings", canReplaceCloud: true }, ({ container, log }) => {
+    const replace = panelOf(container).querySelector<HTMLButtonElement>("button.fivehearts-sync-replace")!;
+    replace.click();
+    assert.deepEqual(log, ["replace cloud"]);
   });
 });
 

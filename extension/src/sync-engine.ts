@@ -6,6 +6,7 @@ import {
   createPushScheduler,
   decide,
   dueForFocusPull,
+  isNewerPayload,
   makePayload,
   parsePayload,
   resolveConflict,
@@ -68,13 +69,18 @@ export type SyncEngine = {
   focus(): void;
   hide(): void;
   syncNow(): Promise<void>;
+  // Whether the cloud copy is unreadable, not newer, and this device may replace it. Set by the status of a sync run.
+  canReplace(): boolean;
+  // Replaces an unreadable cloud copy with this device's copy. It does nothing unless canReplace() is true.
+  replaceCloud(): Promise<void>;
   status(): string;
 };
 
 const NOT_STARTED = "Sync not started";
 const SYNCING = "Syncing...";
 const OFF = "Sync is off";
-const UNREADABLE = "Cloud copy is unreadable or from a newer version";
+const UNREADABLE = "Cloud copy is unreadable";
+const NEWER = "Cloud copy is from a newer version: update the extension";
 const BLOCKED = "Sync stopped: the saved ratings could not be read";
 // Said after every failure, because a failed sync is not retried by a timer: only a trigger starts the next one.
 const RETRY = "retries on the next change or Sync now";
@@ -97,6 +103,8 @@ function clockText(ms: number): string {
 
 export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   let text = NOT_STARTED;
+  // True only while the status says the cloud copy is unreadable, so that replaceCloud may overwrite it.
+  let replaceable = false;
   let busy = false;
   // Set by a call made while a sync runs: one more sync runs after the current one ends.
   let again = false;
@@ -104,10 +112,21 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   let declined = false;
   let lastPullAt: number | null = null;
 
-  function setStatus(next: string): void {
-    if (next !== text) {
+  // Every status sets the replace flag: only the unreadable status turns it on, so each sync run starts with it off.
+  function setStatus(next: string, replace = false): void {
+    if (next !== text || replace !== replaceable) {
       text = next;
+      replaceable = replace;
       deps.onStatus();
+    }
+  }
+
+  // A copy that does not parse: one of a newer format cannot be replaced, any other copy can.
+  function unreadable(data: unknown): void {
+    if (isNewerPayload(data)) {
+      setStatus(NEWER);
+    } else {
+      setStatus(UNREADABLE, true);
     }
   }
 
@@ -157,7 +176,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     }
     const cloud = parsePayload(read.data);
     if (cloud === null) {
-      setStatus(UNREADABLE);
+      unreadable(read.data);
       return false;
     }
     // A change made here or in another tab during the read must not be replaced by the cloud copy.
@@ -193,7 +212,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     }
     const cloud = parsePayload(read.data);
     if (cloud === null) {
-      setStatus(UNREADABLE);
+      unreadable(read.data);
       return;
     }
     const shown = deps.getSnapshot();
@@ -299,6 +318,61 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     }
   }
 
+  // Reads the cloud copy again, because it may have changed since its status was set. It is overwritten only when it
+  // still does not parse and is not newer; a copy that parses now gets a normal sync instead.
+  async function replaceOnce(): Promise<void> {
+    setStatus(SYNCING);
+    const read = await ask<ReadReply>({ type: "read" });
+    if (read === null) {
+      return;
+    }
+    if (parsePayload(read.data) !== null) {
+      await runOnce();
+      return;
+    }
+    if (isNewerPayload(read.data)) {
+      setStatus(NEWER);
+      return;
+    }
+    const before = deps.loadState();
+    const write = await ask<WriteReply>({
+      type: "write",
+      expected: read.version,
+      data: makePayload(deps.getSnapshot()),
+    });
+    if (write === null) {
+      return;
+    }
+    if (!write.written) {
+      setStatus(AGAIN);
+      return;
+    }
+    saveWritten(read.version + 1, before);
+    setStatus(syncedText());
+  }
+
+  // Holds the same busy flag as syncNow, and runs a sync queued while it works, as syncNow does.
+  async function replaceCloud(): Promise<void> {
+    if (!replaceable || busy || !deps.canSync()) {
+      return;
+    }
+    busy = true;
+    try {
+      again = false;
+      declined = false;
+      await replaceOnce();
+      while (again && !declined) {
+        again = false;
+        declined = false;
+        await runOnce();
+      }
+    } catch (error) {
+      setStatus(failureText(error));
+    } finally {
+      busy = false;
+    }
+  }
+
   // Each change restarts the delay; the run after the delay is a sync.
   const scheduler = createPushScheduler({
     delayMs: deps.delayMs,
@@ -336,6 +410,10 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       scheduler.flush();
     },
     syncNow,
+    canReplace() {
+      return replaceable;
+    },
+    replaceCloud,
     status() {
       return text;
     },

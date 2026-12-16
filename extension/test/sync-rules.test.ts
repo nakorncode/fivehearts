@@ -5,6 +5,7 @@ import {
   resolveConflict,
   makePayload,
   parsePayload,
+  isNewerPayload,
   dueForFocusPull,
   createPushScheduler,
   FOCUS_PULL_MS,
@@ -196,6 +197,22 @@ test("parsePayload returns null for a payload of another format", () => {
 
 test("parsePayload returns null for a payload that is not text", () => {
   assert.equal(parsePayload(42), null);
+});
+
+test("isNewerPayload is true only for a JSON object whose format or library version is above 1", () => {
+  assert.equal(isNewerPayload('{"format":1,"library":{"version":2}}'), true);
+  assert.equal(isNewerPayload('{"format":1,"library":{"version":1}}'), false);
+  assert.equal(isNewerPayload('{"format":2,"library":{}}'), true);
+  assert.equal(isNewerPayload('{"format":3}'), true);
+  assert.equal(isNewerPayload('{"format":1,"library":{}}'), false);
+  assert.equal(isNewerPayload('{"format":0}'), false);
+  assert.equal(isNewerPayload('{"format":"2"}'), false);
+  assert.equal(isNewerPayload('{"library":{}}'), false);
+  assert.equal(isNewerPayload("[2]"), false);
+  assert.equal(isNewerPayload("42"), false);
+  assert.equal(isNewerPayload("not json {"), false);
+  assert.equal(isNewerPayload(42), false);
+  assert.equal(isNewerPayload(null), false);
 });
 
 test("parsePayload falls back to the default setting when it is not a boolean", () => {

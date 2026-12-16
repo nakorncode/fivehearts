@@ -36,6 +36,10 @@ export type MenuHost = {
   syncStatus: () => string;
   // Runs a sync now, from the Sync now button.
   syncNow: () => void;
+  // Whether the cloud copy is unreadable and can be replaced; read at each refresh.
+  canReplaceCloud: () => boolean;
+  // Replaces the unreadable cloud copy, from the Replace cloud copy button.
+  replaceCloud: () => void;
 };
 
 export type Menu = {
@@ -127,6 +131,8 @@ export function createMenu(host: MenuHost): Menu {
   const askBeforeClear = signal(true);
   // The cloud sync line shown in Settings, read by refresh.
   const syncText = signal("");
+  // Whether the cloud copy can be replaced, read by refresh and shown by the Replace cloud copy button.
+  const replaceable = signal(false);
 
   const logo = button("fivehearts-logo", "", () => show(!isOpen.value), "Open the fivehearts menu");
   logo.setAttribute("aria-expanded", "false");
@@ -191,6 +197,8 @@ export function createMenu(host: MenuHost): Menu {
       onAskBeforeClear: (value) => host.setAskBeforeClear(value),
       syncStatus: syncText.value,
       onSyncNow: () => host.syncNow(),
+      canReplaceCloud: replaceable.value,
+      onReplaceCloud: () => host.replaceCloud(),
       hidden: !isOpen.value,
     });
     return panel;
@@ -250,6 +258,11 @@ export function createMenu(host: MenuHost): Menu {
     const sync = host.syncStatus();
     if (syncText.value !== sync) {
       syncText.value = sync;
+    }
+    // The replace flag is read on every refresh too; its signal changes only when the value does.
+    const canReplace = host.canReplaceCloud();
+    if (replaceable.value !== canReplace) {
+      replaceable.value = canReplace;
     }
     const signature = JSON.stringify([names, active, icons]);
     if (signature !== drawn) {

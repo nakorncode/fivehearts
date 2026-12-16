@@ -226,6 +226,6 @@ export function createSyncDialog(doc: Document): SyncDialog {
 }
 
 // "1 song", "12 songs".
-function songs(count: number): string {
+export function songs(count: number): string {
   return `${count} ${count === 1 ? "song" : "songs"}`;
 }

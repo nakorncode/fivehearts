@@ -656,6 +656,39 @@ function cloudAt(version: number, data: string | null): (request: Request) => Re
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+test("Replace cloud copy asks first: a declined confirmation sends no write", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM("<!doctype html><html><body>" + SPARKLE_ROW + "</body></html>", { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    const requests = withFakeRelay(window, cloudAt(5, "not a payload"));
+    const asked: string[] = [];
+    window.confirm = (message?: string) => {
+      asked.push(message ?? "");
+      return false;
+    };
+    window.eval(bundle);
+    await wait(150);
+    assert.deepEqual(requests.map((request) => request.type), ["status", "version", "read"]);
+
+    const { document } = window;
+    (document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+    await wait(50);
+    (document.querySelector(".fivehearts-to-settings") as HTMLButtonElement).click();
+    await wait(50);
+    assert.equal(document.querySelector(".fivehearts-sync-status")?.textContent, "Cloud copy is unreadable");
+    const replace = document.querySelector<HTMLButtonElement>("button.fivehearts-sync-replace");
+    assert.ok(replace);
+    replace.click();
+    await wait(150);
+
+    assert.deepEqual(asked, ["Replace the cloud copy with this device's ratings and settings (0 songs)? The unreadable copy is lost, and your other devices will sync to the new one."]);
+    assert.deepEqual(requests.map((request) => request.type), ["status", "version", "read"]);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("one heart makes no request until the tab is hidden, then one push; the interval, focus and storage events send none", async () => {
   const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
   const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
