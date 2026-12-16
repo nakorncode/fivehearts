@@ -303,6 +303,29 @@ test("Decide later changes nothing on either side and leaves the sync paused", a
   assert.deepEqual((await storedLibrary(laptop.page))?.ratings, { [SPARKLE_ID]: { overall: 4 } });
 });
 
+test("a change made just before the page closes reaches the database, and the next open shows no conflict", async () => {
+  const fake = await newFake();
+  const laptop = await configuredDevice(fake, "laptop-a");
+  await heartButton(laptop.page, 4, SPARKLE).click();
+  // No wait for the push delay: the page closes at once, so only the close path can send the change.
+  await laptop.page.close({ runBeforeUnload: true });
+
+  await fake.waitFor(() => cloudVersion(fake) === 1);
+  assert.equal(cloudField(fake, "by"), "laptop-a");
+  assert.equal(cloudPayload(fake).library.ratings[SPARKLE_ID]?.overall, 4);
+
+  const next = await laptop.context.newPage();
+  await next.goto(PLAYLIST_URL);
+  await next.locator("#fivehearts-hearts").waitFor({ state: "attached" });
+  await openSettings(next);
+  await syncLine(next)
+    .filter({ hasText: /^Synced \d\d:\d\d$/ })
+    .waitFor();
+  assert.equal(await next.locator("#fivehearts-sync-dialog").count(), 0);
+  assert.equal(await isSolid(heartButton(next, 4, SPARKLE)), true);
+  assert.equal(cloudVersion(fake), 1);
+});
+
 test("with no settings saved, the status reads Sync is off and nothing is sent", async () => {
   const fake = await newFake();
   const device = await launchDevice(fake);

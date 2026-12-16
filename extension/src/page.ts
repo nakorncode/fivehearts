@@ -495,6 +495,7 @@ export function startPage(): void {
   const syncDialog = createSyncDialog(document);
   const engine = createSyncEngine({
     request: (req) => bridge.request(req),
+    sendOnClose: (req) => bridge.sendOnClose(req),
     getSnapshot: () => ({ library: state.library, settings: state.settings }),
     applyRemote,
     askConflict: (info) => syncDialog.ask(info),
@@ -664,6 +665,14 @@ export function startPage(): void {
       engine.focus();
     }
   });
-  window.addEventListener("pagehide", () => engine.hide());
+  // A page that closes sends its pending write at once; the answer cannot be waited for.
+  window.addEventListener("pagehide", () => engine.close());
+  // A page restored from the back/forward cache never heard the answer of its close write. It syncs at once, so that
+  // the copy is adopted before a new change makes the two differ.
+  window.addEventListener("pageshow", (event) => {
+    if (event.persisted) {
+      void engine.syncNow();
+    }
+  });
   window.addEventListener("focus", () => engine.focus());
 }

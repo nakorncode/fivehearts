@@ -3,6 +3,8 @@
 
 export const PAGE_SOURCE = "fivehearts-page";
 export const RELAY_SOURCE = "fivehearts-relay";
+// A write the page sends while it closes: a DOM event, so that it reaches the relay of the other world synchronously.
+export const CLOSE_EVENT = "fivehearts-close-write";
 
 // The longest library text a write may carry.
 const MAX_DATA_CHARS = 5_000_000;
@@ -86,6 +88,29 @@ export function installRelay(win: Window, send: (request: Request) => Promise<un
       () => post({ ok: false, error: UNAVAILABLE }),
     );
   });
+  // A write the page sends as it closes. The page does not wait for its answer, so it is sent at once and its result
+  // is dropped. If it is lost, the change stays dirty on this device and the next visit syncs it.
+  win.addEventListener(CLOSE_EVENT, (event: Event) => {
+    const detail: unknown = (event as CustomEvent<unknown>).detail;
+    if (typeof detail !== "string") {
+      return;
+    }
+    let value: unknown;
+    try {
+      value = JSON.parse(detail);
+    } catch (error) {
+      return;
+    }
+    const request = parseRequest(value);
+    if (request === null || request.type !== "write") {
+      return;
+    }
+    try {
+      void Promise.resolve(send(request)).catch(() => {});
+    } catch (error) {
+      // Sending failed at once; nothing is saved here, as for a lost write.
+    }
+  });
 }
 
 function isReply(value: unknown): value is Reply {
@@ -99,7 +124,10 @@ function isReply(value: unknown): value is Reply {
 export function createBridge(
   win: Window,
   options: { timeoutMs?: number } = {},
-): { request(req: Request): Promise<Reply> } {
+): {
+  request(req: Request): Promise<Reply>;
+  sendOnClose(req: Extract<Request, { type: "write" }>): void;
+} {
   const timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   let counter = 0;
   // Two bridges in one window must not answer each other's requests.
@@ -126,6 +154,12 @@ export function createBridge(
         timer = setTimeout(() => finish({ ok: false, error: NO_ANSWER }), timeoutMs);
         win.postMessage({ source: PAGE_SOURCE, id, request: req }, win.location.origin);
       });
+    },
+    // Synchronous: the relay receives the event before this returns. No answer is awaited.
+    sendOnClose(req: Extract<Request, { type: "write" }>): void {
+      // The window's own constructor, so that the event is an event of that window.
+      const EventOfWindow = (win as Window & typeof globalThis).CustomEvent;
+      win.dispatchEvent(new EventOfWindow(CLOSE_EVENT, { detail: JSON.stringify(req) }));
     },
   };
 }

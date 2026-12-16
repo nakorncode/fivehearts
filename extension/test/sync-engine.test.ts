@@ -150,9 +150,18 @@ function setup(options: SetupOptions = {}) {
     storeFails: false,
     // Runs inside the conflict dialog, before the owner's answer is returned.
     duringAsk: null as (() => void) | null,
+    // The writes sent as the page closes, and whether sending them fails.
+    closeSends: [] as Request[],
+    closeFails: false,
   };
   const engine: SyncEngine = createSyncEngine({
     request: (req) => cloud.request(req),
+    sendOnClose: (req) => {
+      if (env.closeFails) {
+        throw new Error("gone");
+      }
+      env.closeSends.push(req);
+    },
     getSnapshot: () => env.local,
     applyRemote: (next) => {
       env.applied.push(next);
@@ -183,6 +192,94 @@ function setup(options: SetupOptions = {}) {
   });
   return { cloud, timers, env, engine };
 }
+
+test("close sends the pending write with the base as expected, when the device is dirty and can sync", () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: true, edit: 1 } });
+
+  engine.close();
+
+  assert.deepEqual(env.closeSends, [{ type: "write", expected: 2, data: payload(library(SONG_A, 3)) }]);
+  assert.deepEqual(cloud.calls, []);
+  assert.deepEqual(env.stored, { base: 2, dirty: true, edit: 1 });
+});
+
+test("close sends nothing when the device is clean, or when the library cannot be used", () => {
+  const clean = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: false, edit: 1 } });
+  clean.engine.close();
+  const blocked = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: true, edit: 1 } });
+  blocked.env.canSync = false;
+  blocked.engine.close();
+
+  assert.deepEqual(clean.env.closeSends, []);
+  assert.deepEqual(blocked.env.closeSends, []);
+});
+
+test("close never throws, even when the send fails, and saves nothing", () => {
+  const { env, engine } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: true, edit: 1 } });
+  env.closeFails = true;
+
+  assert.doesNotThrow(() => engine.close());
+  assert.deepEqual(env.stored, { base: 2, dirty: true, edit: 1 });
+});
+
+test("decision conflict with an identical cloud copy (the close write landed): synced, no dialog, nothing written", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 1, dirty: true, edit: 4 } });
+  cloud.version = 2;
+  cloud.data = payload(library(SONG_A, 3));
+
+  await engine.syncNow();
+
+  assert.deepEqual(env.asks, []);
+  assert.deepEqual(cloud.writes(), []);
+  assert.deepEqual(env.stored, { base: 2, dirty: false, edit: 4 });
+  assert.equal(engine.status(), syncedText(START_MS));
+});
+
+test("identical cloud copy, edit moved during the read: adopted with no dialog, and the device stays dirty", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 1, dirty: true, edit: 4 } });
+  cloud.version = 2;
+  cloud.data = payload(library(SONG_A, 3));
+  let release = (): void => {};
+  cloud.holdOn = { type: "read", gate: new Promise<void>((resolve) => (release = resolve)) };
+
+  const run = engine.syncNow();
+  await settle();
+  // Another tab saves a change that this tab has not read yet.
+  env.stored = { base: 1, dirty: true, edit: 5 };
+  release();
+  await run;
+
+  assert.deepEqual(env.asks, []);
+  assert.deepEqual(cloud.writes(), []);
+  assert.deepEqual(env.stored, { base: 2, dirty: true, edit: 5 });
+});
+
+test("identical cloud copy, the state removed by Reset during the read: it stays removed", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 1, dirty: true, edit: 4 } });
+  cloud.version = 2;
+  cloud.data = payload(library(SONG_A, 3));
+  let release = (): void => {};
+  cloud.holdOn = { type: "read", gate: new Promise<void>((resolve) => (release = resolve)) };
+
+  const run = engine.syncNow();
+  await settle();
+  env.stored = null;
+  release();
+  await run;
+
+  assert.equal(env.stored, null);
+});
+
+test("decision conflict with a different cloud copy still asks the owner", async () => {
+  const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 1, dirty: true, edit: 4 }, answers: [null] });
+  cloud.version = 2;
+  cloud.data = payload(library(SONG_B, 4));
+
+  await engine.syncNow();
+
+  assert.equal(env.asks.length, 1);
+  assert.deepEqual(cloud.writes(), []);
+});
 
 test("with no URL and token saved, only the status request is sent and the menu says sync is off", async () => {
   const { cloud, engine, env } = setup({ local: library(SONG_A, 3), stored: { base: 2, dirty: true, edit: 0 } });
@@ -889,6 +986,7 @@ test("a pull never marks the device dirty or arms a push, so two engines on shar
     const local = { value: snapshot(emptyLibrary()) };
     const engine = createSyncEngine({
       request: (req) => cloud.request(req),
+      sendOnClose: () => {},
       getSnapshot: () => local.value,
       applyRemote: (next) => {
         local.value = next;
@@ -930,6 +1028,7 @@ test("two engines on shared storage that both push settle with one write and no 
   const make = () =>
     createSyncEngine({
       request: (req) => cloud.request(req),
+      sendOnClose: () => {},
       getSnapshot: () => snapshot(lib),
       applyRemote: () => {},
       askConflict: async () => null,

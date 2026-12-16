@@ -45,6 +45,8 @@ export function parseSyncState(value: unknown): SyncState | null {
 
 export type SyncEngineDeps = {
   request(req: Request): Promise<Reply>;
+  // Sends a write as the page closes. Nothing is awaited: the answer never reaches this device.
+  sendOnClose(req: Extract<Request, { type: "write" }>): void;
   getSnapshot(): Snapshot;
   // Replaces the page's library and settings and saves them. It does not mark the engine dirty.
   applyRemote(snapshot: Snapshot): void;
@@ -68,6 +70,8 @@ export type SyncEngine = {
   start(): void;
   focus(): void;
   hide(): void;
+  // Called as the page closes: sends the pending write without waiting for it. It saves nothing and never throws.
+  close(): void;
   syncNow(): Promise<void>;
   // Whether the cloud copy is unreadable, not newer, and this device may replace it. Set by the status of a sync run.
   canReplace(): boolean;
@@ -206,6 +210,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   }
 
   async function conflict(): Promise<void> {
+    const atRead = deps.loadState();
     const read = await ask<ReadReply>({ type: "read" });
     if (read === null) {
       return;
@@ -213,6 +218,16 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     const cloud = parsePayload(read.data);
     if (cloud === null) {
       unreadable(read.data);
+      return;
+    }
+    // This device's own close write may have landed although its reply never came back. Then the cloud copy is this
+    // device's copy, so there is nothing to decide: the device is synced and no dialog is shown.
+    const localCopy = parsePayload(makePayload(deps.getSnapshot()));
+    if (localCopy !== null && makePayload(localCopy) === makePayload(cloud)) {
+      // Recorded as a write of this device: a change made during the read stays dirty, and a state that Reset
+      // removed stays removed.
+      saveWritten(read.version, atRead);
+      setStatus(syncedText());
       return;
     }
     const shown = deps.getSnapshot();
@@ -408,6 +423,21 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     },
     hide() {
       scheduler.flush();
+    },
+    close() {
+      try {
+        if (!deps.canSync()) {
+          return;
+        }
+        const state = readState();
+        if (!state.dirty) {
+          return;
+        }
+        // Compare-and-set: a cloud copy that is newer than the base refuses the write, so nothing is overwritten.
+        deps.sendOnClose({ type: "write", expected: state.base, data: makePayload(deps.getSnapshot()) });
+      } catch (error) {
+        // A close must never throw. The change stays dirty on this device, so the next visit syncs it.
+      }
     },
     syncNow,
     canReplace() {

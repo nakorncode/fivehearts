@@ -1,7 +1,7 @@
 import { test, mock } from "node:test";
 import assert from "node:assert/strict";
 import { JSDOM } from "jsdom";
-import { PAGE_SOURCE, RELAY_SOURCE, createBridge, installRelay, parseRequest, type Request } from "../src/sync-protocol.ts";
+import { CLOSE_EVENT, PAGE_SOURCE, RELAY_SOURCE, createBridge, installRelay, parseRequest, type Request } from "../src/sync-protocol.ts";
 
 const ORIGIN = "https://music.youtube.com";
 const MAX_DATA = 5_000_000;
@@ -204,4 +204,55 @@ test("installRelay answers extension unavailable when sending fails or returns n
   for (const [env, id] of [[failing, "x"], [silent, "y"], [throwing, "z"]] as const) {
     assert.deepEqual(env.posted[0]!.message, { source: RELAY_SOURCE, id, reply: { ok: false, error: "extension unavailable" } });
   }
+});
+
+test("sendOnClose reaches the relay's send synchronously, before it returns, and posts nothing back", () => {
+  const seen: Request[] = [];
+  const env = relayEnv(async (request) => {
+    seen.push(request);
+    return { ok: true, written: true };
+  });
+  createBridge(env.win).sendOnClose({ type: "write", expected: 3, data: "{}" });
+  assert.deepEqual(seen, [{ type: "write", expected: 3, data: "{}" }]);
+  assert.deepEqual(env.posted, []);
+});
+
+test("sendOnClose ignores a send that fails or throws, and does not reject", async () => {
+  const failing = relayEnv(async () => {
+    throw new Error("Could not establish connection");
+  });
+  createBridge(failing.win).sendOnClose({ type: "write", expected: 0, data: "" });
+  const throwing = relayEnv(() => {
+    throw new Error("sync throw");
+  });
+  createBridge(throwing.win).sendOnClose({ type: "write", expected: 0, data: "" });
+  await tick();
+  assert.deepEqual(failing.posted, []);
+  assert.deepEqual(throwing.posted, []);
+});
+
+test("the close listener sends only a valid write given as a string, and ignores everything else", async () => {
+  const seen: Request[] = [];
+  const env = relayEnv(async (request) => {
+    seen.push(request);
+    return { ok: true, version: 1 };
+  });
+  const fire = (detail: unknown): void => {
+    const EventOfWindow = (env.win as Window & typeof globalThis).CustomEvent;
+    env.win.dispatchEvent(new EventOfWindow(CLOSE_EVENT, { detail }));
+  };
+  fire({ type: "write", expected: 1, data: "{}" });
+  fire(42);
+  fire(null);
+  fire("{not json");
+  fire(JSON.stringify({ type: "read" }));
+  fire(JSON.stringify({ type: "status" }));
+  fire(JSON.stringify({ type: "write", expected: 1, data: "{}", extra: true }));
+  fire(JSON.stringify({ type: "write", expected: -1, data: "{}" }));
+  fire(JSON.stringify({ type: "write", expected: 1, data: 5 }));
+  assert.deepEqual(seen, []);
+  fire(JSON.stringify({ type: "write", expected: 2, data: "{}" }));
+  assert.deepEqual(seen, [{ type: "write", expected: 2, data: "{}" }]);
+  await tick();
+  assert.deepEqual(env.posted, []);
 });

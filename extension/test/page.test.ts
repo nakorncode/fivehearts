@@ -9,6 +9,7 @@ import { ICONS_KEY } from "../src/icons.ts";
 import { COLUMNS_KEY } from "../src/table-columns.ts";
 import { RATING_CLASS } from "../src/hearts-control.ts";
 import { SETTINGS_KEY } from "../src/settings.ts";
+import { CLOSE_EVENT } from "../src/sync-protocol.ts";
 import { clearMessage, emptyLibrary, setHearts } from "../src/library.ts";
 import { SYNC_STATE_KEY } from "../src/sync-engine.ts";
 import { makePayload } from "../src/sync-rules.ts";
@@ -727,6 +728,58 @@ test("one heart makes no request until the tab is hidden, then one push; the int
     await wait(150);
     assert.equal(requests.length, 5);
     assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 1, dirty: false, edit: 1 });
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("pagehide sends a pending change as a close event at once, through the bridge, and keeps the device dirty", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    const requests = withFakeRelay(window, cloudAt(0, null));
+    window.eval(bundle);
+    await wait(150);
+    const closes: unknown[] = [];
+    window.addEventListener(CLOSE_EVENT, (event) => closes.push((event as CustomEvent<unknown>).detail));
+    const heart = window.document.querySelector<HTMLButtonElement>('button[data-hearts="3"]');
+    assert.ok(heart);
+    heart.click();
+    heart.click();
+    await wait(150);
+
+    window.dispatchEvent(new window.Event("pagehide"));
+    assert.equal(closes.length, 1);
+    const sent = JSON.parse(String(closes[0])) as { type: string; expected: number };
+    assert.equal(sent.type, "write");
+    assert.equal(sent.expected, 0);
+    await wait(150);
+    assert.equal(requests.some((request) => request.type === "write"), false);
+    assert.equal((JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null") as { dirty: boolean }).dirty, true);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a page restored from the back/forward cache syncs at once, and a first show does not sync again", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    const requests = withFakeRelay(window, cloudAt(0, null));
+    window.eval(bundle);
+    await wait(150);
+    const versions = () => requests.filter((request) => request.type === "version").length;
+    const started = versions();
+
+    window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: false }));
+    await wait(150);
+    assert.equal(versions(), started);
+
+    window.dispatchEvent(new window.PageTransitionEvent("pageshow", { persisted: true }));
+    await wait(150);
+    assert.equal(versions(), started + 1);
   } finally {
     dom.window.close();
   }
