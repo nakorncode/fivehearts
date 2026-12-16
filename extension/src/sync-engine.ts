@@ -16,7 +16,8 @@ import { songCount, type ConflictInfo } from "./sync-dialog.ts";
 
 // The device's sync state: the cloud version this device last synced (its base) and whether it has changes since.
 export const SYNC_STATE_KEY = "fivehearts.syncstate.v1";
-export type SyncState = { base: number; dirty: boolean };
+// `edit` counts the changes saved to the storage by any tab, so that a change made by another tab during a write is seen.
+export type SyncState = { base: number; dirty: boolean; edit: number };
 
 // A stored state that is not an object with a whole-number base and a boolean dirty flag is treated as absent.
 export function parseSyncState(value: unknown): SyncState | null {
@@ -32,11 +33,13 @@ export function parseSyncState(value: unknown): SyncState | null {
   if (parsed === null || typeof parsed !== "object") {
     return null;
   }
-  const { base, dirty } = parsed as { base?: unknown; dirty?: unknown };
+  const { base, dirty, edit } = parsed as { base?: unknown; dirty?: unknown; edit?: unknown };
   if (typeof base !== "number" || !Number.isSafeInteger(base) || base < 0 || typeof dirty !== "boolean") {
     return null;
   }
-  return { base, dirty };
+  // A state saved before the counter existed, or with a counter that is not usable, counts from 0.
+  const counted = typeof edit === "number" && Number.isSafeInteger(edit) && edit >= 0 ? edit : 0;
+  return { base, dirty, edit: counted };
 }
 
 export type SyncEngineDeps = {
@@ -100,8 +103,6 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
   // Set when the owner chose Decide later: a call made while the dialog was open must not ask again at once.
   let declined = false;
   let lastPullAt: number | null = null;
-  // Counts the changes made on this page, so that a change made during a push keeps the device dirty.
-  let edits = 0;
 
   function setStatus(next: string): void {
     if (next !== text) {
@@ -122,7 +123,19 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return saved;
     }
     const library = deps.getSnapshot().library;
-    return { base: 0, dirty: songCount(library) > 0 || library.categories.length > 0 };
+    return { base: 0, dirty: songCount(library) > 0 || library.categories.length > 0, edit: 0 };
+  }
+
+  // Records a finished write; before is the stored state when the write began. A state that was stored then and is
+  // gone now was forgotten by Reset everything: it stays forgotten, so that the next sync pulls the cloud copy
+  // instead of pushing the emptied library.
+  function saveWritten(base: number, before: SyncState | null): void {
+    const current = deps.loadState();
+    if (before !== null && current === null) {
+      return;
+    }
+    const edit = current?.edit ?? 0;
+    deps.saveState({ base, dirty: edit !== (before?.edit ?? 0), edit });
   }
 
   // Asks the service worker. A failure reply sets the failure status and returns null.
@@ -137,7 +150,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
 
   // Returns true when this device changed while the cloud copy was read, so the decision must run again.
   async function pull(): Promise<boolean> {
-    const mark = edits;
+    const mark = readState().edit;
     const read = await ask<ReadReply>({ type: "read" });
     if (read === null) {
       return false;
@@ -148,18 +161,19 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return false;
     }
     // A change made here or in another tab during the read must not be replaced by the cloud copy.
-    if (edits !== mark || readState().dirty) {
+    const current = readState();
+    if (current.edit !== mark || current.dirty) {
       return true;
     }
     deps.applyRemote(cloud);
-    deps.saveState({ base: read.version, dirty: false });
+    deps.saveState({ base: read.version, dirty: false, edit: current.edit });
     setStatus(syncedText());
     return false;
   }
 
   // Returns true when another device wrote first, so the decision must run again.
   async function push(version: number): Promise<boolean> {
-    const mark = edits;
+    const before = deps.loadState();
     const write = await ask<WriteReply>({ type: "write", expected: version, data: makePayload(deps.getSnapshot()) });
     if (write === null) {
       return false;
@@ -167,7 +181,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
     if (!write.written) {
       return true;
     }
-    deps.saveState({ base: version + 1, dirty: edits !== mark });
+    saveWritten(version + 1, before);
     setStatus(syncedText());
     return false;
   }
@@ -195,12 +209,12 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       return;
     }
     // The library is read again, because a change made while the dialog was open must not be lost by Merge or Keep.
+    const before = deps.loadState();
     const local = deps.getSnapshot();
-    const mark = edits;
     const result = resolveConflict(choice, local, cloud);
     deps.applyRemote(result.snapshot);
     if (!result.push) {
-      deps.saveState({ base: read.version, dirty: false });
+      deps.saveState({ base: read.version, dirty: false, edit: readState().edit });
       setStatus(syncedText());
       return;
     }
@@ -217,7 +231,7 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
       setStatus(AGAIN);
       return;
     }
-    deps.saveState({ base: read.version + 1, dirty: edits !== mark });
+    saveWritten(read.version + 1, before);
     setStatus(syncedText());
   }
 
@@ -301,8 +315,8 @@ export function createSyncEngine(deps: SyncEngineDeps): SyncEngine {
         if (!deps.canSync()) {
           return;
         }
-        edits += 1;
-        deps.saveState({ base: readState().base, dirty: true });
+        const current = readState();
+        deps.saveState({ base: current.base, dirty: true, edit: current.edit + 1 });
         scheduler.touch();
       } catch (error) {
         setStatus(failureText(error));

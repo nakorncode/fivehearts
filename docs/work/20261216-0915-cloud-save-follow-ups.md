@@ -28,7 +28,7 @@ The review of cloud save left four edge cases (P57): a change can stay unpushed 
 
 ## Tasks
 
-- [ ] T1 Two tabs. Files: `extension/src/sync-engine.ts`, its test. Check: `check`.
+- [x] T1 Two tabs. Files: `extension/src/sync-engine.ts`, its test. Check: `check`.
 - [ ] T2 Replace a corrupt copy. Files: `sync-rules.ts`, `sync-engine.ts`, `menu.ts`, `menu-panel.ts`, `page.ts`, tests. Check: `check`.
 - [ ] T3 Push at close. Files: `sync-protocol.ts`, `relay.ts` path, `sync-engine.ts`, `page.ts`, tests, `e2e/sync.test.ts`. Check: `check`, `e2e`.
 - [ ] T4 Say why sync is off. Files: `sync-protocol.ts`, `worker-core.ts`, `sync-engine.ts`, tests. Check: `check`.

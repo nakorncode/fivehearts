@@ -693,7 +693,7 @@ test("one heart makes no request until the tab is hidden, then one push; the int
     window.dispatchEvent(new window.Event("pagehide"));
     await wait(150);
     assert.equal(requests.length, 5);
-    assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 1, dirty: false });
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 1, dirty: false, edit: 1 });
   } finally {
     dom.window.close();
   }
@@ -713,7 +713,7 @@ test("a fresh device with an empty library pulls the cloud copy, and pushes noth
     const stored = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null") as { ratings: unknown };
     assert.deepEqual(stored.ratings, { abcdefghijk: { overall: 4 } });
     assert.deepEqual(JSON.parse(window.localStorage.getItem(SETTINGS_KEY) ?? "null"), { askBeforeClear: false });
-    assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 3, dirty: false });
+    assert.deepEqual(JSON.parse(window.localStorage.getItem(SYNC_STATE_KEY) ?? "null"), { base: 3, dirty: false, edit: 0 });
 
     window.dispatchEvent(new window.Event("pagehide"));
     await wait(150);
