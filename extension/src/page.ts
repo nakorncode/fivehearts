@@ -507,12 +507,19 @@ export function startPage(): void {
     onStatus: () => menu.refresh(),
   });
   // YouTube Music shows a selection checkbox in the row's fixed columns on hover, at the right edge. The rating group goes
-  // before the first fixed column, so it does not sit under that checkbox. A row with no fixed column gets it at the end.
+  // before the first fixed column, so it does not sit under that checkbox. A row with no fixed column gets it at the end. The
+  // columns can be rendered after the group was added, so every sync places it again.
   function placeRowControl(el: Element, control: HTMLElement): void {
     const firstFixed = el.querySelector(".fixed-column");
     if (firstFixed?.parentElement) {
-      firstFixed.parentElement.insertBefore(control, firstFixed);
-    } else {
+      // Moving a group that is already in place would wake the observer again, without end.
+      const inPlace =
+        control.parentElement === firstFixed.parentElement &&
+        (control.compareDocumentPosition(firstFixed) & Node.DOCUMENT_POSITION_FOLLOWING) !== 0;
+      if (!inPlace) {
+        firstFixed.parentElement.insertBefore(control, firstFixed);
+      }
+    } else if (!control.isConnected) {
       el.appendChild(control);
     }
   }
@@ -530,7 +537,6 @@ export function startPage(): void {
         rate(songId, level, listTitle(el));
       }
     });
-    placeRowControl(el, control);
     return control;
   }
 
@@ -550,6 +556,7 @@ export function startPage(): void {
       return;
     }
     const control = existing ?? addRowControl(el);
+    placeRowControl(el, control);
     const title = listTitle(el);
     if (control.dataset.title !== title) {
       control.dataset.title = title;

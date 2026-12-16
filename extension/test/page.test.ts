@@ -420,6 +420,30 @@ test("a row with fixed columns gets its rating group before the first of them, n
   }
 });
 
+test("a rating group added before the row's columns were rendered moves in front of them", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(
+    '<!doctype html><html><body><ytmusic-responsive-list-item-renderer><div class="title-column">' +
+      '<yt-formatted-string><a href="watch?v=abc123">Sparkle</a></yt-formatted-string></div>' +
+      '<div class="fixed-columns"></div></ytmusic-responsive-list-item-renderer></body></html>',
+    { url: PLAYLIST_URL, runScripts: "outside-only" },
+  );
+  try {
+    dom.window.eval(bundle);
+    const { document } = dom.window;
+    const columns = document.querySelector(".fixed-columns");
+    assert.ok(columns);
+    columns.innerHTML = '<div class="fixed-column">3:20</div><yt-checkbox-renderer class="fixed-column">box</yt-checkbox-renderer>';
+    await new Promise((resolve) => dom.window.setTimeout(resolve, 0));
+    const group = document.querySelector(".fixed-columns > .fivehearts-row");
+    assert.ok(group, "the rating group moved into the fixed columns");
+    assert.equal(group.nextElementSibling?.textContent, "3:20");
+    assert.equal(document.querySelectorAll("ytmusic-responsive-list-item-renderer .fivehearts-row").length, 1);
+  } finally {
+    dom.window.close();
+  }
+});
+
 test("the home page keeps the player queue's rating groups, since only song rows lose theirs", () => {
   const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
   const dom = new JSDOM(

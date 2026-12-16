@@ -541,3 +541,17 @@ test("on hover, the row's rating group ends before the selection checkbox starts
   assert.ok(group !== null && checkbox !== null);
   assert.ok(group.x + group.width <= checkbox.x, `group ends at ${group.x + group.width}, checkbox starts at ${checkbox.x}`);
 });
+
+test("a rating group left behind the duration is moved back, clear of the hover checkbox", async () => {
+  await page.goto(PLAYLIST_URL);
+  const row = page.locator("ytmusic-responsive-list-item-renderer");
+  await row.locator(".fh-rating").waitFor();
+  // The order seen on the live site: the duration first, then the group under the checkbox.
+  await row.locator(".fh-rating").evaluate((group) => group.parentElement?.append(group));
+  await row.locator(".fixed-columns > .fh-rating + div.fixed-column").waitFor();
+  await row.hover();
+  const group = await row.locator(".fh-rating").boundingBox();
+  const checkbox = await row.locator("yt-checkbox-renderer").boundingBox();
+  assert.ok(group !== null && checkbox !== null);
+  assert.ok(group.x + group.width <= checkbox.x, `group ends at ${group.x + group.width}, checkbox starts at ${checkbox.x}`);
+});
