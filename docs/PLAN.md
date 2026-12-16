@@ -18,7 +18,7 @@ Highest id used: P57
 | ID | Item | Status | Work |
 |---|---|---|---|
 | P56 | Sync all settings and saved songs between the owner's browsers, through a hosted account service | doing | 20261215-1614-cloud-save-sync |
-| P57 | Cloud save follow-ups: a tab that edits while another tab pushes can leave its change unpushed until the next edit; a corrupt cloud copy cannot be replaced from the page; a push at page close may not reach the worker; a saved database address that is not on upstash.io shows "sync is off" with no reason | todo | - |
+| P57 | Cloud save follow-ups: a tab that edits while another tab pushes can leave its change unpushed until the next edit; a corrupt cloud copy cannot be replaced from the page; a push at page close may not reach the worker; a saved database address that is not on upstash.io shows "sync is off" with no reason | doing | 20261216-0915-cloud-save-follow-ups |
 
 ## 7. Extras
 
