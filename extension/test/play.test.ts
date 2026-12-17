@@ -136,6 +136,34 @@ test("an entry answered under another id keeps the date of the song asked for", 
   assert.equal(entries[0]?.loved, 7);
 });
 
+test("an entry answered under another id carries the id that was asked for, and keeps its own videoId", async () => {
+  const app: AppQueue = { ...fakeApp().app, fetch: async () => [{ playlistPanelVideoRenderer: queueData("other", "T", "A", "X", "1:00") }] };
+  const seen: Array<{ videoId: string; asked: string }> = [];
+  await playChoices(app, [choice("asked")], "given", (entries) => {
+    seen.push(...entries.map(({ videoId, asked }) => ({ videoId, asked })));
+  });
+  assert.deepEqual(seen, [{ videoId: "other", asked: "asked" }]);
+  const { entries } = await fetchEntries(app, [choice("asked")]);
+  assert.equal(entries[0]?.asked, "asked");
+  assert.equal(entries[0]?.videoId, "other");
+});
+
+test("another version that was also asked for does not take the asked id of the song it answers", async () => {
+  const content = (id: string) => ({ playlistPanelVideoRenderer: queueData(id, "T", "A", "X", "1:00") });
+  const app: AppQueue = { ...fakeApp().app, fetch: async () => [content("b"), content("b")] };
+  const { entries } = await fetchEntries(app, [choice("a", 1), choice("b", 2)]);
+  assert.deepEqual(entries.map((entry) => entry.asked), ["a", "b"]);
+  // The date still follows the song that was answered, as before.
+  assert.deepEqual(entries.map((entry) => entry.loved), [2, 2]);
+});
+
+test("an answer in another order keeps each song's own asked id", async () => {
+  const content = (id: string) => ({ playlistPanelVideoRenderer: queueData(id, "T", "A", "X", "1:00") });
+  const app: AppQueue = { ...fakeApp().app, fetch: async () => [content("b"), content("a")] };
+  const { entries } = await fetchEntries(app, [choice("a"), choice("b")]);
+  assert.deepEqual(entries.map((entry) => entry.asked), ["b", "a"]);
+});
+
 test("the given order plays the songs in the order they were chosen", async () => {
   const { app, queue } = fakeApp();
   assert.equal(await playChoices(app, ["c", "a", "b"].map((id) => choice(id)), "given"), "Playing 3 songs");

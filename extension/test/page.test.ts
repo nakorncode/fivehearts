@@ -14,6 +14,9 @@ import { clearMessage, emptyLibrary, setHearts } from "../src/library.ts";
 import { SYNC_STATE_KEY } from "../src/sync-engine.ts";
 import { makePayload } from "../src/sync-rules.ts";
 import type { Reply, Request } from "../src/sync-protocol.ts";
+import { DETAILS_KEY } from "../src/details.ts";
+import { MISS_WINDOW_MS } from "../src/detail-misses.ts";
+import { queueData } from "./fixtures.ts";
 
 const outDir = fs.mkdtempSync(path.join(os.tmpdir(), "fivehearts-page-"));
 
@@ -886,6 +889,126 @@ test("when storage refuses the cloud copy, the device is not recorded as synced"
     assert.equal(requests.some((request) => request.type === "read"), true);
     assert.equal(window.localStorage.getItem(SYNC_STATE_KEY), null);
     assert.equal(requests.some((request) => request.type === "write"), false);
+  } finally {
+    dom.window.close();
+  }
+});
+
+// Gives the page a fake app queue. The ids in `gone` get no song back; `other` maps an asked id to the version the app answers with.
+// Every request's video ids are recorded in `calls`.
+function fakeQueue(window: JSDOM["window"], calls: string[][], gone: string[] = [], other: Record<string, string> = {}): void {
+  const { document } = window;
+  const app = document.createElement("ytmusic-app") as HTMLElement & { networkManager: unknown };
+  app.networkManager = {
+    fetch: async (_path: string, body: { videoIds: string[] }) => {
+      // A copy, so the array is this test's own: the page's arrays come from another realm.
+      calls.push([...body.videoIds]);
+      return {
+        queueDatas: body.videoIds.map((id) => ({
+          content: gone.includes(id)
+            ? null
+            : { playlistPanelVideoRenderer: queueData(other[id] ?? id, `Title ${id}`, "Artist", "Album", "1:00") },
+        })),
+      };
+    },
+  };
+  document.body.append(app);
+  const queue = document.createElement("div") as unknown as HTMLElement & { dispatch: unknown; queue: unknown };
+  queue.id = "queue";
+  queue.dispatch = () => undefined;
+  queue.queue = { store: { store: { getState: () => ({ queue: { items: [], selectedItemIndex: -1, automixItems: [], nextQueueItemId: 1 } }) } } };
+  document.body.append(queue);
+}
+
+// Opens the song table from the menu and lets its details answer arrive.
+async function openSongs(window: JSDOM["window"]): Promise<void> {
+  const settle = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
+  (window.document.querySelector(".fivehearts-logo") as HTMLButtonElement).click();
+  await settle();
+  (window.document.querySelector(".fivehearts-show-songs") as HTMLButtonElement).click();
+  await wait(20);
+}
+
+// Shuts the song table with Escape.
+function closeSongs(window: JSDOM["window"]): void {
+  window.document.getElementById("fivehearts-table")?.dispatchEvent(new window.KeyboardEvent("keydown", { key: "Escape", bubbles: true }));
+}
+
+test("a song answered with another version is saved under the asked id too, so a later page asks nothing", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const url = "https://music.youtube.com/";
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url, runScripts: "outside-only" });
+  const calls: string[][] = [];
+  try {
+    dom.window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(setHearts(emptyLibrary(), "ask", "overall", 3)));
+    dom.window.eval(bundle);
+    fakeQueue(dom.window, calls, [], { ask: "other" });
+    await openSongs(dom.window);
+    assert.deepEqual(calls, [["ask"]]);
+    const details = JSON.parse(dom.window.localStorage.getItem(DETAILS_KEY) ?? "null") as Record<string, { title: string }>;
+    assert.equal(details.ask?.title, "Title ask");
+    assert.equal(details.other?.title, "Title ask");
+
+    const later = new JSDOM('<!doctype html><html><body></body></html>', { url, runScripts: "outside-only" });
+    try {
+      later.window.localStorage.setItem(LIBRARY_KEY, dom.window.localStorage.getItem(LIBRARY_KEY) ?? "");
+      later.window.localStorage.setItem(DETAILS_KEY, dom.window.localStorage.getItem(DETAILS_KEY) ?? "");
+      later.window.eval(bundle);
+      const laterCalls: string[][] = [];
+      fakeQueue(later.window, laterCalls, [], { ask: "other" });
+      await openSongs(later.window);
+      assert.deepEqual(laterCalls, []);
+    } finally {
+      later.window.close();
+    }
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a song the app cannot load is not asked again within 24 hours, is asked again after, and nothing is noted while offline", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: "https://music.youtube.com/", runScripts: "outside-only" });
+  try {
+    let clock = 1_000_000_000_000;
+    dom.window.Date.now = () => clock;
+    dom.window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(setHearts(emptyLibrary(), "gone", "overall", 3)));
+    dom.window.eval(bundle);
+    const calls: string[][] = [];
+    fakeQueue(dom.window, calls, ["gone"]);
+
+    await openSongs(dom.window);
+    assert.deepEqual(calls, [["gone"]]);
+    closeSongs(dom.window);
+    await openSongs(dom.window);
+    assert.equal(calls.length, 1);
+
+    clock += MISS_WINDOW_MS;
+    closeSongs(dom.window);
+    await openSongs(dom.window);
+    assert.deepEqual(calls, [["gone"], ["gone"]]);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a song the app cannot load is not noted while offline, so it is asked again once online", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: "https://music.youtube.com/", runScripts: "outside-only" });
+  try {
+    dom.window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(setHearts(emptyLibrary(), "gone", "overall", 3)));
+    Object.defineProperty(dom.window.navigator, "onLine", { value: false, configurable: true });
+    dom.window.eval(bundle);
+    const calls: string[][] = [];
+    fakeQueue(dom.window, calls, ["gone"]);
+
+    await openSongs(dom.window);
+    assert.deepEqual(calls, [["gone"]]);
+    closeSongs(dom.window);
+
+    Object.defineProperty(dom.window.navigator, "onLine", { value: true, configurable: true });
+    await openSongs(dom.window);
+    assert.deepEqual(calls, [["gone"], ["gone"]]);
   } finally {
     dom.window.close();
   }

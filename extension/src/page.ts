@@ -34,6 +34,7 @@ import { CONTROL_CSS, RATING_CLASS, drawHearts, mountBarHearts } from "./hearts-
 import { ICONS_KEY, dropIcon, iconFor, loadIcons, renameIcon, saveIcons, withIcon, type IconPreset } from "./icons.ts";
 import { createMenu, groupBottom } from "./menu.ts";
 import { appQueue, fetchEntries, playChoices } from "./play.ts";
+import { createMissTracker } from "./detail-misses.ts";
 import { countPlay, loadPlays, resetPlays, sample } from "./plays.ts";
 import { EVERYTHING_PHRASE, VIEWS_PHRASE, clearDevice, clearSyncLeftovers, typedMatches } from "./reset.ts";
 import { DEFAULT_SETTINGS, SETTINGS_KEY, loadSettings, saveSettings, withAskBeforeClear, type Settings } from "./settings.ts";
@@ -176,10 +177,17 @@ export function startPage(): void {
   }
 
   // Keeps the title, artist and album of the songs a play fetched, without changing the play itself.
-  function rememberDetails(entries: Song[]): void {
-    state.details = mergeDetails(state.details, entries);
+  // An answer with another version is kept under the asked id too, since the row is keyed by that id.
+  function rememberDetails(entries: Array<Song & { asked: string }>): void {
+    const alternates = entries
+      .filter((entry) => entry.asked !== entry.videoId)
+      .map((entry) => ({ ...entry, videoId: entry.asked }));
+    state.details = mergeDetails(state.details, [...entries, ...alternates]);
     saveDetails(detailsStore, state.details);
   }
+
+  // Songs with no title from YouTube Music, kept for this page only, so the table does not ask for them again at once.
+  const misses = createMissTracker();
 
   // Shown in the menu's status line while the browser refuses the library write.
   const NOT_SAVED = "Not saved: browser storage is full or blocked. Export a backup to keep a copy.";
@@ -404,11 +412,20 @@ export function startPage(): void {
       if (!app) {
         return;
       }
+      const due = misses.due(videoIds);
+      if (due.length === 0) {
+        return;
+      }
       try {
-        const { entries } = await fetchEntries(app, videoIds.map((videoId) => ({ videoId, loved: undefined })));
+        const { entries } = await fetchEntries(app, due.map((videoId) => ({ videoId, loved: undefined })));
         rememberDetails(entries);
+        // While offline a missing title may only mean no connection, so nothing is noted then.
+        if (navigator.onLine !== false) {
+          const titled = new Set(entries.filter((entry) => entry.title !== "").map((entry) => entry.asked));
+          misses.note(due.filter((videoId) => !titled.has(videoId)));
+        }
       } catch (error) {
-        // The table works without titles; a failed answer leaves them empty.
+        // The table works without titles; a failed answer leaves them empty and notes nothing.
       }
     },
     // The table rates the category of its cell; the active category stays as it is.

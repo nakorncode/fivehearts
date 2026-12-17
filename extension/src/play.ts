@@ -17,7 +17,8 @@ export type AppQueue = {
   dispatch: (action: { type: string; payload: unknown }) => void;
 };
 
-type Entry = Song & { content: unknown; loved: number | undefined };
+// "asked" is the video id that was asked for this entry; the app may answer with another version (a different videoId).
+type Entry = Song & { content: unknown; loved: number | undefined; asked: string };
 
 const BATCH = 100;
 // Finding one gone song takes about 8 failures; this many with no success between means something else is wrong.
@@ -63,13 +64,17 @@ export async function fetchEntries(app: AppQueue, choices: Choice[]): Promise<{ 
       return;
     }
     let found = 0;
+    const songs = contents.map((content) => songFromQueueData(renderer(content)));
+    const answered = new Set(songs.map((song) => song?.videoId));
     for (const [index, content] of contents.entries()) {
-      const song = songFromQueueData(renderer(content));
+      const song = songs[index];
       if (song) {
         found += 1;
         // The app may answer with another version of the song; with one entry per id, the place tells which was asked.
-        const asked = loved.has(song.videoId) || contents.length !== ids.length ? song.videoId : ids[index]!;
-        entries.push({ ...song, content, loved: loved.get(asked) });
+        const dated = loved.has(song.videoId) || contents.length !== ids.length ? song.videoId : ids[index]!;
+        // An asked id that no answer carries was answered by the version in its place, even one that was asked for too.
+        const asked = contents.length === ids.length && !answered.has(ids[index]!) ? ids[index]! : song.videoId;
+        entries.push({ ...song, content, loved: loved.get(dated), asked });
       }
     }
     missing += Math.max(0, ids.length - found);
@@ -140,7 +145,7 @@ export async function playChoices(
   app: AppQueue | null,
   choices: Choice[],
   order: Order,
-  onFetched?: (entries: Song[]) => void,
+  onFetched?: (entries: Array<Song & { asked: string }>) => void,
 ): Promise<string> {
   if (!app) {
     return "YouTube Music has changed; the queue cannot be built.";

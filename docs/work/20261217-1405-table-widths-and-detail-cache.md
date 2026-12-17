@@ -30,7 +30,7 @@ the app answers with another version (the details are saved under that version's
 
 ## Tasks
 
-- [ ] T1 Stop repeated title requests. Files: extension/src/play.ts, extension/src/page.ts, a new
+- [x] T1 Stop repeated title requests. Files: extension/src/play.ts, extension/src/page.ts, a new
   extension/src/detail-misses.ts, their tests under extension/test/. Check: `npm --prefix extension run check`.
 - [ ] T2 Resizable columns with saved widths. Files: extension/src/table-columns.ts, table-rows.ts,
   table-dialog.ts, reset.ts, their tests, extension/e2e/extension.test.ts. Check:
