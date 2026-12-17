@@ -20,7 +20,7 @@ import {
   loadWidths,
   MAX_WIDTH,
   MIN_WIDTH,
-  moveCategoryWidth,
+  moveCategoryColumn,
   RESIZE_STEP,
   saveWidths,
   WIDTHS_KEY,
@@ -380,23 +380,35 @@ test("saveWidths writes the widths under WIDTHS_KEY and returns true", () => {
   assert.deepEqual(loadWidths(storage), { artist: 240 });
 });
 
-test("moveCategoryWidth carries a width to the new name, forgets a deleted one and leaves the rest", () => {
+test("moveCategoryColumn carries a width to the new name, forgets a deleted one and leaves the rest", () => {
   const storage = memoryStorage({ [WIDTHS_KEY]: '{"artist": 200, "category:Calm": 90}' });
-  moveCategoryWidth(storage, "Calm", "Calm");
+  moveCategoryColumn(storage, "Calm", "Calm");
   assert.deepEqual(loadWidths(storage), { artist: 200, "category:Calm": 90 });
-  moveCategoryWidth(storage, "Calm", "Chill");
+  moveCategoryColumn(storage, "Calm", "Chill");
   assert.deepEqual(loadWidths(storage), { artist: 200, "category:Chill": 90 });
-  moveCategoryWidth(storage, "Chill", null);
+  moveCategoryColumn(storage, "Chill", null);
   assert.deepEqual(loadWidths(storage), { artist: 200 });
 });
 
-test("moveCategoryWidth writes nothing for a category with no saved width, and does not throw on blocked storage", () => {
+test("moveCategoryColumn writes nothing for a category with no saved width, and does not throw on blocked storage", () => {
   const storage = memoryStorage();
-  moveCategoryWidth(storage, "Calm", "Chill");
+  moveCategoryColumn(storage, "Calm", "Chill");
   assert.equal(storage.data[WIDTHS_KEY], undefined);
-  moveCategoryWidth(blockedStorage(), "Calm", null);
+  moveCategoryColumn(blockedStorage(), "Calm", null);
 });
 
 test("saveWidths returns false instead of throwing when storage refuses the write", () => {
   assert.equal(saveWidths(blockedStorage(), { artist: 240 }), false);
+});
+
+test("moveCategoryColumn keeps a renamed column's place and hidden state, and forgets a deleted one's", () => {
+  const storage = memoryStorage();
+  saveOrder(storage, ["album", "category:Calm", "artist"]);
+  saveHidden(storage, ["album", "category:Calm"]);
+  moveCategoryColumn(storage, "Calm", "Chill");
+  assert.deepEqual(loadOrder(storage), ["album", "category:Chill", "artist"]);
+  assert.deepEqual(loadHidden(storage), ["album", "category:Chill"]);
+  moveCategoryColumn(storage, "Chill", null);
+  assert.deepEqual(loadOrder(storage), ["album", "artist"]);
+  assert.deepEqual(loadHidden(storage), ["album"]);
 });

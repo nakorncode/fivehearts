@@ -1042,3 +1042,27 @@ test("with storage blocked, a width changed by the keyboard stays for this page 
     Reflect.deleteProperty(globalThis, "localStorage");
   }
 });
+
+test("Escape during a row drag in the Columns menu ends the drag and saves the order once", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom, buttonNamed }) => {
+      table.open(filter);
+      buttonNamed("Columns").click();
+      await flush();
+      const grip = doc.querySelector<HTMLElement>('[aria-label="Move Artist"]')!;
+      grip.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true }));
+      doc.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
+      await flush();
+      assert.equal(table.isOpen(), true);
+      const saved = store.get(ORDER_KEY);
+      assert.ok(saved !== undefined);
+      // With the drag over, a later move changes nothing.
+      doc.querySelector("#fivehearts-table")!.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientY: 500 }));
+      doc.querySelector("#fivehearts-table")!.dispatchEvent(new dom.window.MouseEvent("pointerup", { bubbles: true }));
+      await flush();
+      const heads = Array.from(doc.querySelectorAll("#fivehearts-table thead th")).map((th) => th.textContent);
+      assert.equal(heads[2], "Artist");
+      assert.equal(store.get(ORDER_KEY), saved);
+    });
+  });
+});

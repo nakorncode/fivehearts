@@ -237,16 +237,31 @@ export function loadWidths(storage: StorageLike): Record<string, number> {
   return widths;
 }
 
-// Carries the saved width of a category column over to its new name, or forgets it when the category is deleted
-// (to is null), so a later category of the same name starts at the default.
-export function moveCategoryWidth(storage: StorageLike, from: string, to: string | null): void {
-  const widths = loadWidths(storage);
-  const id = categoryColumnKey(from);
-  if (!Object.hasOwn(widths, id) || from === to) {
+// Carries the saved width, place and hidden state of a category column over to its new name, or forgets them when the
+// category is deleted (to is null), so a later category of the same name starts with the defaults.
+export function moveCategoryColumn(storage: StorageLike, from: string, to: string | null): void {
+  if (from === to) {
     return;
   }
-  const { [id]: width, ...rest } = widths;
-  saveWidths(storage, to === null ? rest : { ...rest, [categoryColumnKey(to)]: width! });
+  const id = categoryColumnKey(from);
+  const next = to === null ? null : categoryColumnKey(to);
+  // Puts the new id where the old one was; an entry left under the new name by an earlier category is dropped.
+  const move = (ids: string[]) =>
+    ids.filter((entry) => entry !== next).flatMap((entry) => (entry !== id ? [entry] : next === null ? [] : [next]));
+
+  const widths = loadWidths(storage);
+  if (Object.hasOwn(widths, id)) {
+    const { [id]: width, ...rest } = widths;
+    saveWidths(storage, next === null ? rest : { ...rest, [next]: width! });
+  }
+  const hidden = loadHidden(storage);
+  if (hidden.includes(id) || (next !== null && hidden.includes(next))) {
+    saveHidden(storage, move(hidden).sort());
+  }
+  const order = loadOrder(storage);
+  if (order.includes(id) || (next !== null && order.includes(next))) {
+    saveOrder(storage, move(order));
+  }
 }
 
 // Returns false instead of throwing when storage refuses the write.

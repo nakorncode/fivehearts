@@ -246,6 +246,8 @@ export function createTableDialog(host: TableHost): TableDialog {
   // Escape shuts the Columns menu first; the table closes only when the menu is already shut.
   function onEscapeKey(): void {
     if (columnsOpen.value) {
+      // A row drag would otherwise go on after its row is gone.
+      endDrag();
       columnsOpen.value = false;
       return;
     }
@@ -583,6 +585,7 @@ export function createTableDialog(host: TableHost): TableDialog {
       return;
     }
     // Escape can close the table mid-drag; the release then never reaches it.
+    endDrag();
     endResize();
     opened = false;
     session += 1;
