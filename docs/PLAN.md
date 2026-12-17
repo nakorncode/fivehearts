@@ -5,7 +5,7 @@ same.
 
 The product: a browser extension for YouTube Music that keeps 1-5 hearts in several categories and plays songs chosen by them, as [the goal](GOAL.md) says. The vision was narrowed on 2026-12-11: phases 1 to 7 are history, and several of their features are removed by P37. The release phase stays last.
 
-Highest id used: P57
+Highest id used: P59
 
 ## 5. Compact view
 
@@ -51,6 +51,8 @@ Highest id used: P57
 | P53 | Full table mode with small album art; the current table stays as the compact mode | blocked | 20261212-1828-table-album-art |
 | P54 | Polish the UI with the installed frontend-design skill | done | 20261214-0634-ui-polish |
 | P55 | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | done | 20261212-1829-table-shown-wording |
+| P58 | Resize the song table columns by dragging, with default widths, and remember them | doing | 20261217-1405-table-widths-and-detail-cache |
+| P59 | Do not ask YouTube Music again on every table open for titles it already answered or cannot give | doing | 20261217-1405-table-widths-and-detail-cache |
 
 ## 9. Release (always last)
 
