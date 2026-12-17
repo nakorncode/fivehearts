@@ -4,10 +4,14 @@ import { RATING_CLASS } from "./hearts-control.ts";
 import { iconFor, iconNode, type IconPreset } from "./icons.ts";
 import { lastPlayedText } from "./plays.ts";
 import type { SongRow, TableSort } from "./songtable.ts";
-import { categoryNameOf } from "./table-columns.ts";
+import { categoryNameOf, MAX_WIDTH, MIN_WIDTH, RESIZE_STEP } from "./table-columns.ts";
 
 // Each category has five hearts, so five buttons.
 const HEARTS_MAX = 5;
+// The width of the selection column, in pixels. It is fixed and cannot be resized.
+export const SELECT_WIDTH = 40;
+// The columns whose cells carry their full text in a title attribute, so a cut text shows in full on hover.
+const TIP_COLUMNS = new Set(["title", "artist", "album"]);
 // The dates of the loved and changed columns, in the reader's own locale and time zone.
 const DATE_FORMAT = new Intl.DateTimeFormat(undefined, { dateStyle: "medium", timeStyle: "short" });
 
@@ -30,6 +34,12 @@ export type TableRowsProps = {
   // A click on a song title: the video id of the song to play. Optional; without it the title is plain text.
   onPlay?: (videoId: string) => void;
   onSelectShown: (on: boolean) => void;
+  // The width in pixels of each column id, the default for a column with none saved.
+  widthOf: (column: string) => number;
+  // A pointer press on a column's resize handle, with the pointer's x position.
+  onResizeStart: (column: string, clientX: number) => void;
+  // An arrow key on a column's resize handle: the width changes by the step, in pixels.
+  onResizeStep: (column: string, step: number) => void;
 };
 
 // The YouTube Music search for a name, such as an artist or an album.
@@ -62,7 +72,8 @@ function dateCell(seconds: number | undefined): ComponentChild {
     return "";
   }
   const when = new Date(seconds * 1000);
-  return h("time", { dateTime: when.toISOString() }, DATE_FORMAT.format(when));
+  const text = DATE_FORMAT.format(when);
+  return h("time", { dateTime: when.toISOString(), title: text }, text);
 }
 
 // Five heart buttons for one category, by its name, in one span of the rating class: each draws the category's icon,
@@ -137,15 +148,59 @@ function cellContent(
   return text;
 }
 
-// Returns the thead and the tbody, to be placed inside a table element.
+// The resize handle at the right edge of a data column's header. It is a focusable separator: a pointer press starts a
+// drag, and ArrowLeft and ArrowRight change the width by one step. The pointer is captured when the browser allows it,
+// so the drag keeps going when the pointer leaves the handle.
+function resizeHandle(column: string, label: string, width: number, props: TableRowsProps): VNode {
+  return h("span", {
+    className: "fivehearts-table-resize",
+    role: "separator",
+    tabIndex: 0,
+    "aria-orientation": "vertical",
+    "aria-label": `Resize ${label}`,
+    "aria-valuenow": width,
+    "aria-valuemin": MIN_WIDTH,
+    "aria-valuemax": MAX_WIDTH,
+    // Stops the press from starting a text selection; the drag itself is handled on the pointer events.
+    onMouseDown: (event: MouseEvent) => event.preventDefault(),
+    onPointerDown: (event: PointerEvent) => {
+      // Only the main button resizes: a right or middle press may never get its release.
+      if (event.button !== 0) {
+        return;
+      }
+      const target = event.currentTarget as HTMLElement;
+      if (typeof target.setPointerCapture === "function") {
+        target.setPointerCapture(event.pointerId);
+      }
+      props.onResizeStart(column, event.clientX);
+    },
+    onKeyDown: (event: KeyboardEvent) => {
+      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+        event.preventDefault();
+        props.onResizeStep(column, event.key === "ArrowLeft" ? -RESIZE_STEP : RESIZE_STEP);
+      }
+    },
+  });
+}
+
+// Returns the colgroup, the thead and the tbody, to be placed inside a table element. The table is laid out with fixed
+// column widths, so each column's width comes from widthOf.
 export function tableRows(props: TableRowsProps): VNode {
-  const { columns, sort, rows, selected, allShown, icons, onSort, onToggle, onRate, onPlay, onSelectShown } = props;
+  const { columns, sort, rows, selected, allShown, icons, onSort, onToggle, onRate, onPlay, onSelectShown, widthOf } = props;
+
+  const colgroup = h(
+    "colgroup",
+    null,
+    h("col", { key: "select", style: { width: `${SELECT_WIDTH}px` } }),
+    columns.map(([column]) => h("col", { key: column, style: { width: `${widthOf(column)}px` } })),
+  );
 
   const headCells = columns.map(([column, label]) =>
     h(
       "th",
       { key: column, "aria-sort": ariaSort(sort, column) },
-      h("button", { type: "button", onClick: () => onSort(column) }, label),
+      h("button", { type: "button", onClick: () => onSort(column) }, h("span", { className: "fivehearts-table-label", title: label }, label)),
+      resizeHandle(column, label, widthOf(column), props),
     ),
   );
   const head = h(
@@ -182,9 +237,15 @@ export function tableRows(props: TableRowsProps): VNode {
           onChange: (event) => onToggle(row.videoId, event.currentTarget.checked),
         }),
       ),
-      ...columns.map(([column, label]) => h("td", { key: column }, cellContent(row, column, label, onRate, icons, onPlay))),
+      ...columns.map(([column, label]) =>
+        h(
+          "td",
+          { key: column, title: TIP_COLUMNS.has(column) ? cellText(row, column) : undefined },
+          cellContent(row, column, label, onRate, icons, onPlay),
+        ),
+      ),
     ),
   );
 
-  return h(Fragment, null, head, h("tbody", null, bodyRows));
+  return h(Fragment, null, colgroup, head, h("tbody", null, bodyRows));
 }

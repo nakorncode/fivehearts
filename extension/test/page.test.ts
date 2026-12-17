@@ -285,15 +285,19 @@ test("the menu sets, renames and deletes a category icon, and the icons are kept
     const library = JSON.parse(window.localStorage.getItem(LIBRARY_KEY) ?? "null") as Record<string, unknown>;
     assert.equal(Object.hasOwn(library, "icons"), false);
 
+    const readWidths = () => JSON.parse(window.localStorage.getItem("fivehearts.columnwidths.v1") ?? "null") as unknown;
+    window.localStorage.setItem("fivehearts.columnwidths.v1", JSON.stringify({ "category:Calm": 90 }));
     window.prompt = () => "Chill";
     (document.querySelector('button[aria-label="Rename Calm"]') as HTMLButtonElement).click();
     await settle();
     assert.deepEqual(readIcons(), { Chill: "bolt" });
+    assert.deepEqual(readWidths(), { "category:Chill": 90 }, "the renamed category keeps its column width");
 
     window.confirm = () => true;
     (document.querySelector('button[aria-label="Delete Chill"]') as HTMLButtonElement).click();
     await settle();
     assert.deepEqual(readIcons(), {});
+    assert.deepEqual(readWidths(), {});
   } finally {
     dom.window.close();
   }

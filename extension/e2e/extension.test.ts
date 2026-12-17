@@ -100,7 +100,9 @@ test("the song table lists the chosen songs, and Play selected plays the checked
 // Sparkle sorts first by name and last by Overall hearts (4 against 2), so the order checks tell the sorts apart.
 const menuLogo = () => page.getByRole("button", { name: "fivehearts menu" });
 const songTable = () => page.getByRole("dialog", { name: "Songs" });
-const columnHeader = (name: string) => songTable().getByRole("columnheader", { name, exact: true });
+// The header's name also holds its resize handle's label, so the header is found through its sort button.
+const columnHeader = (name: string) =>
+  songTable().locator("thead th").filter({ has: page.getByRole("button", { name, exact: true }) });
 const columnButton = (name: string) => songTable().getByRole("button", { name, exact: true });
 const tableTitles = () => page.locator("#fivehearts-table tbody tr td:nth-child(2)").allTextContents();
 
@@ -554,4 +556,108 @@ test("a rating group left behind the duration is moved back, clear of the hover 
   const checkbox = await row.locator("yt-checkbox-renderer").boundingBox();
   assert.ok(group !== null && checkbox !== null);
   assert.ok(group.x + group.width <= checkbox.x, `group ends at ${group.x + group.width}, checkbox starts at ${checkbox.x}`);
+});
+
+// The column widths saved on this device.
+const widthsSaved = () => page.evaluate(() => JSON.parse(localStorage.getItem("fivehearts.columnwidths.v1") ?? "null"));
+
+test("dragging a column edge resizes the column with a col-resize cursor, and the width survives a reload", async () => {
+  await page.goto(PLAYLIST_URL);
+  await menuLogo().waitFor();
+  await openTable([]);
+  const handle = songTable().getByRole("separator", { name: "Resize Artist" });
+  await handle.waitFor();
+  assert.equal(await handle.evaluate((node) => getComputedStyle(node).cursor), "col-resize");
+  const before = await columnHeader("Artist").boundingBox();
+  const edge = await handle.boundingBox();
+  assert.ok(before !== null && edge !== null);
+  const x = edge.x + edge.width / 2;
+  const y = edge.y + edge.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.mouse.move(x + 90, y + 100, { steps: 6 });
+  // The pointer has left the handle, but the cursor stays col-resize while the drag runs.
+  const cursor = await page.evaluate(([px, py]) => getComputedStyle(document.elementFromPoint(px, py)!).cursor, [x + 90, y + 100]);
+  assert.equal(cursor, "col-resize");
+  await page.mouse.up();
+  const after = await columnHeader("Artist").boundingBox();
+  assert.ok(after !== null);
+  // The Artist column was 180 pixels and moved 90 to the right.
+  assert.equal(Math.round(after.width), 270);
+  assert.equal(await handle.getAttribute("aria-valuenow"), "270");
+  assert.equal(await columnHeader("Artist").getAttribute("aria-sort"), "none", "the drag does not sort the column");
+  assert.deepEqual(await widthsSaved(), { artist: 270 });
+  await page.goto(PLAYLIST_URL);
+  await menuLogo().waitFor();
+  await openTable([]);
+  const reloaded = await columnHeader("Artist").boundingBox();
+  assert.ok(reloaded !== null);
+  assert.equal(Math.round(reloaded.width), 270);
+  // A drag released outside the window still ends, and does not close the table.
+  const next = await handle.boundingBox();
+  assert.ok(next !== null);
+  await page.mouse.move(next.x + next.width / 2, next.y + next.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(-50, -50, { steps: 4 });
+  await page.mouse.up();
+  await page.mouse.move(x, y);
+  assert.equal(await songTable().count(), 1);
+  assert.equal(await handle.getAttribute("aria-valuenow"), "60");
+  assert.deepEqual(await widthsSaved(), { artist: 60 });
+  assert.equal(await page.locator("#fivehearts-table.fivehearts-table-resizing").count(), 0);
+  // The open Columns menu lies over the header, so no resize handle shows through it. A narrow Song column puts its
+  // handle under the menu.
+  await closeTable();
+  await page.evaluate(() => localStorage.setItem("fivehearts.columnwidths.v1", JSON.stringify({ title: 100 })));
+  await openTable([]);
+  await columnButton("Columns").click();
+  const covered = await page.evaluate(() => {
+    const menu = document.querySelector(".fivehearts-table-menu")!.getBoundingClientRect();
+    return Array.from(document.querySelectorAll(".fivehearts-table-resize"), (node) => {
+      const box = node.getBoundingClientRect();
+      const px = box.left + box.width / 2;
+      const py = box.top + box.height / 2;
+      const inside = px > menu.left && px < menu.right && py > menu.top && py < menu.bottom;
+      return inside ? document.elementFromPoint(px, py)!.closest(".fivehearts-table-menu") !== null : null;
+    }).filter((value) => value !== null);
+  });
+  assert.ok(covered.length > 0, "the menu overlaps at least one handle");
+  assert.ok(covered.every(Boolean), "the menu is above the handles");
+  await page.keyboard.press("Escape");
+  await page.evaluate(() => localStorage.removeItem("fivehearts.columnwidths.v1"));
+  await closeTable();
+});
+
+test("a very long title is cut with an ellipsis, its column stays at its set width, and the hearts fit", async () => {
+  const LONG_TITLE = "An extremely long song title that keeps going past any reasonable column width so that it must be cut short by the table itself and not stretch the column at all";
+  // The song ccccccccccc is rated on the playlist page; its details are kept under its id, and the page reads them on load.
+  await page.evaluate((title) => {
+    const key = "fivehearts.details.v1";
+    const map = JSON.parse(localStorage.getItem(key) ?? "{}");
+    map.ccccccccccc = { title, artist: "A & B", album: "X" };
+    localStorage.setItem(key, JSON.stringify(map));
+  }, LONG_TITLE);
+  await page.setViewportSize({ width: 1920, height: 1080 });
+  await page.goto(PLAYLIST_URL);
+  await menuLogo().waitFor();
+  await openTable([LONG_TITLE]);
+  const row = songTable().locator("tbody tr", { hasText: LONG_TITLE });
+  const titleCell = row.locator("td").nth(1);
+  const songHeader = await columnHeader("Song").boundingBox();
+  const titleBox = await titleCell.boundingBox();
+  assert.ok(songHeader !== null && titleBox !== null);
+  // The Song column keeps its default 280 pixels, however long the title is.
+  assert.ok(songHeader.width <= 281, `Song header is ${songHeader.width} pixels wide`);
+  assert.ok(titleBox.width <= 281, `title cell is ${titleBox.width} pixels wide`);
+  const cut = await row.locator("td button.fh-title-play").evaluate((node) => node.scrollWidth > node.clientWidth);
+  assert.equal(cut, true, "the title play button cuts the text");
+  assert.equal(await titleCell.getAttribute("title"), LONG_TITLE);
+  const hearts = await row.locator(".fh-rating").first().evaluate((group) => {
+    const cell = group.closest("td")!;
+    return group.getBoundingClientRect().right <= cell.getBoundingClientRect().right + 0.5;
+  });
+  assert.equal(hearts, true, "the first rating group fits in its column");
+  await page.screenshot({ path: path.join(SHOTS, "table-widths.png") });
+  await closeTable();
+  await page.setViewportSize({ width: 1280, height: 720 });
 });

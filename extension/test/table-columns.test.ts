@@ -15,6 +15,16 @@ import {
   saveOrder,
   toggleHidden,
   type ColumnDef,
+  clampWidth,
+  defaultWidth,
+  loadWidths,
+  MAX_WIDTH,
+  MIN_WIDTH,
+  moveCategoryWidth,
+  RESIZE_STEP,
+  saveWidths,
+  WIDTHS_KEY,
+  widthFor,
 } from "../src/table-columns.ts";
 import type { StorageLike } from "../src/library.ts";
 
@@ -296,4 +306,97 @@ test("saveOrder writes the array under ORDER_KEY and returns true", () => {
 
 test("saveOrder returns false and does not throw when setItem throws", () => {
   assert.equal(saveOrder(blockedStorage(), ["album"]), false);
+});
+
+test("WIDTHS_KEY and the width limits hold their exact values", () => {
+  assert.equal(WIDTHS_KEY, "fivehearts.columnwidths.v1");
+  assert.equal(MIN_WIDTH, 60);
+  assert.equal(MAX_WIDTH, 1000);
+  assert.equal(RESIZE_STEP, 10);
+});
+
+test("defaultWidth gives each fixed column its width and every category column 130 pixels", () => {
+  assert.equal(defaultWidth("title"), 280);
+  assert.equal(defaultWidth("artist"), 180);
+  assert.equal(defaultWidth("album"), 180);
+  assert.equal(defaultWidth("plays"), 110);
+  assert.equal(defaultWidth("lastPlayed"), 160);
+  assert.equal(defaultWidth("loved"), 170);
+  assert.equal(defaultWidth("changed"), 170);
+  assert.equal(defaultWidth("category:overall"), 130);
+  assert.equal(defaultWidth("category:loved"), 130);
+});
+
+test("defaultWidth gives an unknown id or an inherited name the category width, not an object", () => {
+  assert.equal(defaultWidth("unknown"), 130);
+  assert.equal(defaultWidth("constructor"), 130);
+  assert.equal(defaultWidth("__proto__"), 130);
+});
+
+test("widthFor reads the saved width, and the default for a column with none saved", () => {
+  assert.equal(widthFor({ artist: 240 }, "artist"), 240);
+  assert.equal(widthFor({ artist: 240 }, "title"), 280);
+  assert.equal(widthFor({}, "category:fun"), 130);
+  assert.equal(widthFor({}, "toString"), 130);
+});
+
+test("clampWidth rounds to whole pixels and keeps the width between 60 and 1000", () => {
+  assert.equal(clampWidth(120.4), 120);
+  assert.equal(clampWidth(120.6), 121);
+  assert.equal(clampWidth(10), 60);
+  assert.equal(clampWidth(-500), 60);
+  assert.equal(clampWidth(5000), 1000);
+  assert.equal(clampWidth(60), 60);
+  assert.equal(clampWidth(1000), 1000);
+});
+
+test("loadWidths gives {} for missing, blocked, bad JSON and non-object values", () => {
+  assert.deepEqual(loadWidths(memoryStorage()), {});
+  assert.deepEqual(loadWidths(blockedStorage()), {});
+  assert.deepEqual(loadWidths(memoryStorage({ [WIDTHS_KEY]: "{not json" })), {});
+  assert.deepEqual(loadWidths(memoryStorage({ [WIDTHS_KEY]: "[200, 300]" })), {});
+  assert.deepEqual(loadWidths(memoryStorage({ [WIDTHS_KEY]: "null" })), {});
+  assert.deepEqual(loadWidths(memoryStorage({ [WIDTHS_KEY]: "42" })), {});
+  assert.deepEqual(loadWidths(memoryStorage({ [WIDTHS_KEY]: '"artist"' })), {});
+});
+
+test("loadWidths drops values that are not finite numbers and the key __proto__", () => {
+  const raw = '{"artist": 200, "album": "300", "plays": null, "loved": true, "title": 1e400, "__proto__": 150}';
+  const widths = loadWidths(memoryStorage({ [WIDTHS_KEY]: raw }));
+  assert.deepEqual(widths, { artist: 200 });
+  assert.equal(Object.getPrototypeOf(widths), Object.prototype);
+  assert.equal(Object.hasOwn(widths, "__proto__"), false);
+});
+
+test("loadWidths clamps the saved values to the limits and rounds them", () => {
+  const widths = loadWidths(memoryStorage({ [WIDTHS_KEY]: '{"title": 5, "artist": 9000, "album": 150.7}' }));
+  assert.deepEqual(widths, { title: 60, artist: 1000, album: 151 });
+});
+
+test("saveWidths writes the widths under WIDTHS_KEY and returns true", () => {
+  const storage = memoryStorage();
+  assert.equal(saveWidths(storage, { artist: 240 }), true);
+  assert.equal(storage.data[WIDTHS_KEY], JSON.stringify({ artist: 240 }));
+  assert.deepEqual(loadWidths(storage), { artist: 240 });
+});
+
+test("moveCategoryWidth carries a width to the new name, forgets a deleted one and leaves the rest", () => {
+  const storage = memoryStorage({ [WIDTHS_KEY]: '{"artist": 200, "category:Calm": 90}' });
+  moveCategoryWidth(storage, "Calm", "Calm");
+  assert.deepEqual(loadWidths(storage), { artist: 200, "category:Calm": 90 });
+  moveCategoryWidth(storage, "Calm", "Chill");
+  assert.deepEqual(loadWidths(storage), { artist: 200, "category:Chill": 90 });
+  moveCategoryWidth(storage, "Chill", null);
+  assert.deepEqual(loadWidths(storage), { artist: 200 });
+});
+
+test("moveCategoryWidth writes nothing for a category with no saved width, and does not throw on blocked storage", () => {
+  const storage = memoryStorage();
+  moveCategoryWidth(storage, "Calm", "Chill");
+  assert.equal(storage.data[WIDTHS_KEY], undefined);
+  moveCategoryWidth(blockedStorage(), "Calm", null);
+});
+
+test("saveWidths returns false instead of throwing when storage refuses the write", () => {
+  assert.equal(saveWidths(blockedStorage(), { artist: 240 }), false);
 });

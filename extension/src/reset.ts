@@ -3,13 +3,13 @@ import { CATEGORY_KEY, STORAGE_KEY } from "./library.ts";
 import { DETAILS_KEY } from "./details.ts";
 import { PLAYS_KEY } from "./plays.ts";
 import { ICONS_KEY } from "./icons.ts";
-import { COLUMNS_KEY, ORDER_KEY } from "./table-columns.ts";
+import { COLUMNS_KEY, ORDER_KEY, WIDTHS_KEY } from "./table-columns.ts";
 import { SETTINGS_KEY } from "./settings.ts";
 import { SYNC_STATE_KEY } from "./sync-engine.ts";
 
-// The nine keys hold this device's ratings, categories, song details, play counts, category icons, column choice,
-// column order, settings and sync state. The sync state is forgotten too, so the next sync pulls the cloud copy
-// instead of pushing an empty library.
+// The ten keys hold this device's ratings, categories, song details, play counts, category icons, column choice,
+// column order, column widths, settings and sync state. The sync state is forgotten too, so the next sync pulls the
+// cloud copy instead of pushing an empty library.
 export const DEVICE_KEYS: readonly string[] = [
   STORAGE_KEY,
   CATEGORY_KEY,
@@ -18,6 +18,7 @@ export const DEVICE_KEYS: readonly string[] = [
   ICONS_KEY,
   COLUMNS_KEY,
   ORDER_KEY,
+  WIDTHS_KEY,
   SETTINGS_KEY,
   SYNC_STATE_KEY,
 ];

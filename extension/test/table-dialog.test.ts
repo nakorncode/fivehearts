@@ -5,7 +5,7 @@ import { createTableDialog, dropIndex, needsMoreRows, type TableFilter, type Tab
 import { PAGE_SIZE, sortRows, untitled, type SongRow, type TableSort } from "../src/songtable.ts";
 import type { Order } from "../src/play.ts";
 import { iconElement, type IconPreset } from "../src/icons.ts";
-import { COLUMNS_KEY, ORDER_KEY } from "../src/table-columns.ts";
+import { COLUMNS_KEY, ORDER_KEY, WIDTHS_KEY } from "../src/table-columns.ts";
 import { CONTROL_CSS } from "../src/hearts-control.ts";
 
 type Log = { plays: Array<[string[], Order]>; loads: string[][]; rates: Array<[string, string, number]> };
@@ -103,6 +103,7 @@ async function withColumnStorage(
   hidden: string[] | null,
   run: (store: Map<string, string>) => void | Promise<void>,
   order: string[] | null = null,
+  widths: Record<string, number> | null = null,
 ): Promise<void> {
   const store = new Map<string, string>();
   if (hidden !== null) {
@@ -110,6 +111,9 @@ async function withColumnStorage(
   }
   if (order !== null) {
     store.set(ORDER_KEY, JSON.stringify(order));
+  }
+  if (widths !== null) {
+    store.set(WIDTHS_KEY, JSON.stringify(widths));
   }
   Object.defineProperty(globalThis, "localStorage", {
     value: {
@@ -854,4 +858,187 @@ test("clicks and keys in the table do not reach the page", async () => {
     box.dispatchEvent(new dom.window.KeyboardEvent("keyup", { key: "a", bubbles: true }));
     assert.equal(reached, 0);
   });
+});
+
+// The width in pixels that the table gives a column, read from its col element by the header label.
+function widthOfColumn(doc: Document, label: string): string {
+  const heads = Array.from(doc.querySelectorAll("#fivehearts-table thead th"));
+  const index = heads.findIndex((th) => th.querySelector("button")?.textContent === label);
+  return doc.querySelectorAll<HTMLElement>("#fivehearts-table colgroup col")[index]!.style.width;
+}
+
+test("a drag of a resize handle changes the column width live, saves once on release, and does not sort or close", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom, headerCell, $ }) => {
+      table.open(filter);
+      await flush();
+      const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Artist"]')!;
+      handle.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true, clientX: 100 }));
+      handle.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 160, buttons: 1 }));
+      await flush();
+      assert.equal(widthOfColumn(doc, "Artist"), "240px", "the column follows the pointer while the drag runs");
+      assert.equal($<HTMLElement>("#fivehearts-table").classList.contains("fivehearts-table-resizing"), true);
+      assert.equal(store.get(WIDTHS_KEY), undefined, "nothing is saved while the pointer is down");
+      handle.dispatchEvent(new dom.window.MouseEvent("pointerup", { bubbles: true, clientX: 160 }));
+      handle.dispatchEvent(new dom.window.MouseEvent("click", { bubbles: true }));
+      await flush();
+      assert.equal(store.get(WIDTHS_KEY), JSON.stringify({ artist: 240 }));
+      assert.equal($<HTMLElement>("#fivehearts-table").classList.contains("fivehearts-table-resizing"), false);
+      assert.equal(headerCell("Artist").getAttribute("aria-sort"), "none", "the drag does not sort the column");
+      assert.equal(headerCell("Song").getAttribute("aria-sort"), "ascending");
+      assert.equal(table.isOpen(), true, "the drag does not close the dialog");
+    });
+  });
+});
+
+test("a drag keeps the width between 60 and 1000 pixels, and a release after a cancel saves the width reached", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom }) => {
+      table.open(filter);
+      await flush();
+      const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Album"]')!;
+      handle.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true, clientX: 500 }));
+      handle.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: -5000, buttons: 1 }));
+      await flush();
+      assert.equal(widthOfColumn(doc, "Album"), "60px");
+      handle.dispatchEvent(new dom.window.MouseEvent("pointercancel", { bubbles: true, clientX: -5000 }));
+      assert.equal(store.get(WIDTHS_KEY), JSON.stringify({ album: 60 }));
+      handle.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 900, buttons: 1 }));
+      await flush();
+      assert.equal(widthOfColumn(doc, "Album"), "60px", "a move after the release does not resize");
+      assert.equal(store.get(WIDTHS_KEY), JSON.stringify({ album: 60 }));
+    });
+  });
+});
+
+test("a move with no button held ends a resize whose release was lost", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom, $ }) => {
+      table.open(filter);
+      await flush();
+      const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Artist"]')!;
+      handle.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true, clientX: 100 }));
+      handle.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 130, buttons: 1 }));
+      handle.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 400, buttons: 0 }));
+      await flush();
+      assert.equal(widthOfColumn(doc, "Artist"), "210px");
+      assert.equal(store.get(WIDTHS_KEY), JSON.stringify({ artist: 210 }));
+      assert.equal($<HTMLElement>("#fivehearts-table").classList.contains("fivehearts-table-resizing"), false);
+    });
+  });
+});
+
+test("Escape during a resize closes the table, keeps the width, and leaves no drag for the next open", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom, $ }) => {
+      table.open(filter);
+      await flush();
+      const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Artist"]')!;
+      handle.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true, clientX: 100 }));
+      handle.dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 130, buttons: 1 }));
+      doc.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "Escape" }));
+      assert.equal(table.isOpen(), false);
+      assert.equal(store.get(WIDTHS_KEY), JSON.stringify({ artist: 210 }));
+      table.open(filter);
+      await flush();
+      assert.equal($<HTMLElement>("#fivehearts-table").classList.contains("fivehearts-table-resizing"), false);
+      doc
+        .querySelector<HTMLElement>('[aria-label="Resize Artist"]')!
+        .dispatchEvent(new dom.window.MouseEvent("pointermove", { bubbles: true, clientX: 400, buttons: 1 }));
+      await flush();
+      assert.equal(widthOfColumn(doc, "Artist"), "210px");
+    });
+  });
+});
+
+test("ArrowLeft and ArrowRight on a resize handle change the width by 10 and save it", async () => {
+  await withColumnStorage(null, async (store) => {
+    await withDialog(songs(3), async ({ table, doc, dom }) => {
+      table.open(filter);
+      await flush();
+      const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Artist"]')!;
+      handle.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }));
+      await flush();
+      assert.equal(handle.getAttribute("aria-valuenow"), "190");
+      assert.equal(widthOfColumn(doc, "Artist"), "190px");
+      assert.equal(store.get(WIDTHS_KEY), JSON.stringify({ artist: 190 }));
+      handle.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "ArrowLeft" }));
+      handle.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "ArrowLeft" }));
+      await flush();
+      assert.equal(handle.getAttribute("aria-valuenow"), "170");
+      assert.equal(store.get(WIDTHS_KEY), JSON.stringify({ artist: 170 }));
+      assert.equal(table.isOpen(), true);
+    });
+  });
+});
+
+test("reopening the table reads the saved widths, and the table is as wide as its columns", async () => {
+  await withColumnStorage(
+    null,
+    async (store) => {
+      await withDialog(songs(3), async ({ table, doc }) => {
+        table.open(filter);
+        await flush();
+        assert.equal(widthOfColumn(doc, "Artist"), "300px");
+        // Default widths: 40 for the selection column, then Song 280, Artist 300, Album 180, Total played 110,
+        // Last played 160, Date loved 170, Last changed 170, and the two categories at 130 each.
+        assert.equal(doc.querySelector<HTMLElement>("#fivehearts-table table")!.style.width, "1670px");
+        table.close();
+        store.set(WIDTHS_KEY, JSON.stringify({ artist: 222 }));
+        table.open(filter);
+        await flush();
+        assert.equal(widthOfColumn(doc, "Artist"), "222px");
+        assert.equal(doc.querySelector<HTMLElement>('[aria-label="Resize Artist"]')!.getAttribute("aria-valuenow"), "222");
+      });
+    },
+    null,
+    { artist: 300 },
+  );
+});
+
+test("a hidden column keeps its saved width, and shows at that width when it is shown again", async () => {
+  await withColumnStorage(
+    ["album"],
+    async () => {
+      await withDialog(songs(3), async ({ table, doc, buttonNamed, tick }) => {
+        table.open(filter);
+        await flush();
+        assert.equal(doc.querySelector('[aria-label="Resize Album"]'), null);
+        buttonNamed("Columns").click();
+        await flush();
+        tick(doc.querySelector<HTMLInputElement>('.fh-popover input[type="checkbox"]:not(:checked)')!, true);
+        await flush();
+        assert.equal(widthOfColumn(doc, "Album"), "250px");
+      });
+    },
+    null,
+    { album: 250 },
+  );
+});
+
+test("with storage blocked, a width changed by the keyboard stays for this page only", async () => {
+  const blocked = {
+    getItem: () => {
+      throw new Error("blocked");
+    },
+    setItem: () => {
+      throw new Error("blocked");
+    },
+  };
+  Object.defineProperty(globalThis, "localStorage", { value: blocked, configurable: true });
+  try {
+    await withDialog(songs(3), async ({ table, doc, dom }) => {
+      table.open(filter);
+      await flush();
+      doc.querySelector<HTMLElement>('[aria-label="Resize Artist"]')!.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }));
+      await flush();
+      assert.equal(widthOfColumn(doc, "Artist"), "190px");
+      table.close();
+      table.open(filter);
+      await flush();
+      assert.equal(widthOfColumn(doc, "Artist"), "190px", "the page keeps the width when storage is blocked");
+    });
+  } finally {
+    Reflect.deleteProperty(globalThis, "localStorage");
+  }
 });

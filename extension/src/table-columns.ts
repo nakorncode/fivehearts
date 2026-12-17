@@ -168,3 +168,93 @@ export function saveOrder(storage: StorageLike, order: string[]): boolean {
     return false;
   }
 }
+
+export const WIDTHS_KEY = "fivehearts.columnwidths.v1";
+
+// The narrowest and widest a column can be, in pixels, and how far one arrow key press moves a resize handle.
+export const MIN_WIDTH = 60;
+export const MAX_WIDTH = 1000;
+export const RESIZE_STEP = 10;
+
+// The default width of each fixed column, in pixels. Every category column takes CATEGORY_WIDTH.
+const CATEGORY_WIDTH = 130;
+const DEFAULT_WIDTHS: Record<string, number> = {
+  title: 280,
+  artist: 180,
+  album: 180,
+  plays: 110,
+  lastPlayed: 160,
+  loved: 170,
+  changed: 170,
+};
+
+// The width a column has when no width is saved for it.
+export function defaultWidth(id: string): number {
+  if (categoryNameOf(id) !== null || !Object.hasOwn(DEFAULT_WIDTHS, id)) {
+    return CATEGORY_WIDTH;
+  }
+  return DEFAULT_WIDTHS[id]!;
+}
+
+// The width of a column from a widths map, or its default when the map has no width for it.
+export function widthFor(widths: Record<string, number>, id: string): number {
+  return Object.hasOwn(widths, id) ? widths[id]! : defaultWidth(id);
+}
+
+// Rounds a width to whole pixels and keeps it between MIN_WIDTH and MAX_WIDTH. The argument must be a finite number.
+export function clampWidth(value: number): number {
+  return Math.min(MAX_WIDTH, Math.max(MIN_WIDTH, Math.round(value)));
+}
+
+// Reads the saved column widths. Blocked storage, bad JSON and a value that is not an object give {}; entries that are
+// not finite numbers and the key "__proto__" are dropped, and the rest are clamped.
+export function loadWidths(storage: StorageLike): Record<string, number> {
+  let text: string | null;
+  try {
+    text = storage.getItem(WIDTHS_KEY);
+  } catch (error) {
+    return {};
+  }
+  if (typeof text !== "string") {
+    return {};
+  }
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(text);
+  } catch (error) {
+    return {};
+  }
+  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
+    return {};
+  }
+  const widths: Record<string, number> = {};
+  for (const [id, value] of Object.entries(parsed)) {
+    if (id === "__proto__" || typeof value !== "number" || !Number.isFinite(value)) {
+      continue;
+    }
+    widths[id] = clampWidth(value);
+  }
+  return widths;
+}
+
+// Carries the saved width of a category column over to its new name, or forgets it when the category is deleted
+// (to is null), so a later category of the same name starts at the default.
+export function moveCategoryWidth(storage: StorageLike, from: string, to: string | null): void {
+  const widths = loadWidths(storage);
+  const id = categoryColumnKey(from);
+  if (!Object.hasOwn(widths, id) || from === to) {
+    return;
+  }
+  const { [id]: width, ...rest } = widths;
+  saveWidths(storage, to === null ? rest : { ...rest, [categoryColumnKey(to)]: width! });
+}
+
+// Returns false instead of throwing when storage refuses the write.
+export function saveWidths(storage: StorageLike, widths: Record<string, number>): boolean {
+  try {
+    storage.setItem(WIDTHS_KEY, JSON.stringify(widths));
+    return true;
+  } catch (error) {
+    return false;
+  }
+}

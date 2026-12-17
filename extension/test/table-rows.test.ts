@@ -44,7 +44,7 @@ async function withTable(
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
   const doc = dom.window.document;
-  const calls: Record<string, unknown[]> = { sort: [], toggle: [], selectShown: [], rate: [] };
+  const calls: Record<string, unknown[]> = { sort: [], toggle: [], selectShown: [], rate: [], resizeStart: [], resizeStep: [] };
   const full: TableRowsProps = {
     columns: COLUMNS,
     sort: byTitle,
@@ -55,6 +55,9 @@ async function withTable(
     onToggle: (videoId, on) => calls.toggle.push([videoId, on]),
     onRate: (videoId, category, level) => calls.rate.push([videoId, category, level]),
     onSelectShown: (on) => calls.selectShown.push(on),
+    widthOf: () => 150,
+    onResizeStart: (column, clientX) => calls.resizeStart.push([column, clientX]),
+    onResizeStep: (column, step) => calls.resizeStep.push([column, step]),
     icons: {},
     ...props,
   };
@@ -370,5 +373,90 @@ test("a click on a link does not change the row's checkbox or report a toggle", 
     link.click();
     assert.equal(box.checked, false);
     assert.deepEqual(calls.toggle, []);
+  });
+});
+
+test("the table has a colgroup: a 40 pixel selection column, then each column at its width", async () => {
+  await withTable({ widthOf: (column) => (column === "title" ? 300 : 150) }, ({ doc }) => {
+    const cols = Array.from(doc.querySelectorAll<HTMLElement>("colgroup col"));
+    assert.equal(cols.length, COLUMNS.length + 1);
+    assert.equal(cols[0]!.style.width, "40px");
+    assert.equal(cols[1]!.style.width, "300px");
+    assert.equal(cols[2]!.style.width, "150px");
+  });
+});
+
+test("each data header has a resize separator with its label, the value range and the vertical orientation", async () => {
+  await withTable({ widthOf: () => 180 }, ({ doc }) => {
+    const handle = doc.querySelector<HTMLElement>('thead [role="separator"][aria-label="Resize Artist"]')!;
+    assert.ok(handle);
+    assert.equal(handle.getAttribute("aria-orientation"), "vertical");
+    assert.equal(handle.getAttribute("aria-valuenow"), "180");
+    assert.equal(handle.getAttribute("aria-valuemin"), "60");
+    assert.equal(handle.getAttribute("aria-valuemax"), "1000");
+    assert.equal(handle.tabIndex, 0);
+    assert.equal(doc.querySelectorAll('thead [role="separator"]').length, COLUMNS.length);
+  });
+});
+
+test("the header label keeps its text in a span inside the sort button, so the button still reads the label", async () => {
+  await withTable({}, ({ doc }) => {
+    const button = doc.querySelector<HTMLButtonElement>("thead th:nth-child(2) button")!;
+    assert.equal(button.textContent, "Song");
+    assert.equal(button.querySelector("span.fivehearts-table-label")?.textContent, "Song");
+  });
+});
+
+test("the selection column has no resize separator", async () => {
+  await withTable({}, ({ doc }) => {
+    const firstHead = doc.querySelector("thead th")!;
+    assert.equal(firstHead.querySelector('[role="separator"]'), null);
+  });
+});
+
+test("a pointer press on a resize separator reports its column and the pointer's x position", async () => {
+  await withTable({}, ({ doc, dom, calls }) => {
+    const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Album"]')!;
+    handle.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true, clientX: 412 }));
+    assert.deepEqual(calls.resizeStart, [["album", 412]]);
+  });
+});
+
+test("a right or middle press on a resize separator starts no resize", async () => {
+  await withTable({}, ({ doc, dom, calls }) => {
+    const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Album"]')!;
+    for (const button of [1, 2]) {
+      handle.dispatchEvent(new dom.window.MouseEvent("pointerdown", { bubbles: true, clientX: 412, button }));
+    }
+    assert.deepEqual(calls.resizeStart, []);
+  });
+});
+
+test("a header label carries its full text in a title attribute", async () => {
+  await withTable({}, ({ doc }) => {
+    assert.equal(doc.querySelector("thead th:nth-child(2) .fivehearts-table-label")?.getAttribute("title"), "Song");
+  });
+});
+
+test("ArrowLeft and ArrowRight on a resize separator report a step of minus and plus 10", async () => {
+  await withTable({}, ({ doc, dom, calls }) => {
+    const handle = doc.querySelector<HTMLElement>('[aria-label="Resize Artist"]')!;
+    handle.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "ArrowRight" }));
+    handle.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "ArrowLeft" }));
+    handle.dispatchEvent(new dom.window.KeyboardEvent("keydown", { bubbles: true, key: "ArrowUp" }));
+    assert.deepEqual(calls.resizeStep, [
+      ["artist", 10],
+      ["artist", -10],
+    ]);
+  });
+});
+
+test("the title, artist and album cells carry their full text in a title attribute, and the others do not", async () => {
+  await withTable({ rows: [song(0, "A very long song title that will be cut with an ellipsis")] }, ({ doc }) => {
+    const cells = doc.querySelectorAll<HTMLTableCellElement>("tbody tr:first-child td");
+    assert.equal(cells[1]!.getAttribute("title"), "A very long song title that will be cut with an ellipsis");
+    assert.equal(cells[2]!.getAttribute("title"), "Artist 0");
+    assert.equal(cells[3]!.getAttribute("title"), "Album 0");
+    assert.equal(cells[4]!.hasAttribute("title"), false);
   });
 });

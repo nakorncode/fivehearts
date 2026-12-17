@@ -44,6 +44,7 @@ import { createBridge } from "./sync-protocol.ts";
 import type { Snapshot } from "./sync-rules.ts";
 import { songFromQueueData, titleFromListData, type Song } from "./songs.ts";
 import { tableRows } from "./songtable.ts";
+import { moveCategoryWidth } from "./table-columns.ts";
 import { createTableDialog } from "./table-dialog.ts";
 import { BASE_CSS, UI_CLASS } from "./style.ts";
 
@@ -361,6 +362,9 @@ export function startPage(): void {
     readLibrary();
     if (change(renameCategory(state.library, from, to))) {
       setIcons(renameIcon(state.icons, from, to.trim()));
+      if (store !== null) {
+        moveCategoryWidth(store, from, to.trim());
+      }
       choose(state.category === from ? to.trim() : state.category);
     }
   }
@@ -374,6 +378,9 @@ export function startPage(): void {
     state.library = removeCategory(state.library, name);
     persist();
     setIcons(dropIcon(state.icons, name));
+    if (store !== null) {
+      moveCategoryWidth(store, name, null);
+    }
     choose(state.category === name ? CATEGORY : state.category);
   }
 

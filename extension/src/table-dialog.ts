@@ -7,9 +7,9 @@ import type { IconPreset } from "./icons.ts";
 import type { Order } from "./play.ts";
 import { nextShown, setAll, shownRows, toggle, untitled, type SongRow } from "./songtable.ts";
 import { tableBars } from "./table-bars.ts";
-import { tableRows } from "./table-rows.ts";
+import { SELECT_WIDTH, tableRows } from "./table-rows.ts";
 import { applyFilter, applySort, createTableState, rateRow, refreshRows, type TableFilter } from "./table-state.ts";
-import { categoryNameOf, columnsFor, isShown, loadHidden, loadOrder, moveColumn, orderedColumns, saveHidden, saveOrder, toggleHidden, type ColumnDef } from "./table-columns.ts";
+import { categoryNameOf, clampWidth, columnsFor, isShown, loadHidden, loadOrder, loadWidths, moveColumn, orderedColumns, saveHidden, saveOrder, saveWidths, toggleHidden, WIDTHS_KEY, widthFor, type ColumnDef } from "./table-columns.ts";
 import { CONTROL_CSS } from "./hearts-control.ts";
 import { BASE_CSS, POPOVER_CLASS, UI_CLASS } from "./style.ts";
 
@@ -87,30 +87,51 @@ ${CONTROL_CSS}
 #fivehearts-table .fivehearts-table-panel { display: flex; flex-direction: column; gap: 8px; box-sizing: border-box;
   width: 96vw; height: 96%; padding: 12px; background: var(--fh-ink); border-radius: 12px; }
 #fivehearts-table .fh-rating button { padding: 0; border: 0; background: none; }
-#fivehearts-table .fh-title-play { padding: 0; border: 0; background: none; color: inherit; }
+#fivehearts-table .fh-title-play { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0; border: 0; background: none; color: inherit; }
 #fivehearts-table .fivehearts-table-row { display: flex; gap: 6px; align-items: center; }
 #fivehearts-table .fh-grip { padding: 0; border: 0; background: none; color: var(--fh-muted); cursor: grab; touch-action: none; }
 #fivehearts-table .fivehearts-table-scroll { flex: 1; overflow: auto; }
-#fivehearts-table table { width: 100%; border-collapse: collapse; }
-#fivehearts-table th, #fivehearts-table td { padding: 4px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--fh-line); }
+#fivehearts-table table { border-collapse: collapse; table-layout: fixed; }
+#fivehearts-table th, #fivehearts-table td { box-sizing: border-box; padding: 4px 8px; text-align: left; white-space: nowrap; border-bottom: 1px solid var(--fh-line); }
+#fivehearts-table td { overflow: hidden; text-overflow: ellipsis; }
+#fivehearts-table th { position: relative; }
+#fivehearts-table .fivehearts-table-resize { position: absolute; top: 0; right: -3px; bottom: 0; width: 6px; cursor: col-resize; user-select: none; touch-action: none; z-index: 1; }
+#fivehearts-table .fivehearts-table-resize::after { content: ""; position: absolute; top: 0; bottom: 0; left: 2px; width: 2px; background: transparent; }
+#fivehearts-table .fivehearts-table-resize:hover::after, #fivehearts-table .fivehearts-table-resize:focus-visible::after, #fivehearts-table.fivehearts-table-resizing .fivehearts-table-resize::after { background: var(--fh-muted); }
+#fivehearts-table.fivehearts-table-resizing { user-select: none; }
+#fivehearts-table.fivehearts-table-resizing, #fivehearts-table.fivehearts-table-resizing * { cursor: col-resize !important; }
 #fivehearts-table .fivehearts-table-bar { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 #fivehearts-table .fivehearts-table-pair { display: flex; gap: 4px; align-items: center; }
 #fivehearts-table .fivehearts-table-columns { position: relative; }
-#fivehearts-table .fivehearts-table-menu { position: absolute; top: 100%; left: 0; z-index: 1; display: flex; flex-direction: column;
+#fivehearts-table .fivehearts-table-menu { position: absolute; top: 100%; left: 0; z-index: 2; display: flex; flex-direction: column;
   gap: 6px; margin-top: 4px; padding: 8px 12px; }
 #fivehearts-table .fivehearts-table-menu label { display: flex; gap: 8px; align-items: center; white-space: nowrap; }
 #fivehearts-table button { padding: 4px 10px; border: 1px solid var(--fh-line); color: var(--fh-muted); }
 #fivehearts-table button.fivehearts-table-primary { background: var(--fh-text); border-color: var(--fh-text); color: var(--fh-ink); }
-#fivehearts-table th button { border: 0; padding: 0; font-weight: bold; color: inherit; }
+#fivehearts-table th button { display: flex; align-items: center; max-width: 100%; border: 0; padding: 0; font-weight: bold; color: inherit; }
+#fivehearts-table th button::after { flex: none; }
+#fivehearts-table th .fivehearts-table-label { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 #fivehearts-table th[aria-sort="ascending"] button::after, #fivehearts-table th[aria-sort="descending"] button::after { content: ""; display: inline-block; margin-left: 6px; vertical-align: middle; border-left: 4px solid transparent; border-right: 4px solid transparent; }
 #fivehearts-table th[aria-sort="ascending"] button::after { border-bottom: 5px solid currentColor; }
 #fivehearts-table th[aria-sort="descending"] button::after { border-top: 5px solid currentColor; }
 #fivehearts-table a { color: inherit; text-decoration: none; } #fivehearts-table a:hover { text-decoration: underline; }
+#fivehearts-table td a { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 `;
 
 // The sort key of a column: its id, which is category:<name> for a category column and the word for a song column.
 function columnKey(column: ColumnDef): string {
   return column.id;
+}
+
+// True when the storage can be read. loadWidths gives {} both for an unreadable storage and for nothing saved, so the
+// caller checks this first to keep the widths of the page when the storage is blocked.
+function storageReadable(storage: StorageLike): boolean {
+  try {
+    storage.getItem(WIDTHS_KEY);
+    return true;
+  } catch (error) {
+    return false;
+  }
 }
 
 // The storage that holds the column choice on this device, or null when the page blocks storage.
@@ -142,8 +163,12 @@ export function createTableDialog(host: TableHost): TableDialog {
   const hidden = signal<string[]>([]);
   // The saved column order of this device, read on each open. It lists the hideable columns; Song is always first.
   const order = signal<string[]>([]);
+  // The saved column widths of this device, read on each open. A column with no width here takes its default.
+  const widths = signal<Record<string, number>>({});
   // The column a pointer drag is moving, or null when no drag is under way.
   let dragging: string | null = null;
+  // The column whose resize handle is being dragged, with the pointer's x position and the width when the drag began.
+  let resizing: { column: string; startX: number; startWidth: number } | null = null;
   // True while the Columns menu is open.
   const columnsOpen = signal(false);
   let returnTo: HTMLElement | null = null;
@@ -179,6 +204,17 @@ export function createTableDialog(host: TableHost): TableDialog {
 
   // A drag moves the dragged column to the row under the pointer; the saved order is written on release.
   root.addEventListener("pointermove", (event) => {
+    if (resizing !== null) {
+      // A release the table never heard of, such as one taken by another window, ends the drag here.
+      if (event.buttons === 0) {
+        endResize();
+        return;
+      }
+      // The width follows the pointer, clamped; it is saved on release.
+      const next = clampWidth(resizing.startWidth + event.clientX - resizing.startX);
+      widths.value = { ...widths.value, [resizing.column]: next };
+      return;
+    }
     if (dragging === null) {
       return;
     }
@@ -198,8 +234,14 @@ export function createTableDialog(host: TableHost): TableDialog {
     dragging = null;
     saveOrderNow();
   };
-  root.addEventListener("pointerup", endDrag);
-  root.addEventListener("pointercancel", endDrag);
+  root.addEventListener("pointerup", () => {
+    endDrag();
+    endResize();
+  });
+  root.addEventListener("pointercancel", () => {
+    endDrag();
+    endResize();
+  });
 
   // Escape shuts the Columns menu first; the table closes only when the menu is already shut.
   function onEscapeKey(): void {
@@ -275,6 +317,37 @@ export function createTableDialog(host: TableHost): TableDialog {
     if (storage !== null) {
       saveOrder(storage, order.value);
     }
+  }
+
+  // Saves the column widths on this device. Blocked storage keeps the widths for this page only.
+  function saveWidthsNow(): void {
+    const storage = deviceStorage();
+    if (storage !== null) {
+      saveWidths(storage, widths.value);
+    }
+  }
+
+  // Starts a drag of a column's resize handle. The row class keeps the col-resize cursor while the pointer moves
+  // anywhere in the table.
+  function resizeStart(column: string, clientX: number): void {
+    resizing = { column, startX: clientX, startWidth: widthFor(widths.value, column) };
+    root.classList.add("fivehearts-table-resizing");
+  }
+
+  // Ends a resize drag and saves the widths once; a release without a move saves the width it had.
+  function endResize(): void {
+    if (resizing === null) {
+      return;
+    }
+    resizing = null;
+    root.classList.remove("fivehearts-table-resizing");
+    saveWidthsNow();
+  }
+
+  // Moves a column's width by one step with the arrow keys, and saves the widths.
+  function resizeStep(column: string, step: number): void {
+    widths.value = { ...widths.value, [column]: clampWidth(widthFor(widths.value, column) + step) };
+    saveWidthsNow();
   }
 
   // Moves a column one place up or down with the arrow keys, saves the order and draws the table again.
@@ -358,17 +431,23 @@ export function createTableDialog(host: TableHost): TableDialog {
     // The columns in the saved order, Song first. The header, the body and the Columns menu all use this order.
     const defs = orderedColumns(columnsFor(host.categories()), order.value);
     const hiddenNow = hidden.value;
+    const widthNow = widths.value;
     const columns = defs
       .filter((column) => !column.hideable || isShown(hiddenNow, column.id))
       .map((column): [string, string] => [columnKey(column), headerLabel(column)]);
+    // The table is as wide as its columns: the selection column and each shown column at its width.
+    const tableWidth = columns.reduce((sum, [column]) => sum + widthFor(widthNow, column), SELECT_WIDTH);
     const body = h(
       "div",
       { className: "fivehearts-table-scroll" },
       h(
         "table",
-        null,
+        { style: { width: `${tableWidth}px` } },
         tableRows({
           columns,
+          widthOf: (column) => widthFor(widthNow, column),
+          onResizeStart: (column, clientX) => resizeStart(column, clientX),
+          onResizeStep: (column, step) => resizeStep(column, step),
           sort: state.sort.value,
           rows: visible,
           selected,
@@ -468,6 +547,14 @@ export function createTableDialog(host: TableHost): TableDialog {
     return storage === null ? [] : loadOrder(storage);
   }
 
+  // Reads the saved column widths of this device. Storage that cannot be read keeps the widths the page already has.
+  function readWidths(): void {
+    const storage = deviceStorage();
+    if (storage !== null && storageReadable(storage)) {
+      widths.value = loadWidths(storage);
+    }
+  }
+
   function open(next: TableFilter): void {
     if (!opened) {
       // Focus goes back to the element that had it, the button that opened the table.
@@ -481,6 +568,7 @@ export function createTableDialog(host: TableHost): TableDialog {
     columnsOpen.value = false;
     hidden.value = readHidden();
     order.value = readOrder();
+    readWidths();
     applyFilter(state, next, (filter) => host.rows(filter));
     render(h(View, null), root);
     scrollArea = root.querySelector<HTMLElement>(".fivehearts-table-scroll");
@@ -494,6 +582,8 @@ export function createTableDialog(host: TableHost): TableDialog {
     if (!opened) {
       return;
     }
+    // Escape can close the table mid-drag; the release then never reaches it.
+    endResize();
     opened = false;
     session += 1;
     document.removeEventListener("keydown", onEscape);
