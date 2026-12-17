@@ -161,6 +161,10 @@ export function createTableDialog(host: TableHost): TableDialog {
   const state = createTableState();
   // The message of the last play; set from the host's answer and cleared on each open.
   const result = signal("");
+  // The progress note of a details load, such as "Loading details: 100 of 250"; empty when none is under way.
+  const loading = signal("");
+  // Counts the loads, so that only the latest one writes the note.
+  let loadId = 0;
   // True while Refresh details is under way.
   const refreshing = signal(false);
   // The columns the owner hid on this device, read on each open and saved when a checkbox changes.
@@ -504,6 +508,7 @@ export function createTableDialog(host: TableHost): TableDialog {
           result: result.value,
           body,
           columnsMenu: columnsMenu(defs, hiddenNow),
+          loading: loading.value,
           refreshing: refreshing.value,
           onRefresh: () => void refreshDetails(),
           onClose: () => close(),
@@ -525,10 +530,21 @@ export function createTableDialog(host: TableHost): TableDialog {
   // table closes or opens again.
   async function loadInBatches(ids: string[], force?: boolean): Promise<void> {
     const run = session;
-    for (let start = 0; start < ids.length && opened && run === session; start += PAGE_SIZE) {
-      await host.loadDetails(ids.slice(start, start + PAGE_SIZE), force);
-      if (opened && run === session) {
-        refreshRows(state, (filter) => host.rows(filter));
+    loadId += 1;
+    const mine = loadId;
+    try {
+      for (let start = 0; start < ids.length && opened && run === session; start += PAGE_SIZE) {
+        if (mine === loadId) {
+          loading.value = `Loading details: ${start} of ${ids.length}`;
+        }
+        await host.loadDetails(ids.slice(start, start + PAGE_SIZE), force);
+        if (opened && run === session) {
+          refreshRows(state, (filter) => host.rows(filter));
+        }
+      }
+    } finally {
+      if (mine === loadId) {
+        loading.value = "";
       }
     }
   }
@@ -595,6 +611,7 @@ export function createTableDialog(host: TableHost): TableDialog {
     session += 1;
     result.value = "";
     refreshing.value = false;
+    loading.value = "";
     columnsOpen.value = false;
     hidden.value = readHidden();
     order.value = readOrder();

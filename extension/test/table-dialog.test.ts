@@ -823,6 +823,26 @@ test("open asks for every untitled row in batches, so a sort finds no untitled r
   });
 });
 
+test("a load shows how many untitled rows are done, and the note goes when it ends", async () => {
+  const source = Array.from({ length: 250 }, (_, i) => song(i, ""));
+  await withDialog(source, async ({ table, host, $, doc }) => {
+    const release: Array<() => void> = [];
+    host.loadDetails = () => new Promise<void>((resolve) => release.push(resolve));
+    const note = () => doc.querySelector(".fivehearts-table-loading")?.textContent ?? null;
+    table.open(filter);
+    await flush();
+    assert.equal(note(), "Loading details: 0 of 250");
+    release.shift()!();
+    await flush();
+    assert.equal(note(), "Loading details: 100 of 250");
+    release.shift()!();
+    await flush();
+    release.shift()!();
+    await flush();
+    assert.equal(note(), null);
+  });
+});
+
 test("Refresh details asks again for every matching row, titled or not, and says how it went", async () => {
   await withDialog(songs(3), async ({ table, log, host, buttonNamed, $ }) => {
     table.open(filter);

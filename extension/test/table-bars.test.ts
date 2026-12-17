@@ -31,6 +31,7 @@ async function withBars(
     selected: [],
     matching: ["a", "b", "c"],
     result: "",
+    loading: "",
     refreshing: false,
     onRefresh: () => calls.refresh.push(true),
     onClose: () => calls.close.push(true),

@@ -19,6 +19,8 @@ export type TableBarsProps = {
   body?: ComponentChildren;
   // The Columns control; drawn in the top bar after Close.
   columnsMenu?: ComponentChildren;
+  // The progress note of a details load, or an empty string.
+  loading: string;
   // True while the details are being refreshed; the Refresh details button is then disabled.
   refreshing: boolean;
   onRefresh: () => void;
@@ -37,7 +39,7 @@ function selectValue(event: Event): string {
 
 // Returns the top bar, the filter bar, the body and the footer, in that order, as one fragment.
 export function tableBars(props: TableBarsProps): VNode {
-  const { shown, filter, categories, selected, matching, result, body, columnsMenu, refreshing, onRefresh, onClose, onFilter, onPlay } = props;
+  const { shown, filter, categories, selected, matching, result, body, columnsMenu, loading, refreshing, onRefresh, onClose, onFilter, onPlay } = props;
   const picked = selected.length;
   const rows = matching.length;
 
@@ -93,6 +95,7 @@ export function tableBars(props: TableBarsProps): VNode {
     { className: "fivehearts-table-bar" },
     h("span", { className: "fivehearts-table-summary" }, `${rows} songs, ${picked} selected`),
     h("span", { className: "fivehearts-table-showing" }, `Showing ${shown} of ${rows}`),
+    loading === "" ? null : h("span", { className: "fivehearts-table-loading", role: "status" }, loading),
     h(
       "div",
       { className: "fivehearts-table-pair" },
