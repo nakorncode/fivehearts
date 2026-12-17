@@ -51,8 +51,8 @@ Highest id used: P59
 | P53 | Full table mode with small album art; the current table stays as the compact mode | blocked | 20261212-1828-table-album-art |
 | P54 | Polish the UI with the installed frontend-design skill | done | 20261214-0634-ui-polish |
 | P55 | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | done | 20261212-1829-table-shown-wording |
-| P58 | Resize the song table columns by dragging, with default widths, and remember them | doing | 20261217-1405-table-widths-and-detail-cache |
-| P59 | Do not ask YouTube Music again on every table open for titles it already answered or cannot give | doing | 20261217-1405-table-widths-and-detail-cache |
+| P58 | Resize the song table columns by dragging, with default widths, and remember them | done | 20261217-1405-table-widths-and-detail-cache |
+| P59 | Do not ask YouTube Music again on every table open for titles it already answered or cannot give | done | 20261217-1405-table-widths-and-detail-cache |
 
 ## 9. Release (always last)
 

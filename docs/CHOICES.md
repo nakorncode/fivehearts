@@ -3,7 +3,7 @@
 Choices made for you that wait for a check. Run `loom-confirm` to answer them. An answered choice leaves
 this file.
 
-Highest id used: C18
+Highest id used: C19
 
 ## C1 - CI and publishing run on GitHub Actions, and publishing needs a tag or a manual start
 
@@ -148,3 +148,11 @@ Highest id used: C18
 - Chosen: The title click plays only that song, not the rest of the table.
 - Instead of: not recorded in the spec
 - Why unsure: The smallest meaning of "click to play". The Play buttons already queue lists. (proposed by assistant)
+
+## C19 - A song with no answer rests for 24 hours, in page memory only
+
+- Work: 20261217-1405-table-widths-and-detail-cache (decision D3)
+- Date: 2026-12-17
+- Chosen: A song that YouTube Music gives no title for is not asked again for 24 hours in the same page. A reload asks again, and nothing is noted while offline.
+- Instead of: saving the misses on the device, so they also rest after a reload
+- Why unsure: The owner asked for a cache lifetime without naming one, and a saved miss could keep a title blank after a passing error. (proposed by assistant)
