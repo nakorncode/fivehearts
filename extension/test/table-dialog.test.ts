@@ -8,7 +8,7 @@ import { iconElement, type IconPreset } from "../src/icons.ts";
 import { COLUMNS_KEY, ORDER_KEY, WIDTHS_KEY } from "../src/table-columns.ts";
 import { CONTROL_CSS } from "../src/hearts-control.ts";
 
-type Log = { plays: Array<[string[], Order]>; loads: string[][]; rates: Array<[string, string, number]> };
+type Log = { plays: Array<[string[], Order]>; loads: string[][]; rates: Array<[string, string, number]>; forced: boolean[] };
 
 // A row whose title is "" is untitled; the title is kept as given otherwise.
 function song(i: number, title = `Title ${i}`): SongRow {
@@ -44,7 +44,7 @@ function inRange(row: SongRow, f: TableFilter): boolean {
 function setup(source: SongRow[], icons: Record<string, IconPreset> = {}, categories: string[] = ["overall", "fun"]) {
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
-  const log: Log = { plays: [], loads: [], rates: [] };
+  const log: Log = { plays: [], loads: [], rates: [], forced: [] };
   const host: TableHost = {
     rows: (f) => source.filter((row) => inRange(row, f)).map((row) => ({ ...row })),
     categories: () => categories,
@@ -53,8 +53,9 @@ function setup(source: SongRow[], icons: Record<string, IconPreset> = {}, catego
     rate: (videoId, category, level) => {
       log.rates.push([videoId, category, level]);
     },
-    loadDetails: (videoIds) => {
+    loadDetails: (videoIds, force) => {
       log.loads.push(videoIds);
+      if (force) log.forced.push(force);
       for (const row of source) {
         if (videoIds.includes(row.videoId)) {
           row.title = `Fetched ${row.videoId}`;
@@ -807,22 +808,35 @@ test("Play all matching shuffled plays every matching song once with the shuffle
   });
 });
 
-test("loadDetails gets only the untitled ids of the shown rows, then the rows redraw", async () => {
-  const source = Array.from({ length: 150 }, (_, i) => song(i, i % 2 === 0 ? "" : `Title ${i}`));
-  await withDialog(source, async ({ table, log, doc, scrollBody }) => {
-    const sorted = () => sortRows(source, byTitle);
-    const firstBatch = untitled(sorted().slice(0, PAGE_SIZE));
+test("open asks for every untitled row in batches, so a sort finds no untitled row", async () => {
+  const source = Array.from({ length: 250 }, (_, i) => ({ ...song(i, ""), plays: i }));
+  await withDialog(source, async ({ table, log, headerNamed, bodyRows }) => {
+    const ids = untitled(sortRows(source, byTitle));
     table.open(filter);
     await flush();
-    assert.deepEqual(log.loads, [firstBatch]);
-    assert.ok(doc.querySelector(`[aria-label="Select Fetched ${firstBatch[0]}"]`));
-    // The fetched titles moved those rows up the sort; the rows still hidden are the untitled ones left.
-    const remaining = untitled(sorted());
-    scrollBody(400);
     await flush();
-    assert.equal(log.loads.length, 2);
-    assert.deepEqual(log.loads[1], remaining);
-    assert.equal(source.find((row) => row.videoId === firstBatch[0])!.title, `Fetched ${firstBatch[0]}`);
+    assert.deepEqual(log.loads, [ids.slice(0, 100), ids.slice(100, 200), ids.slice(200)]);
+    headerNamed("Total played").click();
+    await flush();
+    assert.ok(bodyRows().every((row) => row.querySelector(".fh-title-play")!.textContent!.startsWith("Fetched ")));
+    assert.equal(log.loads.length, 3);
+  });
+});
+
+test("Refresh details asks again for every matching row, titled or not, and says how it went", async () => {
+  await withDialog(songs(3), async ({ table, log, host, buttonNamed, $ }) => {
+    table.open(filter);
+    await flush();
+    assert.equal(log.loads.length, 0);
+    buttonNamed("Refresh details").click();
+    await flush();
+    assert.deepEqual([...log.loads[0]!].sort(), ["s0", "s1", "s2"]);
+    assert.deepEqual(log.forced, [true]);
+    assert.equal($(".fivehearts-table-result").textContent, "Song details refreshed");
+    host.loadDetails = () => Promise.reject(new Error("no"));
+    buttonNamed("Refresh details").click();
+    await flush();
+    assert.equal($(".fivehearts-table-result").textContent, "The details could not be refreshed. Try again.");
   });
 });
 

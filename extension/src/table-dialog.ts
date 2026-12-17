@@ -5,7 +5,7 @@ import { Fragment, h, render, type ComponentChild, type VNode } from "preact";
 import type { StorageLike } from "./library.ts";
 import type { IconPreset } from "./icons.ts";
 import type { Order } from "./play.ts";
-import { nextShown, setAll, shownRows, toggle, untitled, type SongRow } from "./songtable.ts";
+import { nextShown, PAGE_SIZE, setAll, shownRows, toggle, untitled, type SongRow } from "./songtable.ts";
 import { tableBars } from "./table-bars.ts";
 import { SELECT_WIDTH, tableRows } from "./table-rows.ts";
 import { applyFilter, applySort, createTableState, rateRow, refreshRows, type TableFilter } from "./table-state.ts";
@@ -23,7 +23,9 @@ export type TableHost = {
   // The icon preset of each category, read each time the rows are drawn.
   // Until the page supplies it, every category draws the default heart.
   icons?: () => Record<string, IconPreset>;
-  loadDetails: (videoIds: string[]) => Promise<void>;
+  // Fills in the details of the songs; it rejects when they cannot be asked for. A forced load asks again
+  // for songs that already have details or were given none.
+  loadDetails: (videoIds: string[], force?: boolean) => Promise<void>;
   // Sets one category's hearts of a song; the dialog then updates that row's hearts in place.
   // It may return the hearts the song holds afterwards (a cancelled clear keeps them); without it the clicked level shows.
   rate: (videoId: string, category: string, level: number) => number | void;
@@ -159,6 +161,8 @@ export function createTableDialog(host: TableHost): TableDialog {
   const state = createTableState();
   // The message of the last play; set from the host's answer and cleared on each open.
   const result = signal("");
+  // True while Refresh details is under way.
+  const refreshing = signal(false);
   // The columns the owner hid on this device, read on each open and saved when a checkbox changes.
   const hidden = signal<string[]>([]);
   // The saved column order of this device, read on each open. It lists the hideable columns; Song is always first.
@@ -265,7 +269,6 @@ export function createTableDialog(host: TableHost): TableDialog {
     const total = state.rows.value.length;
     if (needsMoreRows(state.shown.value, total, area.scrollTop, area.clientHeight, area.scrollHeight)) {
       state.shown.value = nextShown(state.shown.value, total);
-      loadMissing();
     }
   };
 
@@ -279,7 +282,6 @@ export function createTableDialog(host: TableHost): TableDialog {
     const total = state.rows.value.length;
     if (state.shown.value < total && area.scrollHeight <= area.clientHeight) {
       state.shown.value = nextShown(state.shown.value, total);
-      loadMissing();
       // The new rows are drawn after this turn, so the body is measured again then.
       setTimeout(fillShort, 0);
     }
@@ -458,7 +460,11 @@ export function createTableDialog(host: TableHost): TableDialog {
           onPlay: (videoId) => {
             void playIds([videoId], "given");
           },
-          onSort: (column) => applySort(state, column),
+          onSort: (column) => {
+            applySort(state, column);
+            // A load that failed earlier is tried again here.
+            void loadMissing();
+          },
           onToggle: (videoId) => {
             state.selected.value = toggle(state.selected.value, videoId);
           },
@@ -498,6 +504,8 @@ export function createTableDialog(host: TableHost): TableDialog {
           result: result.value,
           body,
           columnsMenu: columnsMenu(defs, hiddenNow),
+          refreshing: refreshing.value,
+          onRefresh: () => void refreshDetails(),
           onClose: () => close(),
           onFilter: (next) => changeFilter(next),
           onPlay: (ids, order) => playIds(ids, order),
@@ -509,26 +517,45 @@ export function createTableDialog(host: TableHost): TableDialog {
   // A filter change narrows the rows, shows the first batch again and clears the selection.
   function changeFilter(next: TableFilter): void {
     applyFilter(state, next, (filter) => host.rows(filter));
-    loadMissing();
+    void loadMissing();
     setTimeout(fillShort, 0);
   }
 
-  // Asks for the details of the untitled rows that are shown, then reads the rows again.
-  function loadMissing(): void {
-    const ids = untitled(visibleRows());
-    if (ids.length === 0) {
-      return;
-    }
+  // Asks for the details in batches, in row order, and reads the rows again after each one. It stops when the
+  // table closes or opens again.
+  async function loadInBatches(ids: string[], force?: boolean): Promise<void> {
     const run = session;
-    host.loadDetails(ids).then(
-      () => {
-        if (opened && run === session) {
-          refreshRows(state, (filter) => host.rows(filter));
-        }
-      },
-      // A failed load leaves the titles empty; the table still works without them.
-      () => {},
-    );
+    for (let start = 0; start < ids.length && opened && run === session; start += PAGE_SIZE) {
+      await host.loadDetails(ids.slice(start, start + PAGE_SIZE), force);
+      if (opened && run === session) {
+        refreshRows(state, (filter) => host.rows(filter));
+      }
+    }
+  }
+
+  // Asks for the details of every untitled row of the filter, not only the shown ones, since a sort can show any
+  // row and the text columns sort by these details.
+  function loadMissing(): Promise<void> {
+    // A failed load leaves the titles empty; the table still works without them.
+    return loadInBatches(untitled(state.rows.value)).catch(() => {});
+  }
+
+  // Asks again for the details of every row of the filter, saved or not.
+  async function refreshDetails(): Promise<void> {
+    const run = session;
+    refreshing.value = true;
+    result.value = "Refreshing song details...";
+    let message = "Song details refreshed";
+    try {
+      refreshRows(state, (filter) => host.rows(filter));
+      await loadInBatches(state.rows.value.map((row) => row.videoId), true);
+    } catch (error) {
+      message = "The details could not be refreshed. Try again.";
+    }
+    if (run === session) {
+      refreshing.value = false;
+      result.value = message;
+    }
   }
 
   function playIds(ids: string[], order: Order): void {
@@ -567,6 +594,7 @@ export function createTableDialog(host: TableHost): TableDialog {
     opened = true;
     session += 1;
     result.value = "";
+    refreshing.value = false;
     columnsOpen.value = false;
     hidden.value = readHidden();
     order.value = readOrder();
@@ -576,7 +604,7 @@ export function createTableDialog(host: TableHost): TableDialog {
     scrollArea = root.querySelector<HTMLElement>(".fivehearts-table-scroll");
     scrollArea?.addEventListener("scroll", onScroll);
     (root.querySelector(".fivehearts-table-bar button") as HTMLButtonElement).focus();
-    loadMissing();
+    void loadMissing();
     setTimeout(fillShort, 0);
   }
 

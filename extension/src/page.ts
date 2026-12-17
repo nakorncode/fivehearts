@@ -183,12 +183,38 @@ export function startPage(): void {
     const alternates = entries
       .filter((entry) => entry.asked !== entry.videoId)
       .map((entry) => ({ ...entry, videoId: entry.asked }));
-    state.details = mergeDetails(state.details, [...entries, ...alternates]);
+    // Another tab may have saved details since this page read them; writing without them would lose them.
+    state.details = mergeDetails({ ...state.details, ...loadDetails(detailsStore) }, [...entries, ...alternates]);
     saveDetails(detailsStore, state.details);
   }
 
   // Songs with no title from YouTube Music, kept for this page only, so the table does not ask for them again at once.
   const misses = createMissTracker();
+  // The table's detail requests run one after another, so a song under way is not asked for twice.
+  let detailsQueue: Promise<void> = Promise.resolve();
+
+  // Asks YouTube Music for the details of the songs that have none saved, or of all of them when forced.
+  async function askDetails(videoIds: string[], force: boolean): Promise<void> {
+    const due = force ? videoIds : misses.due(videoIds.filter((videoId) => !state.details[videoId]?.title));
+    if (due.length === 0) {
+      return;
+    }
+    const app = appQueue(document);
+    if (!app) {
+      throw new Error("The app's queue is not there.");
+    }
+    const { entries } = await fetchEntries(app, due.map((videoId) => ({ videoId, loved: undefined })));
+    // A forced load that got nothing back, as when offline, did not refresh anything.
+    if (force && entries.length === 0) {
+      throw new Error("No song details came back.");
+    }
+    rememberDetails(entries);
+    // While offline a missing title may only mean no connection, so nothing is noted then.
+    if (navigator.onLine !== false) {
+      const titled = new Set(entries.filter((entry) => entry.title !== "").map((entry) => entry.asked));
+      misses.note(due.filter((videoId) => !titled.has(videoId)));
+    }
+  }
 
   // Shown in the menu's status line while the browser refuses the library write.
   const NOT_SAVED = "Not saved: browser storage is full or blocked. Export a backup to keep a copy.";
@@ -414,26 +440,10 @@ export function startPage(): void {
     categories: () => categoryNames(state.library),
     label: (name) => (name === CATEGORY ? "Overall" : name),
     // Without the app's queue the titles cannot be asked for; the rows then stay untitled.
-    loadDetails: async (videoIds) => {
-      const app = appQueue(document);
-      if (!app) {
-        return;
-      }
-      const due = misses.due(videoIds);
-      if (due.length === 0) {
-        return;
-      }
-      try {
-        const { entries } = await fetchEntries(app, due.map((videoId) => ({ videoId, loved: undefined })));
-        rememberDetails(entries);
-        // While offline a missing title may only mean no connection, so nothing is noted then.
-        if (navigator.onLine !== false) {
-          const titled = new Set(entries.filter((entry) => entry.title !== "").map((entry) => entry.asked));
-          misses.note(due.filter((videoId) => !titled.has(videoId)));
-        }
-      } catch (error) {
-        // The table works without titles; a failed answer leaves them empty and notes nothing.
-      }
+    loadDetails: (videoIds, force = false) => {
+      const asked = detailsQueue.then(() => askDetails(videoIds, force));
+      detailsQueue = asked.catch(() => {});
+      return asked;
     },
     // The table rates the category of its cell; the active category stays as it is.
     rate: (videoId, category, level) => rate(videoId, level, state.details[videoId]?.title ?? "", category),

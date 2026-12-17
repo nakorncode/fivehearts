@@ -1017,3 +1017,27 @@ test("a song the app cannot load is not noted while offline, so it is asked agai
     dom.window.close();
   }
 });
+
+test("Refresh details asks again for a song that is saved, and keeps what another tab saved", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM('<!doctype html><html><body></body></html>', { url: "https://music.youtube.com/", runScripts: "outside-only" });
+  try {
+    dom.window.localStorage.setItem(LIBRARY_KEY, JSON.stringify(setHearts(emptyLibrary(), "mine", "overall", 3)));
+    dom.window.eval(bundle);
+    const calls: string[][] = [];
+    fakeQueue(dom.window, calls);
+    await openSongs(dom.window);
+    const saved = JSON.parse(dom.window.localStorage.getItem(DETAILS_KEY) ?? "{}");
+    saved.elsewhere = { title: "From another tab", artist: "", album: "" };
+    dom.window.localStorage.setItem(DETAILS_KEY, JSON.stringify(saved));
+
+    const button = Array.from(dom.window.document.querySelectorAll("#fivehearts-table button")).find((el) => el.textContent === "Refresh details");
+    (button as HTMLButtonElement).click();
+    await wait(20);
+    assert.deepEqual(calls, [["mine"], ["mine"]]);
+    const after = JSON.parse(dom.window.localStorage.getItem(DETAILS_KEY) ?? "{}");
+    assert.equal(after.elsewhere?.title, "From another tab");
+  } finally {
+    dom.window.close();
+  }
+});

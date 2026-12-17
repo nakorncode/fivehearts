@@ -23,7 +23,7 @@ async function withBars(
   const dom = new JSDOM("<!doctype html><html><body></body></html>", { url: "https://music.youtube.com/" });
   Object.assign(globalThis, { document: dom.window.document });
   const doc = dom.window.document;
-  const calls: Record<string, unknown[]> = { close: [], filter: [], play: [] };
+  const calls: Record<string, unknown[]> = { close: [], refresh: [], filter: [], play: [] };
   const full: TableBarsProps = {
     shown: 3,
     filter: FILTER,
@@ -31,6 +31,8 @@ async function withBars(
     selected: [],
     matching: ["a", "b", "c"],
     result: "",
+    refreshing: false,
+    onRefresh: () => calls.refresh.push(true),
     onClose: () => calls.close.push(true),
     onFilter: (next) => calls.filter.push(next),
     onPlay: (videoIds, order) => calls.play.push([videoIds, order]),
@@ -73,7 +75,7 @@ test("the footer shows Showing X of Y, with X the shown count and Y the total ro
 test("the bars have no paging controls, only Close and the play buttons", async () => {
   await withBars({ shown: 100, matching: rowsOf(250) }, ({ container }) => {
     const labels = Array.from(container.querySelectorAll("button")).map((button) => button.textContent);
-    assert.deepEqual(labels, ["Close", "Play selected (0)", "Play selected shuffled (0)", "Play all matching (250)", "Play all matching shuffled (250)"]);
+    assert.deepEqual(labels, ["Close", "Refresh details", "Play selected (0)", "Play selected shuffled (0)", "Play all matching (250)", "Play all matching shuffled (250)"]);
     assert.equal(container.querySelector(".fivehearts-table-page"), null);
   });
 });
@@ -250,7 +252,7 @@ test("the columns menu sits in the top bar after Close", async () => {
     const top = container.querySelector(".fivehearts-table-bar")!;
     assert.deepEqual(
       Array.from(top.querySelectorAll("button"), (button) => button.textContent),
-      ["Close", "Columns"],
+      ["Close", "Columns", "Refresh details"],
     );
   });
 });
