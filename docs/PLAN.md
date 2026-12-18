@@ -7,67 +7,69 @@ The product: a browser extension for YouTube Music that keeps 1-5 hearts in seve
 
 Highest id used: P59
 
+Status: ⬜ todo · ⏳ doing · ✅ done · 🔴 blocked · 💤 later · 🗑️ dropped
+
 ## 5. Compact view
 
-| ID | Item | Status | Work |
+| ID | Status | Item | Work |
 |---|---|---|---|
-| P12 | Plays column, and sort by it | done | 20261210-1115-plays-column |
+| P12 | ✅ done | Plays column, and sort by it | 20261210-1115-plays-column |
 
 ## 6. Sync
 
-| ID | Item | Status | Work |
+| ID | Status | Item | Work |
 |---|---|---|---|
-| P56 | Sync all settings and saved songs between the owner's browsers, through a hosted account service | doing | 20261215-1614-cloud-save-sync |
-| P57 | Cloud save follow-ups: a tab that edits while another tab pushes can leave its change unpushed until the next edit; a corrupt cloud copy cannot be replaced from the page; a push at page close may not reach the worker; a saved database address that is not on upstash.io shows "sync is off" with no reason | done | 20261216-0915-cloud-save-follow-ups |
+| P56 | ⏳ doing | Sync all settings and saved songs between the owner's browsers, through a hosted account service | 20261215-1614-cloud-save-sync |
+| P57 | ✅ done | Cloud save follow-ups: a tab that edits while another tab pushes can leave its change unpushed until the next edit; a corrupt cloud copy cannot be replaced from the page; a push at page close may not reach the worker; a saved database address that is not on upstash.io shows "sync is off" with no reason | 20261216-0915-cloud-save-follow-ups |
 
 ## 7. Extras
 
-| ID | Item | Status | Work |
+| ID | Status | Item | Work |
 |---|---|---|---|
-| P34 | Find outside services that list similar songs well, and link to them from a table row | done | 20261210-1245-similar-links |
+| P34 | ✅ done | Find outside services that list similar songs well, and link to them from a table row | 20261210-1245-similar-links |
 
 ## 8. Hearts only
 
-| ID | Item | Status | Work |
+| ID | Status | Item | Work |
 |---|---|---|---|
-| P38 | A floating logo button with a menu: choose the active category, create, rename and delete categories, export, import and sync | done | 20261211-1000-float-menu |
-| P39 | Remember when a song was loved, kept through export, import and sync | done | 20261211-1030-loved-date |
-| P40 | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | done | 20261211-1100-browse-and-play |
-| P42 | Keep song title, artist and album on this device only, never synced | done | 20261211-0922-local-details |
-| P44 | Handle a full localStorage when saving | done | 20261211-1537-storage-refused |
-| P45 | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | done | 20261211-1554-song-datatable |
-| P46 | Make categories.test flush after a change, then drop the synchronous paint in menu.ts | done | 20261212-0954-menu-async-render |
-| P47 | Count plays on this device for every song, show them in the song table with the last play time, and add a reset for the total views | done | 20261212-1300-play-history |
+| P38 | ✅ done | A floating logo button with a menu: choose the active category, create, rename and delete categories, export, import and sync | 20261211-1000-float-menu |
+| P39 | ✅ done | Remember when a song was loved, kept through export, import and sync | 20261211-1030-loved-date |
+| P40 | ✅ done | Browse in the menu: category, lowest and highest hearts, sort by song, album, artist, date loved or shuffle, then fetch and play as the queue | 20261211-1100-browse-and-play |
+| P42 | ✅ done | Keep song title, artist and album on this device only, never synced | 20261211-0922-local-details |
+| P44 | ✅ done | Handle a full localStorage when saving | 20261211-1537-storage-refused |
+| P45 | ✅ done | Replace Play by hearts with a sortable song table: sort, filter, play selected, play all matching, and play all matching shuffled | 20261211-1554-song-datatable |
+| P46 | ✅ done | Make categories.test flush after a change, then drop the synchronous paint in menu.ts | 20261212-0954-menu-async-render |
+| P47 | ✅ done | Count plays on this device for every song, show them in the song table with the last play time, and add a reset for the total views | 20261212-1300-play-history |
 
 ## Song table
 
-| ID | Item | Status | Work |
+| ID | Status | Item | Work |
 |---|---|---|---|
-| P48 | Link the song title to its YouTube Music watch page, and the artist and album to a YouTube Music search by name | done | 20261212-1802-song-table-links |
-| P49 | Make All the default category in the song table, and count hearts from every category | done | 20261212-1805-table-all-category |
-| P50 | Set a song's hearts directly on its table row | done | 20261212-1809-table-row-hearts |
-| P51 | Show a sort arrow on the sorted column, with its direction | done | 20261212-1814-table-sort-arrows |
-| P52 | Rename the Plays here and Last played here headers to Total played and Last played; the data stays on this device | done | 20261212-1825-table-header-names |
-| P53 | Full table mode with small album art; the current table stays as the compact mode | blocked | 20261212-1828-table-album-art |
-| P54 | Polish the UI with the installed frontend-design skill | done | 20261214-0634-ui-polish |
-| P55 | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | done | 20261212-1829-table-shown-wording |
-| P58 | Resize the song table columns by dragging, with default widths, and remember them | done | 20261217-1405-table-widths-and-detail-cache |
-| P59 | Do not ask YouTube Music again on every table open for titles it already answered or cannot give | done | 20261217-1405-table-widths-and-detail-cache |
+| P48 | ✅ done | Link the song title to its YouTube Music watch page, and the artist and album to a YouTube Music search by name | 20261212-1802-song-table-links |
+| P49 | ✅ done | Make All the default category in the song table, and count hearts from every category | 20261212-1805-table-all-category |
+| P50 | ✅ done | Set a song's hearts directly on its table row | 20261212-1809-table-row-hearts |
+| P51 | ✅ done | Show a sort arrow on the sorted column, with its direction | 20261212-1814-table-sort-arrows |
+| P52 | ✅ done | Rename the Plays here and Last played here headers to Total played and Last played; the data stays on this device | 20261212-1825-table-header-names |
+| P53 | 🔴 blocked | Full table mode with small album art; the current table stays as the compact mode | 20261212-1828-table-album-art |
+| P54 | ✅ done | Polish the UI with the installed frontend-design skill | 20261214-0634-ui-polish |
+| P55 | ✅ done | Rename the "on this page" wording and allOnPage in extension/src/table-rows.ts, since the table has no pages | 20261212-1829-table-shown-wording |
+| P58 | ✅ done | Resize the song table columns by dragging, with default widths, and remember them | 20261217-1405-table-widths-and-detail-cache |
+| P59 | ✅ done | Do not ask YouTube Music again on every table open for titles it already answered or cannot give | 20261217-1405-table-widths-and-detail-cache |
 
 ## 9. Release (always last)
 
-| ID | Item | Status | Work |
+| ID | Status | Item | Work |
 |---|---|---|---|
-| P33 | Check everything on the live site and publish to the Chrome Web Store | later | - |
+| P33 | 💤 later | Check everything on the live site and publish to the Chrome Web Store | - |
 
 ## Not doing
 
-| ID | Item | Status | Work |
+| ID | Status | Item | Work |
 |---|---|---|---|
-| P14 | Media keys and the Windows now-playing panel | dropped | - |
-| P16 | Install the native app and keep the stream resolver up to date | dropped | - |
-| P24 | Block ads in the player | dropped | - |
-| P36 | Switch between song and video mode, if possible without getting around Premium | dropped | - |
+| P14 | 🗑️ dropped | Media keys and the Windows now-playing panel | - |
+| P16 | 🗑️ dropped | Install the native app and keep the stream resolver up to date | - |
+| P24 | 🗑️ dropped | Block ads in the player | - |
+| P36 | 🗑️ dropped | Switch between song and video mode, if possible without getting around Premium | - |
 
 ## Notes
 
