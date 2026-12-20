@@ -1,4 +1,4 @@
-<!-- loom v:16 -->
+<!-- loom v:18 -->
 # How this project works with loom
 
 This project keeps its goal, plans, knowledge and history as documents. Follow this file in every session,
@@ -7,7 +7,11 @@ whether or not a skill was invoked.
 ## Language
 
 - Primary language: Thai. Talk to the owner in it.
-- Every file, commit message, branch name and identifier is English.
+- Working files are English: the documents listed under Documents, instructions, code, comments,
+  identifiers, file names, branch names and commit messages.
+- Content keeps its own language: what the owner writes or hands over to be kept, and what the project shows
+  its readers or users, also inside code. Translate it only when the owner asks. Write new content in the
+  language the project's content already uses, or in the primary language when there is none yet.
 
 ## Choose a skill
 
@@ -17,6 +21,7 @@ When a request matches a row, use that skill. Any other request to change someth
 |---|---|
 | say what the project is for | `loom-goal` |
 | choose tools, or keep notes on how to use one | `loom-tools` |
+| keep a repeated way of working as a skill of this project | `loom-skill-creator` |
 | note, order or clean up plans | `loom-plan` |
 | be asked before a large or unclear piece of work | `loom-interview` |
 | get something done | `loom-do` |
