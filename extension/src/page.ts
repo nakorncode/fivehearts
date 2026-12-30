@@ -141,6 +141,9 @@ function playerBarTitle(): string {
 // The row and player bar controls share one stylesheet, added once under this id.
 const ROW_STYLE_ID = "fivehearts-row-style";
 
+// The song rows and the player queue items, the elements that get a rating group.
+const LIST_SELECTOR = `${ROW_TAG}, ${QUEUE_TAG}`;
+
 function appendButtons(control: HTMLElement, onRate: (button: HTMLButtonElement, level: number) => void): void {
   for (let level = 1; level <= 5; level += 1) {
     const button = document.createElement("button");
@@ -642,13 +645,83 @@ export function startPage(): void {
     document.documentElement.style.setProperty("--fh-bar", `${barHeight}px`);
   }
 
-  function refreshAll(): void {
+  // The menu, the group's place and the player bar's hearts: drawn on every change, since they depend on the rows too.
+  function redrawChrome(): void {
     menu.refresh();
     placeGroup();
     drawPlayerHearts();
-    for (const el of document.querySelectorAll(`${ROW_TAG}, ${QUEUE_TAG}`)) {
+  }
+
+  // Draws every song row and queue item, and records the path they were drawn for.
+  function syncEvery(): void {
+    drawnPath = location.pathname;
+    dirty.clear();
+    for (const el of document.querySelectorAll(LIST_SELECTOR)) {
       syncListElement(el);
     }
+  }
+
+  function refreshAll(): void {
+    redrawChrome();
+    syncEvery();
+  }
+
+  // Rows and queue items changed since the last flush, and whether a flush is already scheduled.
+  const dirty = new Set<Element>();
+  let flushScheduled = false;
+  // The path the rows were last drawn for. The home page gives its rows no rating group, so a navigation draws them all again.
+  let drawnPath = location.pathname;
+
+  // Draws what changed since the last flush. The rows change only when they changed or the path did.
+  function flush(): void {
+    flushScheduled = false;
+    redrawChrome();
+    if (location.pathname !== drawnPath) {
+      syncEvery();
+      return;
+    }
+    const changed = Array.from(dirty);
+    dirty.clear();
+    for (const el of changed) {
+      if (el.isConnected) {
+        syncListElement(el);
+      }
+    }
+  }
+
+  // Runs one flush per animation frame. Without requestAnimationFrame (in tests) it runs on the next turn.
+  function scheduleFlush(): void {
+    if (flushScheduled) {
+      return;
+    }
+    flushScheduled = true;
+    if (typeof window.requestAnimationFrame === "function") {
+      window.requestAnimationFrame(flush);
+    } else {
+      window.setTimeout(flush, 0);
+    }
+  }
+
+  // Marks the rows and queue items that a batch of mutations touched, then schedules one flush.
+  function markRecords(records: MutationRecord[]): void {
+    for (const record of records) {
+      const target = record.target instanceof Element ? record.target : record.target.parentElement;
+      const holder = target?.closest(LIST_SELECTOR);
+      if (holder) {
+        dirty.add(holder);
+      }
+      for (const node of record.addedNodes) {
+        if (node instanceof Element) {
+          if (node.matches(LIST_SELECTOR)) {
+            dirty.add(node);
+          }
+          for (const el of node.querySelectorAll(LIST_SELECTOR)) {
+            dirty.add(el);
+          }
+        }
+      }
+    }
+    scheduleFlush();
   }
 
   // Another tab changed the library, the category or the icons, or cleared the storage (key null): read them again.
@@ -676,7 +749,14 @@ export function startPage(): void {
   } catch (error) {
     // Storage was blocked; the page still starts.
   }
-  new MutationObserver(refreshAll).observe(document.body, { subtree: true, childList: true });
+  // YouTube Music reuses the row elements and may change only a text node or a link's href, so those are watched too.
+  new MutationObserver(markRecords).observe(document.body, {
+    subtree: true,
+    childList: true,
+    characterData: true,
+    attributes: true,
+    attributeFilter: ["href"],
+  });
   window.addEventListener("resize", placeGroup);
   refreshAll();
 

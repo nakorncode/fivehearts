@@ -98,10 +98,10 @@ test("the group sits 16 px above the window's bottom, or above the player bar wh
     assert.equal(group.style.getPropertyValue("--fh-bottom"), "88px");
     assert.equal(group.querySelectorAll("button[data-hearts]").length, 0);
 
-    // The observer runs after a microtask, so the bar's removal is read after one turn.
+    // The observer runs after a microtask and its flush on the next turn, so the bar's removal is read after a few turns.
     bar.remove();
     document.body.append(document.createElement("div"));
-    await new Promise<void>((resolve) => setTimeout(resolve, 0));
+    await wait(50);
     assert.equal(group.style.getPropertyValue("--fh-bottom"), "16px");
   } finally {
     dom.window.close();
@@ -442,7 +442,8 @@ test("a rating group added before the row's columns were rendered moves in front
     const columns = document.querySelector(".fixed-columns");
     assert.ok(columns);
     columns.innerHTML = '<div class="fixed-column">3:20</div><yt-checkbox-renderer class="fixed-column">box</yt-checkbox-renderer>';
-    await new Promise((resolve) => dom.window.setTimeout(resolve, 0));
+    // The observer's flush runs on a later turn than the change, so the test waits a few turns.
+    await wait(50);
     const group = document.querySelector(".fixed-columns > .fivehearts-row");
     assert.ok(group, "the rating group moved into the fixed columns");
     assert.equal(group.nextElementSibling?.textContent, "3:20");
@@ -1037,6 +1038,109 @@ test("Refresh details asks again for a song that is saved, and keeps what anothe
     assert.deepEqual(calls, [["mine"], ["mine"]]);
     const after = JSON.parse(dom.window.localStorage.getItem(DETAILS_KEY) ?? "{}");
     assert.equal(after.elsewhere?.title, "From another tab");
+  } finally {
+    dom.window.close();
+  }
+});
+
+// Song rows are drawn again only when they change, so a change outside them leaves their drawing alone.
+test("a change outside the song rows does not sync a row again", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    window.eval(bundle);
+    const { document } = window;
+    // The page's own first draw of the row settles before the count starts.
+    await wait(50);
+
+    const row = document.querySelector<HTMLElement>("ytmusic-responsive-list-item-renderer");
+    assert.ok(row);
+    let lookups = 0;
+    const querySelector = row.querySelector.bind(row);
+    row.querySelector = ((selector: string) => {
+      lookups += 1;
+      return querySelector(selector);
+    }) as typeof row.querySelector;
+
+    document.body.append(document.createElement("div"));
+    await wait(50);
+    assert.equal(lookups, 0);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a row whose link changes to another rated song redraws its hearts", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    window.localStorage.setItem(
+      LIBRARY_KEY,
+      JSON.stringify({ version: 1, categories: [], ratings: { abc123: { overall: 4 }, def456: { overall: 2 } }, loved: {}, changed: {} }),
+    );
+    window.eval(bundle);
+    const { document } = window;
+    await wait(50);
+    const icons = () => Array.from(document.querySelectorAll<HTMLButtonElement>("button[data-hearts]")).map((button) => button.dataset.icon);
+    assert.deepEqual(icons(), [
+      "heart-solid",
+      "heart-solid",
+      "heart-solid",
+      "heart-solid",
+      "heart-outline",
+    ]);
+
+    const link = document.querySelector("ytmusic-responsive-list-item-renderer a") as HTMLAnchorElement;
+    link.setAttribute("href", "watch?v=def456");
+    await wait(50);
+    assert.deepEqual(icons(), [
+      "heart-solid",
+      "heart-solid",
+      "heart-outline",
+      "heart-outline",
+      "heart-outline",
+    ]);
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("a change of a row's title text updates the heart buttons' names", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    window.eval(bundle);
+    const { document } = window;
+    await wait(50);
+    const title = document.querySelector("ytmusic-responsive-list-item-renderer yt-formatted-string a")?.firstChild as Text;
+    assert.ok(title);
+    title.data = "Breeze";
+    await wait(50);
+    const fourth = document.querySelector('ytmusic-responsive-list-item-renderer button[data-hearts="4"]');
+    assert.equal(fourth?.getAttribute("aria-label"), "Rate 4 of 5 hearts: Breeze");
+  } finally {
+    dom.window.close();
+  }
+});
+
+test("after a move to the home page, a row loses its rating group on the next change", async () => {
+  const bundle = fs.readFileSync(path.join(outDir, "content.js"), "utf8");
+  const dom = new JSDOM(`<!doctype html><html><body>${SPARKLE_ROW}</body></html>`, { url: PLAYLIST_URL, runScripts: "outside-only" });
+  try {
+    const { window } = dom;
+    window.eval(bundle);
+    const { document } = window;
+    await wait(50);
+    const row = document.querySelector("ytmusic-responsive-list-item-renderer") as HTMLElement;
+    assert.ok(row.querySelector(".fivehearts-row"));
+
+    window.history.pushState({}, "", "/");
+    document.body.append(document.createElement("div"));
+    await wait(50);
+    assert.equal(row.querySelectorAll(".fivehearts-row").length, 0);
   } finally {
     dom.window.close();
   }
